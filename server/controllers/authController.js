@@ -1,0 +1,492 @@
+const User = require('../models/User');
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const { verifyGoogleToken } = require('../config/googleAuth');
+
+// Helper function to generate JWT
+const generateToken = (id) => {
+  return jwt.sign({ id }, process.env.JWT_SECRET || 'supersecretglowtracktokenkey123!', {
+    expiresIn: '30d'
+  });
+};
+
+// @desc    Register a new user
+// @route   POST /register
+// @access  Public
+const registerUser = async (req, res) => {
+  try {
+    const { name, email, password, mobileNumber, role, age, gender, skinType, skinGoals, skinConcerns, allergies } = req.body;
+
+    if (!name || !email || !password) {
+      return res.status(400).json({ message: 'Please add all required fields' });
+    }
+
+    // Check if user exists
+    const userExists = await User.findOne({ email });
+    if (userExists) {
+      return res.status(400).json({ message: 'User already exists' });
+    }
+
+    // Hash password
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash(password, salt);
+
+    // Determine status (Doctors require admin approval, default to pending)
+    const userRole = role === 'doctor' ? 'doctor' : role === 'admin' ? 'admin' : 'patient';
+    const status = userRole === 'doctor' ? 'pending' : 'active';
+
+    // Create user
+    const user = await User.create({
+      name,
+      email,
+      password: hashedPassword,
+      mobileNumber: mobileNumber || '',
+      role: userRole,
+      status,
+      age: age ? Number(age) : undefined,
+      gender,
+      skinType: skinType || 'Normal',
+      skinGoals: skinGoals || [],
+      skinConcerns: skinConcerns || [],
+      allergies: allergies || []
+    });
+
+    if (user) {
+      res.status(201).json({
+        _id: user.id,
+        name: user.name,
+        email: user.email,
+        mobileNumber: user.mobileNumber,
+        role: user.role,
+        status: user.status,
+        skinType: user.skinType,
+        skinGoals: user.skinGoals,
+        walletBalance: user.walletBalance,
+        token: generateToken(user.id)
+      });
+    } else {
+      res.status(400).json({ message: 'Invalid user data' });
+    }
+  } catch (error) {
+    console.error('Register Error:', error.message);
+    res.status(500).json({ message: 'Server error during registration' });
+  }
+};
+
+// @desc    Authenticate a user
+// @route   POST /login
+// @access  Public
+const loginUser = async (req, res) => {
+  try {
+    const { email, password } = req.body;
+
+    if (!email || !password) {
+      return res.status(400).json({ message: 'Please add email and password' });
+    }
+
+    // Check for user email
+    const user = await User.findOne({ email });
+    if (!user) {
+      return res.status(401).json({ message: 'Invalid credentials' });
+    }
+
+    // Check if account is suspended or pending
+    if (user.status === 'suspended') {
+      return res.status(403).json({ message: 'Your account has been suspended. Please contact administration.' });
+    }
+    if (user.status === 'pending') {
+      return res.status(403).json({ message: 'Your account is pending verification. Please wait for Admin approval.' });
+    }
+
+    // Verify password
+    const isMatch = await bcrypt.compare(password, user.password);
+    if (!isMatch) {
+      return res.status(401).json({ message: 'Invalid credentials' });
+    }
+
+    res.json({
+      _id: user.id,
+      name: user.name,
+      email: user.email,
+      mobileNumber: user.mobileNumber,
+      role: user.role,
+      status: user.status,
+      skinType: user.skinType,
+      skinGoals: user.skinGoals,
+      walletBalance: user.walletBalance,
+      token: generateToken(user.id)
+    });
+  } catch (error) {
+    console.error('Login Error:', error.message);
+    res.status(500).json({ message: 'Server error during login' });
+  }
+};
+
+// @desc    Mock Forgot Password
+// @route   POST /forgot-password
+// @access  Public
+const forgotPassword = async (req, res) => {
+  try {
+    const { email } = req.body;
+    if (!email) {
+      return res.status(400).json({ message: 'Email is required' });
+    }
+
+    const user = await User.findOne({ email });
+    if (!user) {
+      return res.status(404).json({ message: 'No account found with this email' });
+    }
+
+    res.json({ message: 'Simulated: Password reset link has been sent to your email.' });
+  } catch (error) {
+    console.error('Forgot Password Error:', error.message);
+    res.status(500).json({ message: 'Server error during password reset request' });
+  }
+};
+
+// @desc    Get user profile data
+// @route   GET /profile
+// @access  Private
+const getUserProfile = async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id).select('-password');
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+    res.json(user);
+  } catch (error) {
+    console.error('Get Profile Error:', error.message);
+    res.status(500).json({ message: 'Server error fetching profile' });
+  }
+};
+
+// @desc    Update user profile data
+// @route   PUT /profile
+// @access  Private
+const updateUserProfile = async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id);
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    user.name = req.body.name || user.name;
+    user.mobileNumber = req.body.mobileNumber || user.mobileNumber;
+    user.age = req.body.age ? Number(req.body.age) : user.age;
+    user.gender = req.body.gender || user.gender;
+    user.skinType = req.body.skinType || user.skinType;
+    user.skinGoals = req.body.skinGoals || user.skinGoals;
+    user.skinConcerns = req.body.skinConcerns || user.skinConcerns;
+    user.allergies = req.body.allergies || user.allergies;
+
+    if (req.body.password) {
+      const salt = await bcrypt.genSalt(10);
+      user.password = await bcrypt.hash(req.body.password, salt);
+    }
+
+    const updatedUser = await user.save();
+
+    res.json({
+      _id: updatedUser.id,
+      name: updatedUser.name,
+      email: updatedUser.email,
+      mobileNumber: updatedUser.mobileNumber,
+      role: updatedUser.role,
+      age: updatedUser.age,
+      gender: updatedUser.gender,
+      skinType: updatedUser.skinType,
+      skinGoals: updatedUser.skinGoals,
+      skinConcerns: updatedUser.skinConcerns,
+      allergies: updatedUser.allergies,
+      walletBalance: updatedUser.walletBalance
+    });
+  } catch (error) {
+    console.error('Update Profile Error:', error.message);
+    res.status(500).json({ message: 'Server error updating profile' });
+  }
+};
+
+// @desc    Register or Login with Google Identity
+// @route   POST /google-auth
+// @access  Public
+const googleAuth = async (req, res) => {
+  try {
+    const { name, email, googleId, role, mobileNumber, skinType, specialization, licenseNumber } = req.body;
+
+    if (!email || !googleId) {
+      return res.status(400).json({ message: 'Google Auth requires email and googleId' });
+    }
+
+    // Find if user already exists
+    let user = await User.findOne({ email });
+
+    if (user) {
+      // If user exists, check status
+      if (user.status === 'suspended') {
+        return res.status(403).json({ message: 'Your account has been suspended. Please contact administration.' });
+      }
+      if (user.status === 'pending') {
+        return res.status(403).json({ message: 'Your account is pending verification. Please wait for Admin approval.' });
+      }
+
+      // If googleId is not linked, link it now
+      if (!user.googleId) {
+        user.googleId = googleId;
+        await user.save();
+      }
+
+      return res.json({
+        _id: user.id,
+        name: user.name,
+        email: user.email,
+        mobileNumber: user.mobileNumber,
+        role: user.role,
+        status: user.status,
+        skinType: user.skinType,
+        walletBalance: user.walletBalance,
+        token: generateToken(user.id)
+      });
+    }
+
+    // User does not exist, so register them!
+    const userRole = role === 'doctor' ? 'doctor' : role === 'admin' ? 'admin' : 'patient';
+    const status = userRole === 'doctor' ? 'pending' : 'active';
+
+    // Generate a secure random password for Google-authenticated users
+    const randomPassword = Math.random().toString(36).slice(-10) + 'A1!';
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash(randomPassword, salt);
+
+    // Create user
+    user = await User.create({
+      name: name || email.split('@')[0],
+      email,
+      password: hashedPassword,
+      mobileNumber: mobileNumber || '',
+      role: userRole,
+      status,
+      googleId,
+      skinType: skinType || 'Normal',
+      skinGoals: [],
+      skinConcerns: userRole === 'doctor' ? [specialization || 'Dermatologist'] : [],
+      allergies: userRole === 'doctor' ? [licenseNumber || 'LIC-GOOGLE-TEMP'] : []
+    });
+
+    if (user) {
+      res.status(201).json({
+        _id: user.id,
+        name: user.name,
+        email: user.email,
+        mobileNumber: user.mobileNumber,
+        role: user.role,
+        status: user.status,
+        skinType: user.skinType,
+        walletBalance: user.walletBalance,
+        token: generateToken(user.id)
+      });
+    } else {
+      res.status(400).json({ message: 'Invalid user data during Google Auth' });
+    }
+
+  } catch (error) {
+    console.error('Google Auth Error:', error.message);
+    res.status(500).json({ message: 'Server error during Google Authentication' });
+  }
+};
+
+// @desc    Get active doctors list for patients
+// @route   GET /profile/doctors
+// @access  Private (Authenticated)
+const getActiveDoctors = async (req, res) => {
+  try {
+    const doctors = await User.find({ role: 'doctor', status: 'active' })
+      .select('name email mobileNumber skinConcerns allergies status');
+    res.json(doctors);
+  } catch (error) {
+    res.status(500).json({ message: 'Server error fetching doctors' });
+  }
+};
+
+// @desc    Get active patients list for doctors
+// @route   GET /profile/patients
+// @access  Private (Authenticated)
+const getActivePatients = async (req, res) => {
+  try {
+    const patients = await User.find({ role: 'patient' })
+      .select('name email mobileNumber age gender skinType skinGoals skinConcerns allergies status');
+    res.json(patients);
+  } catch (error) {
+    res.status(500).json({ message: 'Server error fetching patients' });
+  }
+};
+
+
+// @desc    Register or Login with Verified Google ID Token
+// @route   POST /google-login
+// @access  Public
+const googleLogin = async (req, res) => {
+  try {
+    const { idToken, role: targetRole = 'patient' } = req.body;
+
+    if (!idToken) {
+      return res.status(400).json({ message: 'Google ID Token is required' });
+    }
+
+    // Verify token with Google's API
+    const payload = await verifyGoogleToken(idToken);
+    if (!payload) {
+      return res.status(400).json({ message: 'Invalid ID Token payload' });
+    }
+
+    const { sub: googleId, email, name, picture, email_verified } = payload;
+
+    // Search for existing user
+    let user = await User.findOne({ email });
+
+    if (user) {
+      // Existing User Logic
+      
+      // If user exists, enforce targeted role validations
+      if (targetRole === 'doctor' && user.role !== 'doctor') {
+        return res.status(404).json({ message: 'Doctor account not found.' });
+      }
+
+      if (targetRole === 'admin' && user.role !== 'admin') {
+        return res.status(403).json({ message: 'Access Denied.' });
+      }
+
+      // Check status checks
+      if (user.status === 'suspended') {
+        return res.status(403).json({ message: 'Your account has been suspended. Please contact administration.' });
+      }
+
+      if (user.role === 'doctor') {
+        // Double check approval
+        if (!user.isApproved || user.status === 'pending') {
+          return res.status(403).json({ message: 'Your account is awaiting admin approval.' });
+        }
+      }
+
+      // Update provider to google if it was local, link googleId if missing
+      let needsSave = false;
+      if (user.provider !== 'google') {
+        user.provider = 'google';
+        needsSave = true;
+      }
+      if (!user.googleId) {
+        user.googleId = googleId;
+        needsSave = true;
+      }
+      if (picture && !user.profileImage) {
+        user.profileImage = picture;
+        needsSave = true;
+      }
+      if (!user.isVerified && email_verified) {
+        user.isVerified = true;
+        needsSave = true;
+      }
+      if (needsSave) {
+        await user.save();
+      }
+
+      return res.json({
+        _id: user.id,
+        name: user.name,
+        email: user.email,
+        mobileNumber: user.mobileNumber || '',
+        role: user.role,
+        status: user.status,
+        provider: user.provider,
+        profileImage: user.profileImage,
+        isApproved: user.isApproved,
+        isVerified: user.isVerified,
+        walletBalance: user.walletBalance,
+        token: generateToken(user.id)
+      });
+
+    } else {
+      // User does not exist in collection
+      if (targetRole === 'doctor') {
+        return res.status(404).json({ message: 'Doctor account not found.' });
+      }
+
+      if (targetRole === 'admin') {
+        return res.status(403).json({ message: 'Access Denied.' });
+      }
+
+      // Automatically create Patient account
+      // Create user with nullable password
+      const newPatient = await User.create({
+        name: name || email.split('@')[0],
+        email,
+        googleId,
+        provider: 'google',
+        role: 'patient',
+        profileImage: picture || '',
+        isApproved: true,
+        isVerified: email_verified || true,
+        status: 'active'
+      });
+
+      return res.status(201).json({
+        _id: newPatient.id,
+        name: newPatient.name,
+        email: newPatient.email,
+        mobileNumber: '',
+        role: newPatient.role,
+        status: newPatient.status,
+        provider: newPatient.provider,
+        profileImage: newPatient.profileImage,
+        isApproved: newPatient.isApproved,
+        isVerified: newPatient.isVerified,
+        walletBalance: newPatient.walletBalance,
+        token: generateToken(newPatient.id)
+      });
+    }
+
+  } catch (error) {
+    console.error('Google login error:', error.message);
+    return res.status(500).json({ message: error.message || 'Server error during Google Authentication' });
+  }
+};
+
+// @desc    Recharge user wallet balance
+// @route   POST /profile/wallet/recharge
+// @access  Private
+const rechargeWallet = async (req, res) => {
+  try {
+    const { amount } = req.body;
+    if (amount === undefined || isNaN(amount) || Number(amount) <= 0) {
+      return res.status(400).json({ message: 'Please enter a valid positive amount' });
+    }
+
+    const user = await User.findById(req.user.id);
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    user.walletBalance = Number((user.walletBalance + Number(amount)).toFixed(2));
+    await user.save();
+
+    res.json({
+      message: `Successfully recharged wallet with $${Number(amount).toFixed(2)}`,
+      walletBalance: user.walletBalance
+    });
+  } catch (error) {
+    console.error('Recharge Wallet Error:', error.message);
+    res.status(500).json({ message: 'Server error during wallet recharge' });
+  }
+};
+
+module.exports = {
+  registerUser,
+  loginUser,
+  forgotPassword,
+  getUserProfile,
+  updateUserProfile,
+  googleAuth,
+  googleLogin,
+  getActiveDoctors,
+  getActivePatients,
+  rechargeWallet
+};
