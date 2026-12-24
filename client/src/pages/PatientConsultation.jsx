@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
+import CancelAppointmentModal from '../components/CancelAppointmentModal';
 import { 
   appointmentService, 
   messageService, 
@@ -68,6 +69,11 @@ export default function PatientConsultation() {
   // Reschedule Form State (FR-6)
   const [reschedulingApptId, setReschedulingApptId] = useState(null);
   const [rescheduleDate, setRescheduleDate] = useState('');
+
+  // Cancellation Modal & Notification State
+  const [cancelTargetAppt, setCancelTargetAppt] = useState(null);
+  const [cancellingAppt, setCancellingAppt] = useState(false);
+  const [apptNotification, setApptNotification] = useState(null);
   const [rescheduleTime, setRescheduleTime] = useState(timeSlots[0]);
 
   // Chat Form State
@@ -290,15 +296,29 @@ export default function PatientConsultation() {
   };
 
   // Cancel Appointment (FR-5)
-  const handleCancelAppointment = async (apptId) => {
-    if (!window.confirm('Are you sure you want to cancel this appointment?')) return;
+  const handleCancelAppointment = (appt) => {
+    setCancelTargetAppt(appt);
+  };
+
+  const confirmCancelAppointment = async () => {
+    if (!cancelTargetAppt || cancellingAppt) return;
+    setCancellingAppt(true);
     try {
-      await appointmentService.updateAppointment(apptId, { status: 'cancelled' });
-      // Refresh list
-      const apptList = await appointmentService.getAppointments();
-      setAppointments(apptList);
+      if (isDoctorRole) {
+        await appointmentService.updateAppointment(cancelTargetAppt._id, { status: 'cancelled' });
+      } else {
+        await appointmentService.cancelAppointment(cancelTargetAppt._id);
+      }
+      setAppointments(prev => prev.map(a => a._id === cancelTargetAppt._id ? { ...a, status: 'cancelled' } : a));
+      setApptNotification({ type: 'success', message: 'Appointment cancelled successfully.' });
+      setCancelTargetAppt(null);
     } catch (err) {
       console.error('Error cancelling appointment:', err);
+      setApptNotification({ type: 'error', message: err.message || 'Failed to cancel appointment.' });
+      setCancelTargetAppt(null);
+    } finally {
+      setCancellingAppt(false);
+      setTimeout(() => setApptNotification(null), 4000);
     }
   };
 
@@ -486,45 +506,45 @@ export default function PatientConsultation() {
       {/* Title */}
       <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-extrabold font-poppins text-day-text dark:text-night-text tracking-tight flex items-center gap-2">
-            <Stethoscope className="w-8 h-8 text-day-primary" /> Clinical Consultation
+          <h1 className="gt-page-title tracking-tight flex items-center gap-2.5">
+            <Stethoscope className="w-8 h-8 text-violet-700 dark:text-night-primary" /> Clinical Consultation
           </h1>
-          <p className="text-sm text-day-text/60 dark:text-night-text/60 mt-1">Connect with practitioners, manage appointments, and read prescriptions</p>
+          <p className="text-base text-gray-600 dark:text-slate-300 mt-1">Connect with practitioners, manage appointments, and read prescriptions</p>
         </div>
       </div>
 
       {loading ? (
-        <div className="py-20 text-center text-day-text/50 font-medium">Assembling clinic logs...</div>
+        <div className="py-20 text-center text-base text-gray-600 dark:text-slate-300 font-medium">Assembling clinic logs...</div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
           
           {/* Peer List Sidebar (Left Column) - FR-1 & FR-2 */}
           <div className="lg:col-span-1 p-5 rounded-3xl bg-white dark:bg-night-card shadow-soft border border-black/5 dark:border-white/5 flex flex-col h-[650px] space-y-4">
-            <h3 className="font-bold text-sm uppercase tracking-wider text-day-text/60 dark:text-night-text/60 pb-2 border-b border-black/5 flex items-center gap-2">
-              <User className="w-4 h-4" /> {isDoctorRole ? 'Active Patients' : 'Skincare Doctors'}
+            <h3 className="font-bold text-base uppercase tracking-wider text-day-text dark:text-night-text pb-2 border-b border-black/10 dark:border-white/10 flex items-center gap-2">
+              <User className="w-4 h-4 text-violet-700 dark:text-night-primary" /> {isDoctorRole ? 'Active Patients' : 'Skincare Doctors'}
             </h3>
 
             {/* FR-2 Search & Filter Inputs */}
             {!isDoctorRole && (
-              <div className="space-y-2 pb-2 border-b border-black/5">
+              <div className="space-y-2 pb-2 border-b border-black/10 dark:border-white/10">
                 {/* Search Bar */}
                 <div className="relative">
-                  <Search className="absolute left-3 top-2.5 w-3.5 h-3.5 text-day-text/40" />
+                  <Search className="absolute left-3 top-3 w-4 h-4 text-gray-600 dark:text-slate-300" />
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search doctor name..."
-                    className="w-full pl-9 pr-3 py-2 rounded-xl bg-day-bg dark:bg-night-bg/60 border border-black/5 focus:outline-none text-[11px] font-semibold"
+                    className="gt-input pl-9 pr-3 py-2 text-sm"
                   />
                 </div>
 
                 {/* Specialization Filter */}
-                <div className="grid grid-cols-2 gap-1 text-[10px]">
+                <div className="grid grid-cols-2 gap-1.5 text-xs">
                   <select
                     value={filterSpecialization}
                     onChange={(e) => setFilterSpecialization(e.target.value)}
-                    className="px-2 py-1.5 rounded-lg bg-day-bg dark:bg-night-bg/60 border border-black/5 focus:outline-none font-bold"
+                    className="px-2.5 py-2 rounded-lg bg-white dark:bg-night-bg/60 border border-gray-300 dark:border-white/15 focus:outline-none font-bold text-day-text dark:text-night-text"
                   >
                     <option value="All">All Specs</option>
                     <option value="Dermatologist">Dermatologist</option>
@@ -535,7 +555,7 @@ export default function PatientConsultation() {
                   <select
                     value={sortBy}
                     onChange={(e) => setSortBy(e.target.value)}
-                    className="px-2 py-1.5 rounded-lg bg-day-bg dark:bg-night-bg/60 border border-black/5 focus:outline-none font-bold"
+                    className="px-2.5 py-2 rounded-lg bg-white dark:bg-night-bg/60 border border-gray-300 dark:border-white/15 focus:outline-none font-bold text-day-text dark:text-night-text"
                   >
                     <option value="rating">Top Rated</option>
                     <option value="fee">Lowest Fee</option>
@@ -545,7 +565,7 @@ export default function PatientConsultation() {
             )}
 
             {/* Peers List */}
-            <div className="flex-1 overflow-y-auto space-y-2 pr-1">
+            <div className="flex-1 overflow-y-auto space-y-2.5 pr-1">
               {filteredPeers.length > 0 ? (
                 filteredPeers.map(peer => {
                   const details = getDoctorDetails(peer);
@@ -553,36 +573,36 @@ export default function PatientConsultation() {
                     <div
                       key={peer._id}
                       onClick={() => { setSelectedPeer(peer); setActiveTab('chat'); }}
-                      className={`p-3.5 rounded-2xl border cursor-pointer transition-all flex flex-col gap-1.5 select-none ${
+                      className={`p-3.5 rounded-2xl border cursor-pointer transition-all flex flex-col gap-2 select-none ${
                         selectedPeer?._id === peer._id
-                          ? 'bg-day-primary/10 border-day-primary/30 text-day-primary dark:bg-night-primary/20 dark:border-night-primary/30 dark:text-night-primary font-bold shadow-sm'
-                          : 'bg-day-bg/40 border-black/5 dark:bg-night-bg/30 dark:border-white/5 text-day-text/80 dark:text-night-text/80 hover:bg-black/5'
+                          ? 'bg-day-primary/15 border-violet-700/40 text-violet-700 dark:bg-night-primary/20 dark:border-night-primary/40 dark:text-night-primary font-bold shadow-sm'
+                          : 'bg-day-bg/60 border-black/10 dark:bg-night-bg/30 dark:border-white/10 text-day-text dark:text-night-text hover:bg-black/5'
                       }`}
                     >
                       <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-full bg-day-primary/25 dark:bg-night-primary/30 flex items-center justify-center font-bold text-xs uppercase text-day-primary dark:text-night-primary">
+                        <div className="w-10 h-10 rounded-full bg-day-primary/25 dark:bg-night-primary/30 flex items-center justify-center font-bold text-sm uppercase text-violet-700 dark:text-night-primary shrink-0">
                           {peer.name.charAt(0)}
                         </div>
-                        <div className="truncate text-xs flex-1">
-                          <div className="font-bold truncate">{peer.name}</div>
-                          <div className="opacity-70 truncate text-[10px] font-semibold">
+                        <div className="truncate flex-1">
+                          <div className="text-[15px] font-bold truncate">{peer.name}</div>
+                          <div className="text-xs text-gray-600 dark:text-slate-300 truncate font-semibold">
                             {isDoctorRole ? `Patient • Skin: ${peer.skinType || 'Normal'}` : details.specialization}
                           </div>
                         </div>
                       </div>
 
                       {!isDoctorRole && (
-                        <div className="flex items-center justify-between text-[10px] opacity-70 border-t border-black/5 pt-1.5">
-                          <span className="flex items-center gap-0.5"><Clock className="w-3 h-3" /> {details.experience}</span>
-                          <span className="flex items-center gap-0.5"><DollarSign className="w-3 h-3" /> {details.consultationFee}</span>
-                          <span className="flex items-center gap-0.5 text-amber-500 font-bold"><Star className="w-3 h-3 fill-amber-500" /> {details.rating}</span>
+                        <div className="flex items-center justify-between text-xs text-gray-600 dark:text-slate-300 border-t border-black/10 dark:border-white/10 pt-2">
+                          <span className="flex items-center gap-1"><Clock className="w-3.5 h-3.5" /> {details.experience}</span>
+                          <span className="flex items-center gap-0.5 font-semibold text-day-text dark:text-night-text"><DollarSign className="w-3.5 h-3.5" /> {details.consultationFee}</span>
+                          <span className="flex items-center gap-0.5 text-amber-600 dark:text-amber-400 font-bold"><Star className="w-3.5 h-3.5 fill-amber-500" /> {details.rating}</span>
                         </div>
                       )}
                     </div>
                   );
                 })
               ) : (
-                <div className="text-center py-20 text-xs text-day-text/50">
+                <div className="text-center py-20 text-sm text-gray-600 dark:text-slate-300">
                   {isDoctorRole ? 'No patients have booked yet.' : 'No matched doctors found.'}
                 </div>
               )}
@@ -594,20 +614,20 @@ export default function PatientConsultation() {
             {selectedPeer ? (
               <>
                 {/* Header & Tabs */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-black/5 dark:border-white/5 gap-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-black/10 dark:border-white/10 gap-3">
                   <div>
-                    <h2 className="text-lg font-bold font-poppins text-day-text dark:text-night-text">{selectedPeer.name}</h2>
-                    <p className="text-xs text-day-text/50 dark:text-night-text/50">
+                    <h2 className="text-lg sm:text-xl font-bold font-poppins text-day-text dark:text-night-text">{selectedPeer.name}</h2>
+                    <p className="text-sm text-gray-600 dark:text-slate-300">
                       {isDoctorRole ? `Patient Details • Age: ${selectedPeer.age || 'N/A'} • Gender: ${selectedPeer.gender || 'N/A'}` : 'Practitioner Consultation Profile'}
                     </p>
                   </div>
 
                   {/* Tabs */}
-                  <div className="flex p-1 rounded-xl bg-day-bg dark:bg-night-bg/60 border border-black/5 self-start sm:self-auto text-[10px] font-bold">
+                  <div className="flex flex-wrap p-1 rounded-xl bg-day-bg dark:bg-night-bg/60 border border-black/10 dark:border-white/10 self-start sm:self-auto text-sm font-bold gap-1">
                     <button
                       onClick={() => setActiveTab('chat')}
-                      className={`px-3 py-1.5 rounded-lg transition-all ${
-                        activeTab === 'chat' ? 'bg-white dark:bg-night-card shadow-sm text-day-primary dark:text-night-primary' : 'text-day-text/50 dark:text-night-text/50'
+                      className={`px-3.5 py-1.5 rounded-lg transition-all ${
+                        activeTab === 'chat' ? 'bg-white dark:bg-night-card shadow-sm text-violet-700 dark:text-night-primary' : 'text-gray-600 dark:text-slate-300 hover:text-day-text dark:hover:text-night-text'
                       }`}
                     >
                       Chat Room
@@ -615,8 +635,8 @@ export default function PatientConsultation() {
                     {!isDoctorRole && (
                       <button
                         onClick={() => setActiveTab('book')}
-                        className={`px-3 py-1.5 rounded-lg transition-all ${
-                          activeTab === 'book' ? 'bg-white dark:bg-night-card shadow-sm text-day-primary dark:text-night-primary' : 'text-day-text/50 dark:text-night-text/50'
+                        className={`px-3.5 py-1.5 rounded-lg transition-all ${
+                          activeTab === 'book' ? 'bg-white dark:bg-night-card shadow-sm text-violet-700 dark:text-night-primary' : 'text-gray-600 dark:text-slate-300 hover:text-day-text dark:hover:text-night-text'
                         }`}
                       >
                         Book Slot
@@ -624,16 +644,16 @@ export default function PatientConsultation() {
                     )}
                     <button
                       onClick={() => setActiveTab('appointments')}
-                      className={`px-3 py-1.5 rounded-lg transition-all ${
-                        activeTab === 'appointments' ? 'bg-white dark:bg-night-card shadow-sm text-day-primary dark:text-night-primary' : 'text-day-text/50 dark:text-night-text/50'
+                      className={`px-3.5 py-1.5 rounded-lg transition-all ${
+                        activeTab === 'appointments' ? 'bg-white dark:bg-night-card shadow-sm text-violet-700 dark:text-night-primary' : 'text-gray-600 dark:text-slate-300 hover:text-day-text dark:hover:text-night-text'
                       }`}
                     >
                       Appointments ({appointments.filter(a => isDoctorRole ? a.patientId?._id === selectedPeer._id : a.doctorId?._id === selectedPeer._id).length})
                     </button>
                     <button
                       onClick={() => setActiveTab('prescriptions')}
-                      className={`px-3 py-1.5 rounded-lg transition-all ${
-                        activeTab === 'prescriptions' ? 'bg-white dark:bg-night-card shadow-sm text-day-primary dark:text-night-primary' : 'text-day-text/50 dark:text-night-text/50'
+                      className={`px-3.5 py-1.5 rounded-lg transition-all ${
+                        activeTab === 'prescriptions' ? 'bg-white dark:bg-night-card shadow-sm text-violet-700 dark:text-night-primary' : 'text-gray-600 dark:text-slate-300 hover:text-day-text dark:hover:text-night-text'
                       }`}
                     >
                       Prescriptions ({prescriptions.filter(p => isDoctorRole ? p.patientId?._id === selectedPeer._id : p.doctorId?._id === selectedPeer._id).length})
@@ -660,15 +680,15 @@ export default function PatientConsultation() {
                                 className={`flex ${isOwn ? 'justify-end' : 'justify-start'}`}
                               >
                                 <div
-                                  className={`max-w-[70%] px-4 py-2.5 rounded-2xl text-xs font-medium leading-relaxed ${
+                                  className={`max-w-[75%] px-4 py-3 rounded-2xl text-[15px] font-medium leading-relaxed ${
                                     isOwn
-                                      ? 'bg-day-primary text-white rounded-tr-none shadow-sm'
-                                      : 'bg-day-bg dark:bg-night-bg/60 text-day-text dark:text-night-text rounded-tl-none border border-black/5'
+                                      ? 'bg-day-hover text-white dark:bg-night-primary dark:text-slate-900 rounded-tr-none shadow-sm'
+                                      : 'bg-day-bg dark:bg-night-bg/60 text-day-text dark:text-night-text rounded-tl-none border border-black/10 dark:border-white/10'
                                   }`}
                                 >
                                   {isImage ? (
                                     <div className="space-y-1">
-                                      <span className="text-[10px] opacity-60 block">Skin Photograph Uploaded:</span>
+                                      <span className="text-xs opacity-90 block">Skin Photograph Uploaded:</span>
                                       <img src={imageUrl} alt="Skin diagnosis attachment" className="max-w-[220px] rounded-lg border border-black/10" />
                                     </div>
                                   ) : (
@@ -679,7 +699,7 @@ export default function PatientConsultation() {
                             );
                           })
                         ) : (
-                          <div className="text-center py-20 text-xs text-day-text/40">
+                          <div className="text-center py-20 text-base text-gray-600 dark:text-slate-300">
                             No messages in this chat. Start the conversation by typing below.
                           </div>
                         )}
@@ -701,9 +721,9 @@ export default function PatientConsultation() {
                             <label
                               htmlFor="skinFileChat"
                               title="Upload skin photographs before consultation"
-                              className="p-3.5 rounded-2xl border border-black/10 hover:bg-black/5 flex items-center justify-center cursor-pointer transition-colors"
+                              className="p-3.5 rounded-2xl border border-gray-300 dark:border-white/15 hover:bg-black/5 flex items-center justify-center cursor-pointer transition-colors"
                             >
-                              {attachingImage ? <Loader2 className="w-4 h-4 animate-spin text-day-primary" /> : <Upload className="w-4 h-4 text-day-primary" />}
+                              {attachingImage ? <Loader2 className="w-4 h-4 animate-spin text-violet-700 dark:text-night-primary" /> : <Upload className="w-4 h-4 text-violet-700 dark:text-night-primary" />}
                             </label>
                           </div>
                         )}
@@ -713,12 +733,12 @@ export default function PatientConsultation() {
                           value={inputText}
                           onChange={(e) => setInputText(e.target.value)}
                           placeholder={isDoctorRole ? "Explain treatment steps..." : "Ask your doctor about routine products..."}
-                          className="flex-1 px-4 py-3.5 rounded-2xl bg-day-bg dark:bg-night-bg/60 border border-black/5 focus:outline-none text-xs font-semibold"
+                          className="gt-input flex-1 py-3.5 text-[15px]"
                         />
                         <button
                           type="submit"
                           disabled={sendingMsg || !inputText.trim()}
-                          className="p-3.5 rounded-2xl bg-day-primary hover:bg-day-hover dark:bg-night-primary text-white shadow hover:scale-105 active:scale-95 transition-all disabled:opacity-50"
+                          className="p-3.5 rounded-2xl bg-day-hover hover:bg-violet-700 dark:bg-night-primary text-white dark:text-slate-900 shadow hover:scale-105 active:scale-95 transition-all disabled:opacity-50"
                         >
                           <Send className="w-4 h-4" />
                         </button>
@@ -726,9 +746,9 @@ export default function PatientConsultation() {
                           <button
                             type="button"
                             onClick={() => setShowPrescModal(true)}
-                            className="px-4 py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold shadow flex items-center gap-1.5"
+                            className="px-4 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow flex items-center gap-1.5"
                           >
-                            <Plus className="w-3.5 h-3.5" />
+                            <Plus className="w-4 h-4" />
                             Prescribe
                           </button>
                         )}
@@ -740,12 +760,12 @@ export default function PatientConsultation() {
                   {activeTab === 'book' && !isDoctorRole && (
                     <form onSubmit={handleBookAppointment} className="space-y-4 max-w-md mx-auto w-full pt-4">
                       {bookingStatus === 'success' && (
-                        <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 text-xs font-bold">
+                        <div className="p-3.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-sm font-bold">
                           Appointment requested successfully! Redirecting...
                         </div>
                       )}
                       {bookingStatus === 'error' && (
-                        <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-500 text-xs font-bold">
+                        <div className="p-3.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-sm font-bold">
                           Error scheduling slot. Please try another slot.
                         </div>
                       )}
@@ -753,24 +773,24 @@ export default function PatientConsultation() {
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         {/* Select Date */}
                         <div className="space-y-1.5">
-                          <label className="text-[10px] font-bold uppercase tracking-wider text-day-text/60">Choose Date</label>
+                          <label className="gt-label">Choose Date</label>
                           <input
                             type="date"
                             required
                             min={new Date().toISOString().split('T')[0]}
                             value={bookDate}
                             onChange={(e) => setBookDate(e.target.value)}
-                            className="w-full px-3 py-2.5 rounded-xl bg-day-bg dark:bg-night-bg/60 border border-black/5 focus:outline-none text-xs font-medium"
+                            className="gt-input py-2.5 text-[15px]"
                           />
                         </div>
 
                         {/* Select Time slot */}
                         <div className="space-y-1.5">
-                          <label className="text-[10px] font-bold uppercase tracking-wider text-day-text/60">Select Slot</label>
+                          <label className="gt-label">Select Slot</label>
                           <select
                             value={bookTime}
                             onChange={(e) => setBookTime(e.target.value)}
-                            className="w-full px-3 py-2.5 rounded-xl bg-day-bg dark:bg-night-bg/60 border border-black/5 focus:outline-none text-xs font-medium"
+                            className="gt-input py-2.5 text-[15px]"
                           >
                             {timeSlots.map(slot => (
                               <option key={slot} value={slot}>{slot}</option>
@@ -781,13 +801,13 @@ export default function PatientConsultation() {
 
                       {/* Reason Notes */}
                       <div className="space-y-1.5">
-                        <label className="text-[10px] font-bold uppercase tracking-wider text-day-text/60">Reason / Notes</label>
+                        <label className="gt-label">Reason / Notes</label>
                         <textarea
                           value={bookNotes}
                           onChange={(e) => setBookNotes(e.target.value)}
                           placeholder="Discuss breakouts, ingredient reactions..."
                           rows={4}
-                          className="w-full px-3 py-2.5 rounded-xl bg-day-bg dark:bg-night-bg/60 border border-black/5 focus:outline-none text-xs font-medium"
+                          className="gt-input text-[15px]"
                         />
                       </div>
 
@@ -795,9 +815,9 @@ export default function PatientConsultation() {
                       <button
                         type="submit"
                         disabled={bookingStatus === 'submitting'}
-                        className="w-full py-3.5 rounded-xl bg-day-primary hover:bg-day-hover dark:bg-night-primary text-white text-xs font-bold shadow flex items-center justify-center gap-1.5 disabled:opacity-50"
+                        className="w-full py-3.5 rounded-xl bg-day-hover hover:bg-violet-700 dark:bg-night-primary text-white dark:text-slate-900 text-base font-bold shadow flex items-center justify-center gap-2 disabled:opacity-50"
                       >
-                        {bookingStatus === 'submitting' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Calendar className="w-3.5 h-3.5" />}
+                        {bookingStatus === 'submitting' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Calendar className="w-4 h-4" />}
                         Confirm Appointment Request
                       </button>
                     </form>
@@ -806,12 +826,22 @@ export default function PatientConsultation() {
                   {/* Tab 3: Appointments List (FR-4, FR-5, FR-6, FR-7) */}
                   {activeTab === 'appointments' && (
                     <div className="flex-1 overflow-y-auto space-y-4 pr-1">
+                      {apptNotification && (
+                        <div className={`p-3.5 rounded-xl border text-sm font-semibold flex items-center gap-2 ${
+                          apptNotification.type === 'success'
+                            ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-800 dark:text-emerald-300'
+                            : 'bg-rose-500/15 border-rose-500/30 text-rose-700 dark:text-rose-300'
+                        }`}>
+                          {apptNotification.type === 'success' ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
+                          <span>{apptNotification.message}</span>
+                        </div>
+                      )}
                       {/* Reschedule Drawer Panel Overlay */}
                       {reschedulingApptId && (
-                        <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 space-y-3">
+                        <div className="p-4 rounded-2xl bg-amber-500/15 border border-amber-500/30 space-y-3">
                           <div className="flex justify-between items-center">
-                            <span className="text-xs font-bold text-amber-800 dark:text-amber-300">Reschedule Consultation Schedule</span>
-                            <button onClick={() => setReschedulingApptId(null)} className="text-amber-800"><X className="w-4 h-4" /></button>
+                            <span className="text-sm font-bold text-amber-900 dark:text-amber-200">Reschedule Consultation Schedule</span>
+                            <button onClick={() => setReschedulingApptId(null)} className="text-amber-900 dark:text-amber-200"><X className="w-4 h-4" /></button>
                           </div>
                           <form onSubmit={handleRescheduleAppointment} className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                             <input
@@ -820,16 +850,16 @@ export default function PatientConsultation() {
                               value={rescheduleDate}
                               min={new Date().toISOString().split('T')[0]}
                               onChange={(e) => setRescheduleDate(e.target.value)}
-                              className="px-3 py-2 bg-white dark:bg-night-card border rounded-xl text-xs"
+                              className="px-3 py-2 bg-white dark:bg-night-card border border-gray-300 dark:border-white/15 rounded-xl text-sm text-day-text dark:text-night-text"
                             />
                             <select
                               value={rescheduleTime}
                               onChange={(e) => setRescheduleTime(e.target.value)}
-                              className="px-3 py-2 bg-white dark:bg-night-card border rounded-xl text-xs"
+                              className="px-3 py-2 bg-white dark:bg-night-card border border-gray-300 dark:border-white/15 rounded-xl text-sm text-day-text dark:text-night-text"
                             >
                               {timeSlots.map(slot => <option key={slot} value={slot}>{slot}</option>)}
                             </select>
-                            <button type="submit" className="px-4 py-2 bg-amber-500 text-white rounded-xl text-xs font-bold shadow-sm">
+                            <button type="submit" className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-sm font-bold shadow-sm">
                               Confirm Reschedule
                             </button>
                           </form>
@@ -842,29 +872,29 @@ export default function PatientConsultation() {
                           .map(appt => (
                             <div
                               key={appt._id}
-                              className="p-4 rounded-2xl bg-day-bg/40 dark:bg-night-bg/30 border border-black/5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 text-xs"
+                              className="p-4 rounded-2xl bg-day-bg/60 dark:bg-night-bg/30 border border-black/10 dark:border-white/10 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 text-sm"
                             >
                               <div>
-                                <div className="font-bold flex items-center gap-2">
+                                <div className="font-bold text-base text-day-text dark:text-night-text flex items-center gap-2">
                                   <span>Slot: {new Date(appt.date).toLocaleDateString()} at {appt.time}</span>
-                                  <span className={`px-2 py-0.5 rounded-full text-[9px] uppercase font-bold ${
-                                    appt.status === 'completed' ? 'bg-emerald-500/10 text-emerald-600' :
-                                    appt.status === 'accepted' ? 'bg-indigo-500/10 text-indigo-600' :
-                                    appt.status === 'cancelled' ? 'bg-rose-500/10 text-rose-600' : 'bg-amber-500/10 text-amber-600'
+                                  <span className={`px-2.5 py-0.5 rounded-full text-xs uppercase font-bold ${
+                                    appt.status === 'completed' ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300' :
+                                    appt.status === 'accepted' ? 'bg-indigo-500/15 text-indigo-800 dark:text-indigo-300' :
+                                    appt.status === 'cancelled' ? 'bg-rose-500/15 text-rose-800 dark:text-rose-300' : 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
                                   }`}>
                                     {appt.status}
                                   </span>
                                 </div>
-                                <p className="text-day-text/50 dark:text-night-text/50 mt-1">Reason: "{appt.notes || 'None'}"</p>
-                                <p className="text-[10px] font-semibold text-day-text/40 mt-0.5">Mode: Secure Digital Video Consultation</p>
+                                <p className="text-day-text dark:text-night-text mt-1">Reason: "{appt.notes || 'None'}"</p>
+                                <p className="text-xs font-semibold text-gray-600 dark:text-slate-300 mt-0.5">Mode: Secure Digital Video Consultation</p>
                               </div>
 
-                              <div className="flex gap-2">
+                              <div className="flex flex-wrap gap-2">
                                 {/* Doctor Approval Actions */}
                                 {isDoctorRole && appt.status === 'pending' && (
                                   <button
                                     onClick={() => handleAcceptAppointment(appt._id)}
-                                    className="px-3 py-1.5 bg-indigo-500 text-white rounded-lg text-[10px] font-bold shadow"
+                                    className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold shadow"
                                   >
                                     Accept Booking
                                   </button>
@@ -872,36 +902,37 @@ export default function PatientConsultation() {
                                 {isDoctorRole && appt.status === 'accepted' && (
                                   <button
                                     onClick={() => handleCompleteAppointment(appt._id)}
-                                    className="px-3 py-1.5 bg-emerald-500 text-white rounded-lg text-[10px] font-bold shadow"
+                                    className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shadow"
                                   >
                                     Mark Completed
                                   </button>
                                 )}
 
                                 {/* Reschedule Slots */}
-                                {appt.status !== 'cancelled' && appt.status !== 'completed' && (
+                                {appt.status !== 'cancelled' && appt.status !== 'completed' && appt.status !== 'rejected' && (
                                   <button
                                     onClick={() => { setReschedulingApptId(appt._id); setRescheduleDate(appt.date.split('T')[0]); }}
-                                    className="px-3 py-1.5 bg-amber-500/10 border border-amber-500/20 text-amber-600 rounded-lg text-[10px] font-bold"
+                                    className="px-3.5 py-2 bg-amber-500/15 border border-amber-500/30 text-amber-800 dark:text-amber-300 rounded-lg text-xs font-bold"
                                   >
                                     Reschedule
                                   </button>
                                 )}
 
                                 {/* Cancellation */}
-                                {appt.status !== 'cancelled' && appt.status !== 'completed' && (
+                                {appt.status !== 'cancelled' && appt.status !== 'completed' && appt.status !== 'rejected' && (
                                   <button
-                                    onClick={() => handleCancelAppointment(appt._id)}
-                                    className="px-3 py-1.5 bg-rose-500/10 border border-rose-500/20 text-rose-500 rounded-lg text-[10px] font-bold"
+                                    onClick={() => handleCancelAppointment(appt)}
+                                    disabled={cancellingAppt}
+                                    className="px-3.5 py-2 bg-rose-500/15 border border-rose-500/30 text-rose-700 dark:text-rose-300 rounded-lg text-xs font-bold hover:bg-rose-500/20 disabled:opacity-50 cursor-pointer"
                                   >
-                                    Cancel
+                                    Cancel Appointment
                                   </button>
                                 )}
                               </div>
                             </div>
                           ))
                       ) : (
-                        <div className="text-center py-20 text-xs text-day-text/40">
+                        <div className="text-center py-20 text-base text-gray-600 dark:text-slate-300">
                           No appointments booked yet.
                         </div>
                       )}
@@ -917,71 +948,71 @@ export default function PatientConsultation() {
                           .map(presc => (
                             <div
                               key={presc._id}
-                              className="p-4 rounded-2xl bg-day-bg/40 dark:bg-night-bg/30 border border-black/5 space-y-3"
+                              className="p-4 rounded-2xl bg-day-bg/60 dark:bg-night-bg/30 border border-black/10 dark:border-white/10 space-y-3"
                             >
-                              <div className="flex justify-between items-center pb-2 border-b border-black/5">
+                              <div className="flex justify-between items-center pb-2 border-b border-black/10 dark:border-white/10">
                                 <div className="flex items-center gap-2">
-                                  <FileText className="w-4 h-4 text-day-primary" />
-                                  <span className="text-xs font-bold">
+                                  <FileText className="w-4 h-4 text-violet-700 dark:text-night-primary" />
+                                  <span className="text-sm font-bold text-day-text dark:text-night-text">
                                     Prescription - {new Date(presc.createdAt).toLocaleDateString()}
                                   </span>
                                 </div>
                                 <button
                                   onClick={() => handlePrintPrescription(presc)}
-                                  className="flex items-center gap-1 text-[10px] font-bold text-day-primary dark:text-night-primary hover:underline border border-day-primary/20 px-2 py-1 rounded bg-white dark:bg-night-card shadow-sm"
+                                  className="flex items-center gap-1.5 text-xs font-bold text-violet-700 dark:text-night-primary hover:underline border border-day-primary/30 px-2.5 py-1 rounded bg-white dark:bg-night-card shadow-sm"
                                 >
-                                  <Printer className="w-3 h-3" />
+                                  <Printer className="w-3.5 h-3.5" />
                                   Print / Save PDF
                                 </button>
                               </div>
 
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
                                 <div>
-                                  <strong className="block text-[10px] uppercase font-bold text-day-text/50 mb-0.5">Diagnosis</strong>
-                                  <p className="text-day-text/80 font-medium">{presc.diagnosis}</p>
+                                  <strong className="block text-xs uppercase font-bold text-gray-600 dark:text-slate-300 mb-0.5">Diagnosis</strong>
+                                  <p className="text-day-text dark:text-night-text font-semibold">{presc.diagnosis}</p>
                                 </div>
                                 <div>
-                                  <strong className="block text-[10px] uppercase font-bold text-day-text/50 mb-0.5">Treatment Plan</strong>
-                                  <p className="text-day-text/80 font-medium">{presc.treatment || 'No clinical products recommended.'}</p>
+                                  <strong className="block text-xs uppercase font-bold text-gray-600 dark:text-slate-300 mb-0.5">Treatment Plan</strong>
+                                  <p className="text-day-text dark:text-night-text font-semibold">{presc.treatment || 'No clinical products recommended.'}</p>
                                 </div>
                               </div>
 
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs pt-1">
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm pt-1">
                                 <div>
-                                  <strong className="block text-[10px] uppercase font-bold text-day-text/50 mb-0.5">Prescribed Medicines</strong>
-                                  <p className="text-day-text/80 font-medium">{presc.medicines || 'None'}</p>
+                                  <strong className="block text-xs uppercase font-bold text-gray-600 dark:text-slate-300 mb-0.5">Prescribed Medicines</strong>
+                                  <p className="text-day-text dark:text-night-text font-semibold">{presc.medicines || 'None'}</p>
                                 </div>
                                 <div>
-                                  <strong className="block text-[10px] uppercase font-bold text-day-text/50 mb-0.5">General Advice</strong>
-                                  <p className="text-day-text/80 font-medium">{presc.generalAdvice || 'Follow routine consistently.'}</p>
+                                  <strong className="block text-xs uppercase font-bold text-gray-600 dark:text-slate-300 mb-0.5">General Advice</strong>
+                                  <p className="text-day-text dark:text-night-text font-semibold">{presc.generalAdvice || 'Follow routine consistently.'}</p>
                                 </div>
                               </div>
 
                               {/* Routine details */}
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 text-xs">
-                                <div className="p-2.5 rounded-xl bg-white dark:bg-night-card border border-black/5">
-                                  <h5 className="font-bold text-[10px] uppercase text-amber-500 flex items-center gap-1">
-                                    <Sun className="w-3 h-3 animate-spin-slow" /> Morning Recommendations
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 text-sm">
+                                <div className="p-3 rounded-xl bg-white dark:bg-night-card border border-black/10 dark:border-white/10">
+                                  <h5 className="font-bold text-xs uppercase text-amber-700 dark:text-amber-400 flex items-center gap-1">
+                                    <Sun className="w-3.5 h-3.5 animate-spin-slow" /> Morning Recommendations
                                   </h5>
-                                  <ul className="mt-1 space-y-1 list-disc list-inside text-[11px] font-medium text-day-text/75">
+                                  <ul className="mt-1.5 space-y-1 list-disc list-inside text-sm font-medium text-day-text dark:text-night-text">
                                     {presc.morningRoutine.map((item, idx) => <li key={idx}>{item}</li>)}
-                                    {presc.morningRoutine.length === 0 && <li className="list-none text-day-text/40">No changes.</li>}
+                                    {presc.morningRoutine.length === 0 && <li className="list-none text-gray-600 dark:text-slate-300">No changes.</li>}
                                   </ul>
                                 </div>
-                                <div className="p-2.5 rounded-xl bg-white dark:bg-night-card border border-black/5">
-                                  <h5 className="font-bold text-[10px] uppercase text-indigo-500 flex items-center gap-1">
-                                    <Moon className="w-3 h-3" /> Evening Recommendations
+                                <div className="p-3 rounded-xl bg-white dark:bg-night-card border border-black/10 dark:border-white/10">
+                                  <h5 className="font-bold text-xs uppercase text-indigo-700 dark:text-indigo-400 flex items-center gap-1">
+                                    <Moon className="w-3.5 h-3.5" /> Evening Recommendations
                                   </h5>
-                                  <ul className="mt-1 space-y-1 list-disc list-inside text-[11px] font-medium text-day-text/75">
+                                  <ul className="mt-1.5 space-y-1 list-disc list-inside text-sm font-medium text-day-text dark:text-night-text">
                                     {presc.eveningRoutine.map((item, idx) => <li key={idx}>{item}</li>)}
-                                    {presc.eveningRoutine.length === 0 && <li className="list-none text-day-text/40">No changes.</li>}
+                                    {presc.eveningRoutine.length === 0 && <li className="list-none text-gray-600 dark:text-slate-300">No changes.</li>}
                                   </ul>
                                 </div>
                               </div>
                             </div>
                           ))
                       ) : (
-                        <div className="text-center py-20 text-xs text-day-text/40">
+                        <div className="text-center py-20 text-base text-gray-600 dark:text-slate-300">
                           No prescriptions issued for this patient record yet.
                         </div>
                       )}
@@ -992,9 +1023,9 @@ export default function PatientConsultation() {
               </>
             ) : (
               <div className="flex-1 flex flex-col items-center justify-center text-center space-y-4">
-                <MessageSquare className="w-12 h-12 text-day-primary/40 animate-pulse" />
-                <h3 className="text-lg font-bold text-day-text dark:text-night-text">Clinic Chat Room</h3>
-                <p className="text-sm text-day-text/50 max-w-sm">
+                <MessageSquare className="w-12 h-12 text-violet-700/60 animate-pulse" />
+                <h3 className="text-xl font-bold text-day-text dark:text-night-text">Clinic Chat Room</h3>
+                <p className="text-base text-gray-600 dark:text-slate-300 max-w-sm">
                   Select a practitioner or patient from the sidebar list to load consultation history and book sessions.
                 </p>
               </div>
@@ -1007,16 +1038,16 @@ export default function PatientConsultation() {
       {/* Appointment Notifications / Status Feed Panel (FR-8) */}
       {!loading && notifications.length > 0 && (
         <div className="p-6 rounded-3xl bg-white dark:bg-night-card border border-black/5 dark:border-white/5 space-y-4 shadow-soft">
-          <h3 className="font-bold text-sm uppercase tracking-wider text-day-text/60 dark:text-night-text/60 flex items-center gap-2">
-            <BellRing className="w-4 h-4 text-day-primary" /> Active Clinic Notifications & Reminders
+          <h3 className="font-bold text-base uppercase tracking-wider text-day-text dark:text-night-text flex items-center gap-2">
+            <BellRing className="w-4 h-4 text-violet-700 dark:text-night-primary" /> Active Clinic Notifications & Reminders
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
             {notifications.map(note => (
-              <div key={note._id} className="p-3.5 rounded-2xl bg-day-bg/40 dark:bg-night-bg/30 border border-black/5 flex items-start gap-2.5 text-[11px] font-medium">
-                <AlertCircle className="w-4 h-4 text-day-primary shrink-0 mt-0.5" />
+              <div key={note._id} className="p-4 rounded-2xl bg-day-bg/60 dark:bg-night-bg/30 border border-black/10 dark:border-white/10 flex items-start gap-2.5 text-sm font-medium">
+                <AlertCircle className="w-4 h-4 text-violet-700 dark:text-night-primary shrink-0 mt-0.5" />
                 <div>
-                  <div className="font-bold text-day-text">{note.title}</div>
-                  <p className="text-day-text/60 mt-0.5 leading-relaxed">{note.message}</p>
+                  <div className="font-bold text-day-text dark:text-night-text">{note.title}</div>
+                  <p className="text-gray-600 dark:text-slate-300 mt-0.5 leading-relaxed">{note.message}</p>
                 </div>
               </div>
             ))}
@@ -1027,47 +1058,47 @@ export default function PatientConsultation() {
       {/* Write Prescription Modal (Doctor only) */}
       {showPrescModal && selectedPeer && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="w-full max-w-lg rounded-3xl bg-white dark:bg-night-card shadow-2xl p-6 sm:p-8 border border-black/5 space-y-5 animate-fade-in-up">
-            <h3 className="font-bold text-lg font-poppins text-day-text dark:text-night-text pb-2 border-b border-black/5">
+          <div className="w-full max-w-lg rounded-3xl bg-white dark:bg-night-card shadow-2xl p-6 sm:p-8 border border-black/5 space-y-5 animate-fade-in-up max-h-[90vh] overflow-y-auto">
+            <h3 className="font-bold text-lg sm:text-xl font-poppins text-day-text dark:text-night-text pb-2 border-b border-black/10 dark:border-white/10">
               Issue Medical Prescription to {selectedPeer.name}
             </h3>
 
             <form onSubmit={handleCreatePrescription} className="space-y-4">
               {/* Diagnosis */}
               <div className="space-y-1">
-                <label className="text-[10px] font-bold uppercase tracking-wider text-day-text/75">Clinical Diagnosis *</label>
+                <label className="gt-label">Clinical Diagnosis *</label>
                 <input
                   type="text"
                   required
                   value={diagnosis}
                   onChange={(e) => setDiagnosis(e.target.value)}
                   placeholder="Mild Acne Vulgaris, localized redness..."
-                  className="w-full px-3 py-2 rounded-xl bg-day-bg dark:bg-night-bg/60 border border-black/5 focus:outline-none text-xs font-semibold"
+                  className="gt-input py-2.5 text-[15px]"
                 />
               </div>
 
               {/* Treatment */}
               <div className="space-y-1">
-                <label className="text-[10px] font-bold uppercase tracking-wider text-day-text/75">Treatment Protocol</label>
+                <label className="gt-label">Treatment Protocol</label>
                 <input
                   type="text"
                   value={treatment}
                   onChange={(e) => setTreatment(e.target.value)}
                   placeholder="Apply Clindamycin gel, Hydrating toner..."
-                  className="w-full px-3 py-2 rounded-xl bg-day-bg dark:bg-night-bg/60 border border-black/5 focus:outline-none text-xs font-semibold"
+                  className="gt-input py-2.5 text-[15px]"
                 />
               </div>
 
               {/* Routine additions */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-bold uppercase tracking-wider text-amber-500">Morning Routine (add items, comma separated)</label>
+                  <label className="block text-sm font-bold text-amber-700 dark:text-amber-400">Morning Routine (comma separated)</label>
                   <input
                     type="text"
                     value={morningRecs}
                     onChange={(e) => setMorningRecs(e.target.value)}
                     placeholder="SPF 50 Sunscreen, Vitamin C Serum"
-                    className="w-full px-3 py-2 rounded-xl bg-day-bg dark:bg-night-bg/60 border border-black/5 focus:outline-none text-xs font-semibold"
+                    className="gt-input py-2 text-sm"
                   />
                   {catalog.length > 0 && (
                     <select
@@ -1077,7 +1108,7 @@ export default function PatientConsultation() {
                         setMorningRecs(prev => prev ? `${prev}, ${val}` : val);
                         e.target.value = '';
                       }}
-                      className="w-full px-2 py-1.5 rounded-lg bg-day-bg text-[10px] font-bold border border-black/5 focus:outline-none cursor-pointer"
+                      className="w-full px-2.5 py-2 rounded-lg bg-white dark:bg-night-bg/60 text-xs font-bold border border-gray-300 dark:border-white/15 text-day-text dark:text-night-text focus:outline-none cursor-pointer"
                     >
                       <option value="">+ Add from Catalog</option>
                       {catalog.map(item => (
@@ -1087,13 +1118,13 @@ export default function PatientConsultation() {
                   )}
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-bold uppercase tracking-wider text-indigo-500">Evening Routine (add items, comma separated)</label>
+                  <label className="block text-sm font-bold text-indigo-700 dark:text-indigo-400">Evening Routine (comma separated)</label>
                   <input
                     type="text"
                     value={eveningRecs}
                     onChange={(e) => setEveningRecs(e.target.value)}
                     placeholder="Salicylic Acid Wash, Niacinamide"
-                    className="w-full px-3 py-2 rounded-xl bg-day-bg dark:bg-night-bg/60 border border-black/5 focus:outline-none text-xs font-semibold"
+                    className="gt-input py-2 text-sm"
                   />
                   {catalog.length > 0 && (
                     <select
@@ -1103,7 +1134,7 @@ export default function PatientConsultation() {
                         setEveningRecs(prev => prev ? `${prev}, ${val}` : val);
                         e.target.value = '';
                       }}
-                      className="w-full px-2 py-1.5 rounded-lg bg-day-bg text-[10px] font-bold border border-black/5 focus:outline-none cursor-pointer"
+                      className="w-full px-2.5 py-2 rounded-lg bg-white dark:bg-night-bg/60 text-xs font-bold border border-gray-300 dark:border-white/15 text-day-text dark:text-night-text focus:outline-none cursor-pointer"
                     >
                       <option value="">+ Add from Catalog</option>
                       {catalog.map(item => (
@@ -1117,36 +1148,36 @@ export default function PatientConsultation() {
               {/* Medicines and General Advice */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1">
-                  <label className="text-[10px] font-bold uppercase tracking-wider text-day-text/75">Prescribed Medicines</label>
+                  <label className="gt-label">Prescribed Medicines</label>
                   <input
                     type="text"
                     value={medicines}
                     onChange={(e) => setMedicines(e.target.value)}
                     placeholder="E.g. Cetirizine 10mg once daily..."
-                    className="w-full px-3 py-2 rounded-xl bg-day-bg dark:bg-night-bg/60 border border-black/5 focus:outline-none text-xs font-semibold"
+                    className="gt-input py-2.5 text-sm"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-[10px] font-bold uppercase tracking-wider text-day-text/75">General Advice</label>
+                  <label className="gt-label">General Advice</label>
                   <input
                     type="text"
                     value={generalAdvice}
                     onChange={(e) => setGeneralAdvice(e.target.value)}
                     placeholder="E.g. Drink 3L water, avoid sun exposure..."
-                    className="w-full px-3 py-2 rounded-xl bg-day-bg dark:bg-night-bg/60 border border-black/5 focus:outline-none text-xs font-semibold"
+                    className="gt-input py-2.5 text-sm"
                   />
                 </div>
               </div>
 
               {/* Doctor Notes */}
               <div className="space-y-1">
-                <label className="text-[10px] font-bold uppercase tracking-wider text-day-text/75">Doctor Notes & Directions</label>
+                <label className="gt-label">Doctor Notes & Directions</label>
                 <textarea
                   value={prescNotes}
                   onChange={(e) => setPrescNotes(e.target.value)}
                   placeholder="Avoid physical scrubs. Limit dairy intake for 2 weeks."
                   rows={3}
-                  className="w-full px-3 py-2 rounded-xl bg-day-bg dark:bg-night-bg/60 border border-black/5 focus:outline-none text-xs font-medium"
+                  className="gt-input py-2.5 text-sm"
                 />
               </div>
 
@@ -1155,14 +1186,14 @@ export default function PatientConsultation() {
                 <button
                   type="button"
                   onClick={() => setShowPrescModal(false)}
-                  className="px-4 py-2.5 rounded-xl border border-black/5 text-xs font-bold hover:bg-black/5"
+                  className="px-4 py-2.5 rounded-xl border border-gray-300 dark:border-white/15 text-[15px] font-bold text-day-text dark:text-night-text hover:bg-black/5"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={savingPresc}
-                  className="px-6 py-2.5 rounded-xl bg-emerald-500 text-white text-xs font-bold shadow-sm"
+                  className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[15px] font-bold shadow-sm"
                 >
                   {savingPresc ? 'Issuing...' : 'Issue Prescription'}
                 </button>
@@ -1171,6 +1202,14 @@ export default function PatientConsultation() {
           </div>
         </div>
       )}
+
+      <CancelAppointmentModal
+        isOpen={!!cancelTargetAppt}
+        appointment={cancelTargetAppt}
+        loading={cancellingAppt}
+        onConfirm={confirmCancelAppointment}
+        onClose={() => !cancellingAppt && setCancelTargetAppt(null)}
+      />
 
     </div>
   );

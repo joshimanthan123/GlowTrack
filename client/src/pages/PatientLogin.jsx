@@ -109,10 +109,10 @@ export default function PatientLogin() {
           <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-day-primary to-day-secondary dark:from-night-primary dark:to-night-secondary flex items-center justify-center shadow-md mb-4">
             <Sparkles className="w-6 h-6 text-white" />
           </div>
-          <h2 className="text-3xl font-extrabold font-poppins bg-gradient-to-r from-day-primary to-day-secondary bg-clip-text text-transparent dark:from-night-primary dark:to-night-secondary">
+          <h2 className="text-[28px] sm:text-3xl font-extrabold font-poppins text-violet-700 dark:text-night-primary">
             {isForgotPassword ? 'Reset Password' : 'Patient Portal'}
           </h2>
-          <p className="mt-2 text-sm text-day-text/60 dark:text-night-text/60 font-medium">
+          <p className="mt-2 text-[15px] text-gray-600 dark:text-slate-300 font-medium">
             {isForgotPassword ? 'Enter your email to request link' : "Log in to track your skin's health journey"}
           </p>
         </div>
@@ -153,50 +153,50 @@ export default function PatientLogin() {
             >
               {/* Email field */}
               <div className="space-y-1.5">
-                <label className="text-xs font-bold uppercase tracking-wider text-day-text/75 dark:text-night-text/75">
+                <label className="gt-label">
                   Email Address
                 </label>
                 <div className="relative">
-                  <Mail className="absolute left-4 top-3.5 w-4 h-4 text-day-text/40 dark:text-night-text/40" />
+                  <Mail className="absolute left-4 top-4 w-4 h-4 text-gray-600 dark:text-slate-300" />
                   <input
                     type="email"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="patient@example.com"
-                    className="w-full pl-11 pr-4 py-3 rounded-2xl bg-day-bg dark:bg-night-bg/60 border border-black/5 dark:border-white/5 focus:outline-none focus:ring-2 focus:ring-day-primary/20 dark:focus:ring-night-primary/30 text-sm font-medium text-day-text dark:text-night-text placeholder-day-text/30 dark:placeholder-night-text/30"
+                    className="gt-input pl-11 pr-4"
                   />
                 </div>
               </div>
 
               {/* Password field */}
               <div className="space-y-1.5">
-                <div className="flex justify-between items-center">
-                  <label className="text-xs font-bold uppercase tracking-wider text-day-text/75 dark:text-night-text/75">
+                <div className="flex justify-between items-center mb-1.5">
+                  <label className="text-[15px] sm:text-base font-semibold text-day-text dark:text-night-text">
                     Password
                   </label>
                   <button
                     type="button"
                     onClick={() => { setIsForgotPassword(true); setError(''); setSuccess(''); }}
-                    className="text-xs font-bold text-day-primary dark:text-night-primary hover:underline bg-transparent border-0 outline-none cursor-pointer"
+                    className="text-sm font-bold text-violet-700 dark:text-night-primary hover:underline bg-transparent border-0 outline-none cursor-pointer"
                   >
                     Forgot Password?
                   </button>
                 </div>
                 <div className="relative">
-                  <Lock className="absolute left-4 top-3.5 w-4 h-4 text-day-text/40 dark:text-night-text/40" />
+                  <Lock className="absolute left-4 top-4 w-4 h-4 text-gray-600 dark:text-slate-300" />
                   <input
                     type={showPassword ? 'text' : 'password'}
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="w-full pl-11 pr-11 py-3 rounded-2xl bg-day-bg dark:bg-night-bg/60 border border-black/5 dark:border-white/5 focus:outline-none focus:ring-2 focus:ring-day-primary/20 dark:focus:ring-night-primary/30 text-sm font-medium text-day-text dark:text-night-text placeholder-day-text/30 dark:placeholder-night-text/30"
+                    className="gt-input pl-11 pr-11"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-4 top-3.5 text-day-text/40 dark:text-night-text/40 hover:text-day-text/60 dark:hover:text-night-text/60 bg-transparent border-0 cursor-pointer"
+                    className="absolute right-4 top-4 text-gray-600 dark:text-slate-300 hover:text-day-text dark:hover:text-night-text bg-transparent border-0 cursor-pointer"
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -207,7 +207,7 @@ export default function PatientLogin() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-3.5 rounded-2xl bg-day-primary hover:bg-day-hover dark:bg-night-primary dark:hover:bg-night-hover text-white text-sm font-bold shadow-md hover:shadow-lg transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-55"
+                className="w-full py-3.5 rounded-2xl bg-day-hover hover:bg-violet-700 dark:bg-night-primary dark:hover:bg-night-hover text-white dark:text-slate-900 text-base font-bold shadow-md hover:shadow-lg transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-55"
               >
                 {loading ? (
                   <>
@@ -224,7 +224,7 @@ export default function PatientLogin() {
                 <div className="absolute inset-0 flex items-center">
                   <div className="w-full border-t border-black/5 dark:border-white/5" />
                 </div>
-                <span className="relative px-3 bg-white dark:bg-night-card text-[10px] uppercase font-bold text-day-text/40 dark:text-night-text/40">
+                <span className="relative px-3 bg-white dark:bg-night-card text-xs uppercase font-bold text-gray-600 dark:text-slate-300">
                   Or continue with
                 </span>
               </div>
@@ -242,7 +242,7 @@ export default function PatientLogin() {
                   />
                 </div>
               ) : (
-                <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 text-xs font-semibold text-center leading-relaxed">
+                <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-800 dark:text-amber-300 text-sm font-semibold text-center leading-relaxed">
                   Google Sign-In is currently disabled: Please set a valid VITE_GOOGLE_CLIENT_ID in client/.env
                 </div>
               )}
@@ -259,18 +259,18 @@ export default function PatientLogin() {
               className="space-y-5"
             >
               <div className="space-y-1.5">
-                <label className="text-xs font-bold uppercase tracking-wider text-day-text/75 dark:text-night-text/75">
+                <label className="gt-label">
                   Email Address
                 </label>
                 <div className="relative">
-                  <Mail className="absolute left-4 top-3.5 w-4 h-4 text-day-text/40 dark:text-night-text/40" />
+                  <Mail className="absolute left-4 top-4 w-4 h-4 text-gray-600 dark:text-slate-300" />
                   <input
                     type="email"
                     required
                     value={resetEmail}
                     onChange={(e) => setResetEmail(e.target.value)}
                     placeholder="your.email@example.com"
-                    className="w-full pl-11 pr-4 py-3 rounded-2xl bg-day-bg dark:bg-night-bg/60 border border-black/5 dark:border-white/5 focus:outline-none focus:ring-2 focus:ring-day-primary/20 dark:focus:ring-night-primary/30 text-sm font-medium text-day-text dark:text-night-text placeholder-day-text/30 dark:placeholder-night-text/30"
+                    className="gt-input pl-11 pr-4"
                   />
                 </div>
               </div>
@@ -279,7 +279,7 @@ export default function PatientLogin() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-3.5 rounded-2xl bg-day-primary hover:bg-day-hover dark:bg-night-primary dark:hover:bg-night-hover text-white text-sm font-bold shadow-md hover:shadow-lg transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-55"
+                className="w-full py-3.5 rounded-2xl bg-day-hover hover:bg-violet-700 dark:bg-night-primary dark:hover:bg-night-hover text-white dark:text-slate-900 text-base font-bold shadow-md hover:shadow-lg transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-55"
               >
                 {loading ? (
                   <>
@@ -295,9 +295,9 @@ export default function PatientLogin() {
               <button
                 type="button"
                 onClick={() => { setIsForgotPassword(false); setError(''); setSuccess(''); }}
-                className="w-full flex items-center justify-center gap-1.5 text-xs font-bold text-day-text/60 dark:text-night-text/60 hover:text-day-text dark:hover:text-night-text mt-4 transition-colors bg-transparent border-0 cursor-pointer"
+                className="w-full flex items-center justify-center gap-1.5 text-sm font-bold text-gray-600 dark:text-slate-300 hover:text-day-text dark:hover:text-night-text mt-4 transition-colors bg-transparent border-0 cursor-pointer"
               >
-                <ArrowLeft className="w-3.5 h-3.5" />
+                <ArrowLeft className="w-4 h-4" />
                 Back to Login
               </button>
             </motion.form>
@@ -308,31 +308,31 @@ export default function PatientLogin() {
         {!isForgotPassword && (
           <div className="mt-8 pt-6 border-t border-black/5 dark:border-white/5 space-y-4">
             {/* Registration */}
-            <p className="text-center text-sm text-day-text/60 dark:text-night-text/60 font-medium">
+            <p className="text-center text-[15px] text-gray-600 dark:text-slate-300 font-medium">
               Don't have a patient account?{' '}
               <Link 
                 to="/register" 
-                className="font-bold text-day-primary hover:text-day-hover dark:text-night-primary dark:hover:text-night-hover underline underline-offset-4"
+                className="font-bold text-violet-700 hover:text-day-hover dark:text-night-primary dark:hover:text-night-hover underline underline-offset-4"
               >
                 Sign Up
               </Link>
             </p>
 
             {/* Portal Switcher */}
-            <div className="flex justify-center items-center gap-3 text-xs font-bold text-day-text/40 dark:text-night-text/40">
+            <div className="flex justify-center items-center gap-3 text-sm font-bold text-gray-600 dark:text-slate-300">
               <span>Switch Portal:</span>
               <Link 
                 to="/doctor/login" 
-                className="flex items-center gap-1 text-day-secondary dark:text-night-secondary hover:underline"
+                className="flex items-center gap-1 text-pink-700 dark:text-night-secondary hover:underline"
               >
-                <Stethoscope className="w-3.5 h-3.5" /> Doctor
+                <Stethoscope className="w-4 h-4" /> Doctor
               </Link>
-              <span className="opacity-40">|</span>
+              <span className="opacity-50">|</span>
               <Link 
                 to="/admin/login" 
-                className="flex items-center gap-1 text-rose-400 hover:underline"
+                className="flex items-center gap-1 text-rose-600 dark:text-rose-400 hover:underline"
               >
-                <ShieldAlert className="w-3.5 h-3.5" /> Admin
+                <ShieldAlert className="w-4 h-4" /> Admin
               </Link>
             </div>
           </div>

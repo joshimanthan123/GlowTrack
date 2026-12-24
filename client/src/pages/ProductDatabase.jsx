@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { productService } from '../services/api';
-import { Plus, X, Trash2, FlaskConical, Search, CheckCircle2 } from 'lucide-react';
+import { Plus, X, Trash2, FlaskConical, Search, CheckCircle2, Pencil } from 'lucide-react';
 
 const categoryColors = {
   Cleanser: 'bg-blue-500/10 text-blue-500',
@@ -18,11 +18,13 @@ export default function ProductDatabase() {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Add Product Form State
+  // Add / Edit Product Form State
+  const [editingId, setEditingId] = useState(null);
   const [name, setName] = useState('');
   const [brand, setBrand] = useState('');
   const [category, setCategory] = useState('Cleanser');
   const [price, setPrice] = useState('15.00');
+  const [notes, setNotes] = useState('');
   const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState('');
   const [formError, setFormError] = useState('');
@@ -32,8 +34,7 @@ export default function ProductDatabase() {
   const loadProducts = async () => {
     try {
       setLoading(true);
-      const data = await productService.getProducts();
-      // Filter only global products (recommendedFor is undefined/null && userId matches admin user but for catalog we show all items added by admin)
+      const data = await productService.getCatalog();
       setProducts(data);
     } catch (err) {
       console.error('Error fetching catalog products:', err);
@@ -46,6 +47,30 @@ export default function ProductDatabase() {
     loadProducts();
   }, []);
 
+  const resetForm = () => {
+    setEditingId(null);
+    setName('');
+    setBrand('');
+    setCategory('Cleanser');
+    setPrice('15.00');
+    setNotes('');
+    setImageFile(null);
+    setImagePreview('');
+  };
+
+  const handleStartEdit = (prod) => {
+    setEditingId(prod._id);
+    setName(prod.name || '');
+    setBrand(prod.brand || '');
+    setCategory(prod.category || 'Cleanser');
+    setPrice(prod.price !== undefined ? String(prod.price) : '0.00');
+    setNotes(prod.notes || '');
+    setImageFile(null);
+    setImagePreview(prod.image || '');
+    setFormError('');
+    setSubmitSuccess('');
+  };
+
   const handleAddProduct = async (e) => {
     e.preventDefault();
     if (!name || !brand || !category) {
@@ -57,41 +82,46 @@ export default function ProductDatabase() {
     setSubmitSuccess('');
 
     try {
+      const description = notes.trim() || 'Global Catalog Product';
       if (imageFile) {
         const formData = new FormData();
         formData.append('name', name);
         formData.append('brand', brand);
         formData.append('category', category);
         formData.append('pao', 12);
-        formData.append('notes', 'Global Catalog Product');
+        formData.append('notes', description);
         formData.append('price', parseFloat(price) || 0.00);
         formData.append('image', imageFile);
 
-        await productService.addProduct(formData);
+        if (editingId) {
+          await productService.updateProduct(editingId, formData);
+        } else {
+          await productService.addProduct(formData);
+        }
       } else {
-        await productService.addProduct({
+        const payload = {
           name,
           brand,
           category,
           pao: 12,
-          notes: 'Global Catalog Product',
+          notes: description,
           price: parseFloat(price) || 0.00,
           status: 'Active'
-        });
+        };
+        if (editingId) {
+          await productService.updateProduct(editingId, payload);
+        } else {
+          await productService.addProduct(payload);
+        }
       }
 
-      setSubmitSuccess('Product added to database successfully! ✓');
-      setName('');
-      setBrand('');
-      setCategory('Cleanser');
-      setPrice('15.00');
-      setImageFile(null);
-      setImagePreview('');
+      setSubmitSuccess(editingId ? 'Product updated successfully! ✓' : 'Product added to database successfully! ✓');
+      resetForm();
 
       await loadProducts();
       setTimeout(() => setSubmitSuccess(''), 2000);
     } catch (err) {
-      setFormError(err.message || 'Error adding product to database');
+      setFormError(err.message || `Error ${editingId ? 'updating' : 'adding'} product to database`);
     } finally {
       setSubmitting(false);
     }
@@ -125,27 +155,40 @@ export default function ProductDatabase() {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 pb-24 md:pb-8 space-y-8 animate-fade-in-up">
       {/* Title */}
       <div>
-        <h1 className="text-3xl font-extrabold font-poppins text-day-text dark:text-night-text tracking-tight">Global Catalog</h1>
-        <p className="text-sm text-day-text/60 dark:text-night-text/60 mt-1">Configure skincare products available to patients and doctors</p>
+        <h1 className="gt-page-title tracking-tight">Global Catalog</h1>
+        <p className="text-base text-gray-600 dark:text-slate-300 mt-1">Configure skincare products available to patients and doctors</p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         
         {/* Add Product Form (Left Column) */}
         <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-night-card shadow-soft border border-black/5 h-fit space-y-5">
-          <div className="flex items-center gap-3 pb-3 border-b border-black/5">
-            <FlaskConical className="w-5 h-5 text-day-primary" />
-            <h2 className="text-lg font-bold font-poppins text-day-text dark:text-night-text">Registry Product</h2>
+          <div className="flex items-center justify-between gap-3 pb-3 border-b border-black/10 dark:border-white/10">
+            <div className="flex items-center gap-3">
+              <FlaskConical className="w-5 h-5 text-violet-700 dark:text-night-primary" />
+              <h2 className="text-lg sm:text-xl font-bold font-poppins text-day-text dark:text-night-text">
+                {editingId ? 'Edit Product' : 'Registry Product'}
+              </h2>
+            </div>
+            {editingId && (
+              <button
+                type="button"
+                onClick={resetForm}
+                className="text-sm font-semibold text-gray-600 dark:text-slate-300 hover:text-day-text dark:hover:text-night-text"
+              >
+                Cancel
+              </button>
+            )}
           </div>
 
           {formError && (
-            <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-500 text-xs font-semibold">
+            <div className="p-3.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-sm font-semibold">
               {formError}
             </div>
           )}
 
           {submitSuccess && (
-            <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 text-xs font-semibold">
+            <div className="p-3.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-sm font-semibold">
               {submitSuccess}
             </div>
           )}
@@ -153,37 +196,37 @@ export default function ProductDatabase() {
           <form onSubmit={handleAddProduct} className="space-y-4">
             {/* Name */}
             <div className="space-y-1">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-day-text/60">Product Name *</label>
+              <label className="gt-label">Product Name *</label>
               <input
                 type="text"
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Facial Foaming Cleanser"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-day-bg border border-black/5 focus:outline-none text-xs font-semibold"
+                className="gt-input py-2.5 text-[15px]"
               />
             </div>
 
             {/* Brand */}
             <div className="space-y-1">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-day-text/60">Brand Name *</label>
+              <label className="gt-label">Brand Name *</label>
               <input
                 type="text"
                 required
                 value={brand}
                 onChange={(e) => setBrand(e.target.value)}
                 placeholder="CeraVe"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-day-bg border border-black/5 focus:outline-none text-xs font-semibold"
+                className="gt-input py-2.5 text-[15px]"
               />
             </div>
 
             {/* Category */}
             <div className="space-y-1">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-day-text/60">Category *</label>
+              <label className="gt-label">Category *</label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-day-bg border border-black/5 focus:outline-none text-xs font-semibold"
+                className="gt-input py-2.5 text-[15px]"
               >
                 <option value="Cleanser">Cleanser</option>
                 <option value="Toner">Toner</option>
@@ -198,7 +241,7 @@ export default function ProductDatabase() {
 
             {/* Price */}
             <div className="space-y-1">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-day-text/60">Catalog Price ($) *</label>
+              <label className="gt-label">Catalog Price ($) *</label>
               <input
                 type="number"
                 required
@@ -207,21 +250,33 @@ export default function ProductDatabase() {
                 value={price}
                 onChange={(e) => setPrice(e.target.value)}
                 placeholder="15.00"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-day-bg border border-black/5 focus:outline-none text-xs font-semibold"
+                className="gt-input py-2.5 text-[15px]"
+              />
+            </div>
+
+            {/* Description */}
+            <div className="space-y-1">
+              <label className="gt-label">Description</label>
+              <textarea
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Product details, usage, or clinical notes..."
+                rows={2}
+                className="gt-input py-2.5 text-[15px]"
               />
             </div>
 
             {/* Image */}
             <div className="space-y-1">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-day-text/60">Product Image File</label>
+              <label className="gt-label">Product Image File</label>
               <input
                 type="file"
                 accept="image/*"
                 onChange={handleImageChange}
-                className="w-full text-xs font-semibold file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-[10px] file:font-bold file:uppercase file:bg-day-primary/10 file:text-day-primary file:cursor-pointer hover:file:bg-day-primary/15 transition-all"
+                className="w-full text-sm font-semibold text-day-text dark:text-night-text file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-bold file:uppercase file:bg-day-primary/15 file:text-violet-700 dark:file:text-night-primary file:cursor-pointer hover:file:bg-day-primary/25 transition-all"
               />
               {imagePreview && (
-                <div className="mt-2 relative w-16 h-16 rounded-xl overflow-hidden border border-black/5 shadow-sm">
+                <div className="mt-2 relative w-16 h-16 rounded-xl overflow-hidden border border-black/10 shadow-sm">
                   <img src={imagePreview} alt="Preview" className="w-full h-full object-cover" />
                   <button
                     type="button"
@@ -229,7 +284,7 @@ export default function ProductDatabase() {
                       setImageFile(null);
                       setImagePreview('');
                     }}
-                    className="absolute top-0.5 right-0.5 p-0.5 bg-black/60 text-white rounded-full hover:bg-black/80"
+                    className="absolute top-0.5 right-0.5 p-0.5 bg-black/70 text-white rounded-full hover:bg-black/90"
                   >
                     <X className="w-3 h-3" />
                   </button>
@@ -240,27 +295,27 @@ export default function ProductDatabase() {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full py-3 rounded-xl bg-day-primary hover:bg-day-hover dark:bg-night-primary text-white text-xs font-bold shadow-md hover:scale-[1.01] active:scale-[0.99] transition-all disabled:opacity-50 cursor-pointer"
+              className="w-full py-3.5 rounded-xl bg-day-hover hover:bg-violet-700 dark:bg-night-primary text-white dark:text-slate-900 text-base font-bold shadow-md hover:scale-[1.01] active:scale-[0.99] transition-all disabled:opacity-50 cursor-pointer"
             >
-              {submitting ? 'Registering...' : 'Add to Catalog'}
+              {submitting ? (editingId ? 'Updating...' : 'Registering...') : (editingId ? 'Update Product' : 'Add to Catalog')}
             </button>
           </form>
         </div>
 
         {/* Global Catalog List (Right 2 Columns) */}
-        <div className="lg:col-span-2 p-6 sm:p-8 rounded-3xl bg-white dark:bg-night-card shadow-soft border border-black/5 flex flex-col h-[520px]">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-black/5 gap-3">
-            <h2 className="text-lg font-bold font-poppins text-day-text dark:text-night-text">Product Registry Catalog</h2>
+        <div className="lg:col-span-2 p-6 sm:p-8 rounded-3xl bg-white dark:bg-night-card shadow-soft border border-black/5 flex flex-col h-[560px]">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-black/10 dark:border-white/10 gap-3">
+            <h2 className="text-lg sm:text-xl font-bold font-poppins text-day-text dark:text-night-text">Product Registry Catalog</h2>
             
             {/* Search Input */}
             <div className="relative max-w-xs w-full">
-              <Search className="absolute left-3.5 top-2.5 w-4 h-4 text-day-text/30" />
+              <Search className="absolute left-3.5 top-3 w-4 h-4 text-gray-600 dark:text-slate-300" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search catalog items..."
-                className="w-full pl-10 pr-4 py-2 rounded-xl bg-day-bg border border-black/5 focus:outline-none text-xs font-semibold"
+                className="gt-input pl-10 pr-4 py-2 text-sm"
               />
             </div>
           </div>
@@ -268,55 +323,64 @@ export default function ProductDatabase() {
           {/* Table */}
           <div className="flex-1 overflow-y-auto mt-4 pr-1">
             {loading ? (
-              <p className="text-center py-20 text-xs text-day-text/50 font-medium">Loading catalog list...</p>
+              <p className="text-center py-20 text-base text-gray-600 dark:text-slate-300 font-medium">Loading catalog list...</p>
             ) : filteredProducts.length > 0 ? (
-              <table className="w-full text-left text-xs font-medium text-day-text dark:text-night-text">
+              <table className="w-full text-left text-sm font-medium text-day-text dark:text-night-text">
                 <thead>
-                  <tr className="border-b border-black/5 text-[10px] font-bold uppercase tracking-wider text-day-text/50">
-                    <th className="py-2.5">Name</th>
-                    <th className="py-2.5">Brand</th>
-                    <th className="py-2.5">Category</th>
-                    <th className="py-2.5">Price</th>
-                    <th className="py-2.5 text-right">Action</th>
+                  <tr className="border-b border-black/10 dark:border-white/10 text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-slate-300">
+                    <th className="py-3">Name</th>
+                    <th className="py-3">Brand</th>
+                    <th className="py-3">Category</th>
+                    <th className="py-3">Price</th>
+                    <th className="py-3 text-right">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-black/5">
+                <tbody className="divide-y divide-black/10 dark:divide-white/10">
                   {filteredProducts.map(prod => (
-                    <tr key={prod._id} className="hover:bg-black/5 transition-colors font-semibold">
-                      <td className="py-3 font-bold flex items-center gap-2.5">
+                    <tr key={prod._id} className="hover:bg-black/5 dark:hover:bg-white/5 transition-colors font-semibold">
+                      <td className="py-3.5 font-bold flex items-center gap-2.5">
                         {prod.image ? (
-                          <img src={prod.image} alt={prod.name} className="w-8 h-8 rounded-lg object-cover border border-black/5" />
+                          <img src={prod.image} alt={prod.name} className="w-9 h-9 rounded-lg object-cover border border-black/10" />
                         ) : (
-                          <div className="w-8 h-8 rounded-lg bg-day-primary/10 text-day-primary flex items-center justify-center font-bold text-[10px] uppercase">
+                          <div className="w-9 h-9 rounded-lg bg-day-primary/15 text-violet-700 dark:text-night-primary flex items-center justify-center font-bold text-xs uppercase">
                             {prod.name.charAt(0)}
                           </div>
                         )}
-                        <span>{prod.name}</span>
+                        <span className="text-[15px]">{prod.name}</span>
                       </td>
-                      <td className="py-3 text-day-text/60">{prod.brand}</td>
-                      <td className="py-3">
-                        <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold uppercase ${categoryColors[prod.category] || 'bg-slate-500/10'}`}>
+                      <td className="py-3.5 text-gray-600 dark:text-slate-300">{prod.brand}</td>
+                      <td className="py-3.5">
+                        <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold uppercase ${categoryColors[prod.category] || 'bg-slate-500/15 text-slate-700'}`}>
                           {prod.category}
                         </span>
                       </td>
-                      <td className="py-3 font-bold text-day-primary dark:text-night-primary font-poppins">
+                      <td className="py-3.5 font-bold text-violet-700 dark:text-night-primary font-poppins">
                         ${(prod.price !== undefined ? prod.price : 0.00).toFixed(2)}
                       </td>
-                      <td className="py-3 text-right">
-                        <button
-                          onClick={() => handleDeleteProduct(prod._id)}
-                          className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/10 transition-colors"
-                          title="Delete from Catalog"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                      <td className="py-3.5 text-right">
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            onClick={() => handleStartEdit(prod)}
+                            className="p-2 rounded-lg text-violet-700 dark:text-night-primary hover:bg-day-primary/15 transition-colors"
+                            title="Edit Product"
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => handleDeleteProduct(prod._id)}
+                            className="p-2 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-500/15 transition-colors"
+                            title="Delete from Catalog"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             ) : (
-              <div className="text-center py-20 text-xs text-day-text/50">
+              <div className="text-center py-20 text-base text-gray-600 dark:text-slate-300">
                 No catalog items found matching search filters.
               </div>
             )}

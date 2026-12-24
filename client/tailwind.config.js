@@ -12,9 +12,11 @@ export default {
           bg: '#FAFAFC',
           card: '#FFFFFF',
           primary: '#A78BFA', // Soft Lavender
+          primaryText: '#6D28D9', // Accessible Purple for text on light backgrounds
           secondary: '#F9A8D4', // Baby Pink
           accent: '#A7F3D0', // Mint Green
-          text: '#374151', // Dark Gray
+          text: '#111827', // Near-Black Primary Text
+          muted: '#4B5563', // Medium Gray for Secondary Info
           hover: '#8B5CF6' // Soft Purple
         },
         night: {
@@ -24,6 +26,7 @@ export default {
           secondary: '#F472B6', // Pink
           accent: '#60A5FA', // Sky Blue
           text: '#F8FAFC', // Off White
+          muted: '#CBD5E1', // Readable Slate for Secondary Info
           hover: '#A78BFA'
         }
       },

@@ -73,15 +73,15 @@ export const SplashScreen = ({ onComplete }) => {
               initial={{ y: 15, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
               transition={{ delay: 0.3, duration: 0.6 }}
-              className="text-3xl font-extrabold tracking-wide bg-gradient-to-r from-day-primary to-day-secondary bg-clip-text text-transparent dark:from-night-primary dark:to-night-secondary font-poppins"
+              className="text-3xl font-extrabold tracking-wide text-violet-700 dark:text-night-primary font-poppins"
             >
               GlowTrack
             </motion.h1>
             <motion.p
               initial={{ y: 10, opacity: 0 }}
-              animate={{ y: 0, opacity: 0.6 }}
+              animate={{ y: 0, opacity: 1 }}
               transition={{ delay: 0.6, duration: 0.6 }}
-              className="mt-2 text-xs uppercase tracking-widest text-day-text dark:text-night-text font-medium"
+              className="mt-2 text-sm uppercase tracking-widest text-gray-600 dark:text-slate-300 font-semibold"
             >
               AI Skincare Companion
             </motion.p>

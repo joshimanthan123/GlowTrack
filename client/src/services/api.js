@@ -175,13 +175,14 @@ export const productService = {
   },
 
   updateProduct: async (id, productData) => {
+    const isMultipart = productData instanceof FormData;
+    const headers = isMultipart ? getAuthHeaders() : { 'Content-Type': 'application/json', ...getAuthHeaders() };
+    const body = isMultipart ? productData : JSON.stringify({ ...productData, id });
+
     const res = await fetch(`/product/${id}`, {
       method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        ...getAuthHeaders()
-      },
-      body: JSON.stringify({ ...productData, id })
+      headers,
+      body
     });
     return handleResponse(res);
   },
@@ -308,6 +309,14 @@ export const appointmentService = {
         ...getAuthHeaders()
       },
       body: JSON.stringify(data)
+    });
+    return handleResponse(res);
+  },
+
+  cancelAppointment: async (id) => {
+    const res = await fetch(`/appointment/${id}/cancel`, {
+      method: 'PATCH',
+      headers: { ...getAuthHeaders() }
     });
     return handleResponse(res);
   }

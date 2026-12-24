@@ -91,8 +91,8 @@ export const Navbar = () => {
             <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-day-primary to-day-secondary dark:from-night-primary dark:to-night-secondary flex items-center justify-center shadow-md group-hover:scale-105 transition-transform duration-200">
               <Sparkles className="w-5 h-5 text-white" />
             </div>
-            <span className="font-poppins font-bold text-xl tracking-tight bg-gradient-to-r from-day-primary to-day-secondary bg-clip-text text-transparent dark:from-night-primary dark:to-night-secondary">
-              GlowTrack {currentUser.role !== 'patient' && <span className="text-xs uppercase font-extrabold ml-1 tracking-wider opacity-60">[{currentUser.role}]</span>}
+            <span className="font-poppins font-bold text-xl tracking-tight text-violet-700 dark:text-night-primary">
+              GlowTrack {currentUser.role !== 'patient' && <span className="text-sm uppercase font-extrabold ml-1 tracking-wider text-gray-600 dark:text-slate-300">[{currentUser.role}]</span>}
             </span>
           </Link>
 
@@ -105,10 +105,10 @@ export const Navbar = () => {
                 <Link
                   key={item.path}
                   to={item.path}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all duration-200 ${
+                  className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-[15px] font-semibold transition-all duration-200 ${
                     isActive
-                      ? 'bg-day-primary/10 text-day-primary dark:bg-night-primary/20 dark:text-night-primary shadow-sm'
-                      : 'text-day-text/70 dark:text-night-text/70 hover:bg-black/5 dark:hover:bg-white/5 hover:text-day-text dark:hover:text-night-text'
+                      ? 'bg-day-primary/15 text-violet-700 dark:bg-night-primary/20 dark:text-night-primary shadow-sm'
+                      : 'text-day-text dark:text-night-text hover:bg-black/5 dark:hover:bg-white/5 hover:text-violet-700 dark:hover:text-night-primary'
                   }`}
                 >
                   <Icon className="w-4 h-4" />
@@ -141,9 +141,9 @@ export const Navbar = () => {
               <Link
                 to="/shop"
                 title="Wallet Balance - Recharge"
-                className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400 border border-emerald-500/10 text-xs font-bold font-poppins hover:scale-[1.01] active:scale-[0.99] transition-all"
+                className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400 border border-emerald-500/20 text-sm font-bold font-poppins hover:scale-[1.01] active:scale-[0.99] transition-all"
               >
-                <Wallet className="w-3.5 h-3.5" />
+                <Wallet className="w-4 h-4" />
                 <span>${(currentUser.walletBalance !== undefined ? currentUser.walletBalance : 100.00).toFixed(2)}</span>
               </Link>
             )}
@@ -151,12 +151,12 @@ export const Navbar = () => {
             {/* Profile Link */}
             <Link
               to="/profile"
-              className="hidden sm:flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-xl bg-black/5 dark:bg-white/5 border border-black/5 dark:border-white/5 hover:bg-black/10 dark:hover:bg-white/10 transition-colors"
+              className="hidden sm:flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-xl bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10 hover:bg-black/10 dark:hover:bg-white/10 transition-colors"
             >
-              <div className="w-6 h-6 rounded-full bg-day-primary/30 dark:bg-night-primary/30 flex items-center justify-center font-bold text-xs text-day-primary dark:text-night-primary uppercase">
+              <div className="w-7 h-7 rounded-full bg-day-primary/25 dark:bg-night-primary/30 flex items-center justify-center font-bold text-sm text-violet-700 dark:text-night-primary uppercase">
                 {currentUser?.name ? currentUser.name.charAt(0) : 'U'}
               </div>
-              <span className="text-xs font-semibold text-day-text/85 dark:text-night-text/85">
+              <span className="text-sm font-semibold text-day-text dark:text-night-text">
                 {currentUser?.name || 'User'}
               </span>
             </Link>
@@ -183,10 +183,10 @@ export const Navbar = () => {
               <Link
                 key={item.path}
                 to={item.path}
-                className={`flex flex-col items-center gap-1 p-2 rounded-xl text-[10px] font-medium transition-all ${
+                className={`flex flex-col items-center gap-1 p-2 rounded-xl text-xs font-semibold transition-all ${
                   isActive
-                    ? 'text-day-primary dark:text-night-primary'
-                    : 'text-day-text/50 dark:text-night-text/50'
+                    ? 'text-violet-700 dark:text-night-primary'
+                    : 'text-day-text/80 dark:text-night-text/80'
                 }`}
               >
                 <Icon className="w-5 h-5" />

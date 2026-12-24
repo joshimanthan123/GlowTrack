@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const Appointment = require('../models/Appointment');
 const User = require('../models/User');
 
@@ -63,13 +64,30 @@ const getAppointments = async (req, res) => {
   }
 };
 
+const validateCancellation = (appointment) => {
+  if (appointment.status === 'completed') {
+    return 'Completed appointments cannot be cancelled';
+  }
+  if (appointment.status === 'cancelled') {
+    return 'Appointment is already cancelled';
+  }
+  if (appointment.status === 'rejected') {
+    return 'Rejected appointments cannot be cancelled';
+  }
+  return null;
+};
+
 // @desc    Update appointment details/status
 // @route   PUT /appointment/:id
-// @access  Private (Doctor or Admin)
+// @access  Private (Doctor, Admin, or Patient owner for reschedule/cancel)
 const updateAppointment = async (req, res) => {
   try {
     const { status, date, time, notes } = req.body;
     const appointmentId = req.params.id;
+
+    if (!mongoose.Types.ObjectId.isValid(appointmentId)) {
+      return res.status(400).json({ message: 'Invalid appointment ID' });
+    }
 
     const appointment = await Appointment.findById(appointmentId);
     if (!appointment) {
@@ -83,6 +101,17 @@ const updateAppointment = async (req, res) => {
 
     if (!isPatientOwner && !isAssignedDoctor && !isAdmin) {
       return res.status(403).json({ message: 'Not authorized to modify this appointment' });
+    }
+
+    if (req.user.role === 'patient' && status && !['cancelled', 'pending'].includes(status)) {
+      return res.status(403).json({ message: 'Patients can only cancel or reschedule their own appointments' });
+    }
+
+    if (status === 'cancelled') {
+      const cancelError = validateCancellation(appointment);
+      if (cancelError) {
+        return res.status(400).json({ message: cancelError });
+      }
     }
 
     appointment.status = status || appointment.status;
@@ -104,8 +133,51 @@ const updateAppointment = async (req, res) => {
   }
 };
 
+// @desc    Cancel an appointment (Patient owner only)
+// @route   PATCH /appointment/:id/cancel
+// @access  Private (Patient owner)
+const cancelAppointment = async (req, res) => {
+  try {
+    const appointmentId = req.params.id;
+
+    if (!mongoose.Types.ObjectId.isValid(appointmentId)) {
+      return res.status(400).json({ message: 'Invalid appointment ID' });
+    }
+
+    const appointment = await Appointment.findById(appointmentId);
+    if (!appointment) {
+      return res.status(404).json({ message: 'Appointment not found' });
+    }
+
+    if (req.user.role !== 'patient' || appointment.patientId.toString() !== req.user.id) {
+      return res.status(403).json({ message: 'Not authorized to cancel this appointment' });
+    }
+
+    const cancelError = validateCancellation(appointment);
+    if (cancelError) {
+      return res.status(400).json({ message: cancelError });
+    }
+
+    appointment.status = 'cancelled';
+    const updated = await appointment.save();
+
+    const populated = await Appointment.findById(updated._id)
+      .populate('patientId', 'name email age gender skinType')
+      .populate('doctorId', 'name email skinType');
+
+    res.json({
+      message: 'Appointment cancelled successfully',
+      appointment: populated
+    });
+  } catch (error) {
+    console.error('Cancel Appointment Error:', error.message);
+    res.status(500).json({ message: 'Server error cancelling appointment' });
+  }
+};
+
 module.exports = {
   bookAppointment,
   getAppointments,
-  updateAppointment
+  updateAppointment,
+  cancelAppointment
 };

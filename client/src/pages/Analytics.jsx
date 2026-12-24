@@ -51,15 +51,15 @@ export default function Analytics() {
   }, []);
 
   if (loading) {
-    return <div className="py-20 text-center text-day-text/50 font-medium">Compiling skincare charts...</div>;
+    return <div className="py-20 text-center text-base text-gray-600 dark:text-slate-300 font-medium">Compiling skincare charts...</div>;
   }
 
   if (!analytics || !analytics.skinProgress || analytics.skinProgress.length === 0) {
     return (
       <div className="max-w-xl mx-auto py-20 px-8 text-center bg-white dark:bg-night-card rounded-3xl border border-black/5 dark:border-white/5 space-y-4 animate-fade-in-up">
-        <BarChart3 className="w-12 h-12 text-day-primary mx-auto" />
-        <h3 className="text-lg font-bold font-poppins text-day-text dark:text-night-text">No Skincare Data</h3>
-        <p className="text-sm text-day-text/60 dark:text-night-text/60">
+        <BarChart3 className="w-12 h-12 text-violet-700 dark:text-night-primary mx-auto" />
+        <h3 className="text-xl font-bold font-poppins text-day-text dark:text-night-text">No Skincare Data</h3>
+        <p className="text-base text-gray-600 dark:text-slate-300">
           Not enough historical logs to render charts. Start logging your routines and skin journal metrics to unlock interactive analytics!
         </p>
       </div>
@@ -75,7 +75,7 @@ export default function Analytics() {
   const secondaryColor = isDark ? '#F472B6' : '#F9A8D4'; // Pink
   const accentColor = isDark ? '#60A5FA' : '#3B82F6'; // Sky Blue
   const gridColor = isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)';
-  const fontColor = isDark ? '#F8FAFC' : '#374151';
+  const fontColor = isDark ? '#F8FAFC' : '#111827';
 
   const lineData = {
     labels: lineLabels,
@@ -185,7 +185,7 @@ export default function Analytics() {
     plugins: {
       legend: { 
         position: 'bottom',
-        labels: { color: fontColor, boxWidth: 12, font: { family: 'Inter', size: 11 } }
+        labels: { color: fontColor, boxWidth: 12, font: { family: 'Inter', size: 13 } }
       }
     },
     cutout: '65%'
@@ -196,13 +196,14 @@ export default function Analytics() {
       {/* Title */}
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-3xl font-extrabold font-poppins text-day-text dark:text-night-text tracking-tight">Skincare Analytics</h1>
-          <p className="text-sm text-day-text/60 dark:text-night-text/60 mt-1">Visualize skin improvements alongside routine consistency trends</p>
+          <h1 className="gt-page-title tracking-tight">Skincare Analytics</h1>
+          <p className="text-base text-gray-600 dark:text-slate-300 mt-1">Visualize skin improvements alongside routine consistency trends</p>
         </div>
 
         <button 
           onClick={loadAnalytics}
-          className="p-3 rounded-2xl bg-white dark:bg-night-card border border-black/5 dark:border-white/5 hover:scale-105 transition-all text-day-text/70 dark:text-night-text/70 shadow-soft"
+          className="p-3 rounded-2xl bg-white dark:bg-night-card border border-gray-300 dark:border-white/15 hover:scale-105 transition-all text-day-text dark:text-night-text shadow-soft"
+          title="Refresh Analytics"
         >
           <RefreshCw className="w-4 h-4" />
         </button>
@@ -214,8 +215,8 @@ export default function Analytics() {
         {/* Main Line graph (Trends) */}
         <div className="lg:col-span-2 p-6 sm:p-8 rounded-3xl bg-white dark:bg-night-card shadow-soft border border-black/5 dark:border-white/5 space-y-6">
           <div>
-            <h2 className="text-lg font-bold font-poppins text-day-text dark:text-night-text">Skin Severity Progress</h2>
-            <p className="text-xs text-day-text/50 dark:text-night-text/50">Acne and redness ratings tracked over time (lower is better)</p>
+            <h2 className="text-lg sm:text-xl font-bold font-poppins text-day-text dark:text-night-text">Skin Severity Progress</h2>
+            <p className="text-sm text-gray-600 dark:text-slate-300 mt-0.5">Acne and redness ratings tracked over time (lower is better)</p>
           </div>
           <div className="relative w-full">
             <Line data={lineData} options={lineOptions} />
@@ -225,20 +226,20 @@ export default function Analytics() {
         {/* Product Shelf Breakdown (Doughnut) */}
         <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-night-card shadow-soft border border-black/5 dark:border-white/5 flex flex-col justify-between space-y-6">
           <div>
-            <h2 className="text-lg font-bold font-poppins text-day-text dark:text-night-text">Product Categories</h2>
-            <p className="text-xs text-day-text/50 dark:text-night-text/50">Breakdown of product types configured on your shelf</p>
+            <h2 className="text-lg sm:text-xl font-bold font-poppins text-day-text dark:text-night-text">Product Categories</h2>
+            <p className="text-sm text-gray-600 dark:text-slate-300 mt-0.5">Breakdown of product types configured on your shelf</p>
           </div>
           <div className="relative max-w-[200px] mx-auto w-full">
             <Doughnut data={doughnutData} options={doughnutOptions} />
           </div>
-          <div className="grid grid-cols-2 gap-2 text-center text-xs pt-4 border-t border-black/5 dark:border-white/5">
-            <div className="p-2.5 rounded-2xl bg-day-bg dark:bg-night-bg/60 border border-black/5">
-              <div className="font-extrabold text-day-primary dark:text-night-primary">{analytics.productStats.active}</div>
-              <div className="text-[10px] text-day-text/50 uppercase font-bold tracking-wider mt-0.5">Active Products</div>
+          <div className="grid grid-cols-2 gap-3 text-center pt-4 border-t border-black/5 dark:border-white/5">
+            <div className="p-3 rounded-2xl bg-day-bg dark:bg-night-bg/60 border border-black/10 dark:border-white/10">
+              <div className="text-lg font-extrabold text-violet-700 dark:text-night-primary">{analytics.productStats.active}</div>
+              <div className="text-xs text-gray-600 dark:text-slate-300 uppercase font-bold tracking-wider mt-0.5">Active Products</div>
             </div>
-            <div className="p-2.5 rounded-2xl bg-day-bg dark:bg-night-bg/60 border border-black/5">
-              <div className="font-extrabold text-rose-500">{analytics.productStats.expiringSoon}</div>
-              <div className="text-[10px] text-day-text/50 uppercase font-bold tracking-wider mt-0.5">Expiring Soon</div>
+            <div className="p-3 rounded-2xl bg-day-bg dark:bg-night-bg/60 border border-black/10 dark:border-white/10">
+              <div className="text-lg font-extrabold text-rose-600 dark:text-rose-400">{analytics.productStats.expiringSoon}</div>
+              <div className="text-xs text-gray-600 dark:text-slate-300 uppercase font-bold tracking-wider mt-0.5">Expiring Soon</div>
             </div>
           </div>
         </div>
@@ -247,12 +248,12 @@ export default function Analytics() {
         <div className="lg:col-span-3 p-6 sm:p-8 rounded-3xl bg-white dark:bg-night-card shadow-soft border border-black/5 dark:border-white/5 space-y-6">
           <div className="flex justify-between items-center">
             <div>
-              <h2 className="text-lg font-bold font-poppins text-day-text dark:text-night-text">Skincare Completion Rate</h2>
-              <p className="text-xs text-day-text/50 dark:text-night-text/50">Routine checklists checked off for this month</p>
+              <h2 className="text-lg sm:text-xl font-bold font-poppins text-day-text dark:text-night-text">Skincare Completion Rate</h2>
+              <p className="text-sm text-gray-600 dark:text-slate-300 mt-0.5">Routine checklists checked off for this month</p>
             </div>
             <div className="text-right">
-              <div className="text-2xl font-black text-emerald-500 font-poppins">{analytics.consistencyScore}%</div>
-              <div className="text-[10px] uppercase font-bold tracking-wider text-day-text/40">Consistency Index</div>
+              <div className="text-2xl sm:text-3xl font-black text-emerald-700 dark:text-emerald-400 font-poppins">{analytics.consistencyScore}%</div>
+              <div className="text-xs uppercase font-bold tracking-wider text-gray-600 dark:text-slate-300">Consistency Index</div>
             </div>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-center">
@@ -261,18 +262,18 @@ export default function Analytics() {
             </div>
             
             {/* Quick stats details summary card */}
-            <div className="p-6 rounded-2xl bg-day-bg/40 dark:bg-night-bg/30 border border-black/5 dark:border-white/5 space-y-4">
-              <h4 className="text-sm font-bold uppercase tracking-wider text-day-text/70 dark:text-night-text/70">Completion Report</h4>
-              <div className="space-y-2 text-xs">
-                <div className="flex justify-between border-b border-black/5 dark:border-white/5 py-1">
+            <div className="p-6 rounded-2xl bg-day-bg/60 dark:bg-night-bg/30 border border-black/10 dark:border-white/10 space-y-4">
+              <h4 className="text-base font-bold uppercase tracking-wider text-day-text dark:text-night-text">Completion Report</h4>
+              <div className="space-y-2.5 text-sm">
+                <div className="flex justify-between border-b border-black/10 dark:border-white/10 py-1.5 text-day-text dark:text-night-text">
                   <span>Days Tracked:</span>
                   <span className="font-bold">{comp.totalDaysTracked} Days</span>
                 </div>
-                <div className="flex justify-between border-b border-black/5 dark:border-white/5 py-1 text-amber-600 dark:text-amber-400">
+                <div className="flex justify-between border-b border-black/10 dark:border-white/10 py-1.5 text-amber-800 dark:text-amber-300">
                   <span>Morning Completed:</span>
                   <span className="font-bold">{comp.morningCompleted} ({comp.morningCompletionRate}%)</span>
                 </div>
-                <div className="flex justify-between border-b border-black/5 dark:border-white/5 py-1 text-indigo-500">
+                <div className="flex justify-between border-b border-black/10 dark:border-white/10 py-1.5 text-indigo-700 dark:text-indigo-300">
                   <span>Night Completed:</span>
                   <span className="font-bold">{comp.eveningCompleted} ({comp.eveningCompletionRate}%)</span>
                 </div>

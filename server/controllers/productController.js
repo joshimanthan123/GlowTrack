@@ -50,7 +50,10 @@ const getGlobalCatalog = async (req, res) => {
   try {
     const catalogUsers = await User.find({ role: { $in: ['admin', 'doctor'] } });
     const catalogUserIds = catalogUsers.map(u => u._id);
-    const catalog = await Product.find({ userId: { $in: catalogUserIds } }).sort({ name: 1 });
+    const catalog = await Product.find({
+      userId: { $in: catalogUserIds },
+      status: { $ne: 'Cancelled' }
+    }).sort({ name: 1 });
     res.json(catalog);
   } catch (error) {
     console.error('Get Catalog Error:', error.message);
@@ -73,7 +76,7 @@ const getProducts = async (req, res) => {
 
 // @desc    Update a product
 // @route   PUT /product/:id (also fallback to body parameter id)
-// @access  Private
+// @access  Private (Admin / Doctor)
 const updateProduct = async (req, res) => {
   try {
     const productId = req.params.id || req.body.id || req.body._id;
@@ -81,9 +84,9 @@ const updateProduct = async (req, res) => {
       return res.status(400).json({ message: 'Product ID is required for update' });
     }
 
-    const product = await Product.findOne({ _id: productId, userId: req.user.id });
+    const product = await Product.findById(productId);
     if (!product) {
-      return res.status(404).json({ message: 'Product not found or unauthorized' });
+      return res.status(404).json({ message: 'Product not found' });
     }
 
     // Update fields if present in request body
@@ -96,6 +99,14 @@ const updateProduct = async (req, res) => {
     product.openedDate = req.body.openedDate !== undefined ? req.body.openedDate : product.openedDate;
     product.status = req.body.status !== undefined ? req.body.status : product.status;
     product.notes = req.body.notes !== undefined ? req.body.notes : product.notes;
+    product.price = req.body.price !== undefined ? Number(req.body.price) : product.price;
+
+    if (req.file) {
+      const uploadResult = await uploadToCloudOrLocal(req.file, req);
+      product.image = uploadResult.url;
+    } else if (req.body.image !== undefined) {
+      product.image = req.body.image;
+    }
 
     const updatedProduct = await product.save();
     res.json(updatedProduct);
@@ -107,7 +118,7 @@ const updateProduct = async (req, res) => {
 
 // @desc    Delete a product
 // @route   DELETE /product/:id (also fallback to body parameter id or query parameter)
-// @access  Private
+// @access  Private (Admin / Doctor)
 const deleteProduct = async (req, res) => {
   try {
     const productId = req.params.id || req.body.id || req.query.id;
@@ -115,34 +126,13 @@ const deleteProduct = async (req, res) => {
       return res.status(400).json({ message: 'Product ID is required for deletion' });
     }
 
-    const product = await Product.findOne({ _id: productId, userId: req.user.id });
+    const product = await Product.findById(productId);
     if (!product) {
-      return res.status(404).json({ message: 'Product not found or unauthorized' });
+      return res.status(404).json({ message: 'Product not found' });
     }
 
-    // If product is not yet Cancelled, soft delete it
-    if (product.status !== 'Cancelled') {
-      product.status = 'Cancelled';
-      await product.save();
-
-      const user = await User.findById(req.user.id);
-      if (user) {
-        if (product.price && product.price > 0) {
-          user.walletBalance = Number((user.walletBalance + product.price).toFixed(2));
-          await user.save();
-        }
-        return res.json({ 
-          message: 'Product cancelled successfully', 
-          id: productId, 
-          status: 'Cancelled',
-          walletBalance: user.walletBalance
-        });
-      }
-    }
-
-    // If it is already Cancelled, delete it permanently
     await Product.deleteOne({ _id: productId });
-    res.json({ message: 'Product removed permanently from shelf', id: productId, status: 'Deleted' });
+    res.json({ message: 'Product removed permanently from catalog', id: productId, status: 'Deleted' });
   } catch (error) {
     console.error('Delete Product Error:', error.message);
     res.status(500).json({ message: 'Server error deleting product' });

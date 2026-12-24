@@ -127,25 +127,25 @@ export default function RoutineTracker() {
       {/* Header & Date Picker */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-extrabold font-poppins text-day-text dark:text-night-text tracking-tight">Routine Tracker</h1>
-          <p className="text-sm text-day-text/60 dark:text-night-text/60 mt-1">Check off products as you apply them in your routine</p>
+          <h1 className="gt-page-title tracking-tight">Routine Tracker</h1>
+          <p className="text-base text-gray-600 dark:text-slate-300 mt-1">Check off products as you apply them in your routine</p>
         </div>
 
         {/* Date Selector */}
-        <div className="flex items-center gap-2.5 bg-white dark:bg-night-card border border-black/5 dark:border-white/5 p-2 rounded-2xl shadow-soft self-start sm:self-auto">
-          <Calendar className="w-4 h-4 text-day-primary" />
+        <div className="flex items-center gap-2.5 bg-white dark:bg-night-card border border-gray-300 dark:border-white/15 px-3.5 py-2.5 rounded-2xl shadow-soft self-start sm:self-auto">
+          <Calendar className="w-4 h-4 text-violet-700 dark:text-night-primary" />
           <input
             type="date"
             value={date}
             onChange={(e) => setDate(e.target.value)}
             max={new Date().toISOString().split('T')[0]}
-            className="text-sm font-semibold focus:outline-none bg-transparent text-day-text dark:text-night-text"
+            className="text-[15px] font-semibold focus:outline-none bg-transparent text-day-text dark:text-night-text"
           />
         </div>
       </div>
 
       {loading ? (
-        <div className="py-20 text-center font-medium text-day-text/50">
+        <div className="py-20 text-center text-base font-medium text-gray-600 dark:text-slate-300">
           Loading routines checklist...
         </div>
       ) : (
@@ -160,18 +160,18 @@ export default function RoutineTracker() {
                     <Sun className="w-5 h-5 fill-current" />
                   </div>
                   <div>
-                    <h2 className="text-lg font-bold font-poppins text-day-text dark:text-night-text">Morning Routine</h2>
-                    <p className="text-xs text-day-text/50 dark:text-night-text/50">Apply Sunscreen & Hydrate</p>
+                    <h2 className="text-lg sm:text-xl font-bold font-poppins text-day-text dark:text-night-text">Morning Routine</h2>
+                    <p className="text-sm text-gray-600 dark:text-slate-300">Apply Sunscreen & Hydrate</p>
                   </div>
                 </div>
                 
                 {/* Check off whole routine */}
                 <button
                   onClick={() => handleRoutineStatusToggle('morning')}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all border ${
+                  className={`flex items-center gap-1.5 px-3.5 py-2 rounded-full text-sm font-bold transition-all border ${
                     routineLog.morning.completed
-                      ? 'bg-amber-500/10 border-amber-500/20 text-amber-600 dark:text-amber-400'
-                      : 'bg-black/5 border-transparent text-day-text/60 dark:bg-white/5 dark:text-night-text/60'
+                      ? 'bg-amber-500/15 border-amber-500/30 text-amber-800 dark:text-amber-300'
+                      : 'bg-black/5 border-gray-300 dark:border-white/15 text-day-text dark:bg-white/5 dark:text-night-text'
                   }`}
                 >
                   {routineLog.morning.completed ? (
@@ -204,22 +204,22 @@ export default function RoutineTracker() {
                         }`}
                       >
                         <div>
-                          <span className="px-2 py-0.5 rounded-md text-[9px] font-bold uppercase bg-day-primary/10 text-day-primary dark:bg-night-primary/20 dark:text-night-primary">
+                          <span className="px-2.5 py-0.5 rounded-md text-xs font-bold uppercase bg-day-primary/15 text-violet-700 dark:bg-night-primary/20 dark:text-night-primary">
                             {prod.category}
                           </span>
-                          <h4 className="text-sm font-bold mt-1 text-day-text dark:text-night-text">{prod.name}</h4>
-                          <p className="text-[10px] text-day-text/50 dark:text-night-text/50">{prod.brand}</p>
+                          <h4 className="text-base font-bold mt-1.5 text-day-text dark:text-night-text">{prod.name}</h4>
+                          <p className="text-sm text-gray-600 dark:text-slate-300">{prod.brand}</p>
                         </div>
                         {isChecked ? (
-                          <CheckSquare className="w-5 h-5 text-day-primary dark:text-night-primary" />
+                          <CheckSquare className="w-5 h-5 text-violet-700 dark:text-night-primary" />
                         ) : (
-                          <div className="w-5 h-5 rounded-lg border-2 border-black/10 dark:border-white/10" />
+                          <div className="w-5 h-5 rounded-lg border-2 border-gray-400 dark:border-white/25" />
                         )}
                       </div>
                     );
                   })
                 ) : (
-                  <div className="text-center py-6 text-xs text-day-text/50 dark:text-night-text/50">
+                  <div className="text-center py-6 text-sm text-gray-600 dark:text-slate-300">
                     No active morning products. Add products in the Product Shelf!
                   </div>
                 )}
@@ -234,18 +234,18 @@ export default function RoutineTracker() {
                     <Moon className="w-5 h-5 fill-current" />
                   </div>
                   <div>
-                    <h2 className="text-lg font-bold font-poppins text-day-text dark:text-night-text">Night Routine</h2>
-                    <p className="text-xs text-day-text/50 dark:text-night-text/50">Recover & Rejuvenate</p>
+                    <h2 className="text-lg sm:text-xl font-bold font-poppins text-day-text dark:text-night-text">Night Routine</h2>
+                    <p className="text-sm text-gray-600 dark:text-slate-300">Recover & Rejuvenate</p>
                   </div>
                 </div>
 
                 {/* Check off whole routine */}
                 <button
                   onClick={() => handleRoutineStatusToggle('evening')}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all border ${
+                  className={`flex items-center gap-1.5 px-3.5 py-2 rounded-full text-sm font-bold transition-all border ${
                     routineLog.evening.completed
-                      ? 'bg-indigo-500/10 border-indigo-500/20 text-indigo-600 dark:text-indigo-400'
-                      : 'bg-black/5 border-transparent text-day-text/60 dark:bg-white/5 dark:text-night-text/60'
+                      ? 'bg-indigo-500/15 border-indigo-500/30 text-indigo-700 dark:text-indigo-300'
+                      : 'bg-black/5 border-gray-300 dark:border-white/15 text-day-text dark:bg-white/5 dark:text-night-text'
                   }`}
                 >
                   {routineLog.evening.completed ? (
@@ -278,22 +278,22 @@ export default function RoutineTracker() {
                         }`}
                       >
                         <div>
-                          <span className="px-2 py-0.5 rounded-md text-[9px] font-bold uppercase bg-day-secondary/15 text-day-secondary dark:bg-night-secondary/20 dark:text-night-secondary">
+                          <span className="px-2.5 py-0.5 rounded-md text-xs font-bold uppercase bg-pink-500/15 text-pink-700 dark:bg-night-secondary/20 dark:text-night-secondary">
                             {prod.category}
                           </span>
-                          <h4 className="text-sm font-bold mt-1 text-day-text dark:text-night-text">{prod.name}</h4>
-                          <p className="text-[10px] text-day-text/50 dark:text-night-text/50">{prod.brand}</p>
+                          <h4 className="text-base font-bold mt-1.5 text-day-text dark:text-night-text">{prod.name}</h4>
+                          <p className="text-sm text-gray-600 dark:text-slate-300">{prod.brand}</p>
                         </div>
                         {isChecked ? (
-                          <CheckSquare className="w-5 h-5 text-day-primary dark:text-night-primary" />
+                          <CheckSquare className="w-5 h-5 text-violet-700 dark:text-night-primary" />
                         ) : (
-                          <div className="w-5 h-5 rounded-lg border-2 border-black/10 dark:border-white/10" />
+                          <div className="w-5 h-5 rounded-lg border-2 border-gray-400 dark:border-white/25" />
                         )}
                       </div>
                     );
                   })
                 ) : (
-                  <div className="text-center py-6 text-xs text-day-text/50 dark:text-night-text/50">
+                  <div className="text-center py-6 text-sm text-gray-600 dark:text-slate-300">
                     No active evening products. Add products in the Product Shelf!
                   </div>
                 )}
@@ -307,7 +307,7 @@ export default function RoutineTracker() {
             <button
               onClick={saveRoutine}
               disabled={saveStatus === 'saving'}
-              className="px-8 py-4 rounded-3xl bg-day-primary hover:bg-day-hover dark:bg-night-primary dark:hover:bg-night-hover text-white text-sm font-bold shadow-lg flex items-center gap-2 hover:scale-[1.02] active:scale-95 transition-all duration-200 cursor-pointer disabled:opacity-55"
+              className="px-8 py-4 rounded-3xl bg-day-hover hover:bg-violet-700 dark:bg-night-primary dark:hover:bg-night-hover text-white dark:text-slate-900 text-base font-bold shadow-lg flex items-center gap-2 hover:scale-[1.02] active:scale-95 transition-all duration-200 cursor-pointer disabled:opacity-55"
             >
               <Save className="w-4 h-4" />
               {saveStatus === 'saving' ? 'Saving Checklist...' : saveStatus === 'saved' ? 'Checklist Saved! ✓' : 'Save Routine Checklist'}

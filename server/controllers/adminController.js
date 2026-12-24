@@ -131,7 +131,7 @@ const getAdminStats = async (req, res) => {
     const patientsCount = await User.countDocuments({ role: 'patient' });
     const activeDoctorsCount = await User.countDocuments({ role: 'doctor', status: 'active' });
     const pendingDoctorsCount = await User.countDocuments({ role: 'doctor', status: 'pending' });
-    const appointmentsCount = await Appointment.countDocuments();
+    const appointmentsCount = await Appointment.countDocuments({ status: { $ne: 'cancelled' } });
     const catalogUsers = await User.find({ role: { $in: ['admin', 'doctor'] } }).select('_id');
     const catalogUserIds = catalogUsers.map(u => u._id);
     const productsCount = await Product.countDocuments({ userId: { $in: catalogUserIds } });

@@ -221,10 +221,10 @@ export default function Register() {
           <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-day-primary to-day-secondary dark:from-night-primary dark:to-night-secondary flex items-center justify-center shadow-md mb-4 animate-spin-slow">
             <Sparkles className="w-6 h-6 text-white" />
           </div>
-          <h2 className="text-3xl font-extrabold font-poppins bg-gradient-to-r from-day-primary to-day-secondary bg-clip-text text-transparent dark:from-night-primary dark:to-night-secondary">
+          <h2 className="text-[28px] sm:text-3xl font-extrabold font-poppins text-violet-700 dark:text-night-primary">
             Join GlowTrack
           </h2>
-          <p className="mt-2 text-sm text-day-text/60 dark:text-night-text/60 font-medium">
+          <p className="mt-2 text-[15px] text-gray-600 dark:text-slate-300 font-medium">
             Step into the future of clinical wellness and skin tracking
           </p>
         </div>
@@ -251,14 +251,14 @@ export default function Register() {
 
         <form onSubmit={handleRegister} className="space-y-6">
           {/* Role selector */}
-          <div className="flex p-1 rounded-2xl bg-day-bg dark:bg-night-bg/60 border border-black/5 gap-1">
+          <div className="flex p-1 rounded-2xl bg-day-bg dark:bg-night-bg/60 border border-black/10 dark:border-white/10 gap-1">
             <button
               type="button"
               onClick={() => setRole('patient')}
-              className={`flex-1 py-2.5 rounded-xl text-xs font-bold transition-all ${
+              className={`flex-1 py-2.5 px-2 rounded-xl text-sm font-bold transition-all ${
                 role === 'patient'
-                  ? 'bg-white dark:bg-night-card shadow-sm text-day-primary dark:text-night-primary'
-                  : 'text-day-text/50 dark:text-night-text/50'
+                  ? 'bg-white dark:bg-night-card shadow-sm text-violet-700 dark:text-night-primary'
+                  : 'text-gray-600 dark:text-slate-300 hover:text-day-text dark:hover:text-night-text'
               }`}
             >
               Patient Sign Up
@@ -266,10 +266,10 @@ export default function Register() {
             <button
               type="button"
               onClick={() => setRole('doctor')}
-              className={`flex-1 py-2.5 rounded-xl text-xs font-bold transition-all ${
+              className={`flex-1 py-2.5 px-2 rounded-xl text-sm font-bold transition-all ${
                 role === 'doctor'
-                  ? 'bg-white dark:bg-night-card shadow-sm text-day-primary dark:text-night-primary'
-                  : 'text-day-text/50 dark:text-night-text/50'
+                  ? 'bg-white dark:bg-night-card shadow-sm text-violet-700 dark:text-night-primary'
+                  : 'text-gray-600 dark:text-slate-300 hover:text-day-text dark:hover:text-night-text'
               }`}
             >
               Doctor Registration
@@ -277,10 +277,10 @@ export default function Register() {
             <button
               type="button"
               onClick={() => setRole('admin')}
-              className={`flex-1 py-2.5 rounded-xl text-xs font-bold transition-all ${
+              className={`flex-1 py-2.5 px-2 rounded-xl text-sm font-bold transition-all ${
                 role === 'admin'
-                  ? 'bg-white dark:bg-night-card shadow-sm text-day-primary dark:text-night-primary'
-                  : 'text-day-text/50 dark:text-night-text/50'
+                  ? 'bg-white dark:bg-night-card shadow-sm text-violet-700 dark:text-night-primary'
+                  : 'text-gray-600 dark:text-slate-300 hover:text-day-text dark:hover:text-night-text'
               }`}
             >
               Admin Registration
@@ -290,35 +290,35 @@ export default function Register() {
           {/* Name & Email */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="text-xs font-bold uppercase tracking-wider text-day-text/75 dark:text-night-text/75">
+              <label className="gt-label">
                 Full Name *
               </label>
               <div className="relative">
-                <User className="absolute left-4 top-3.5 w-4 h-4 text-day-text/40 dark:text-night-text/40" />
+                <User className="absolute left-4 top-4 w-4 h-4 text-gray-600 dark:text-slate-300" />
                 <input
                   type="text"
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Manthan Joshi"
-                  className="w-full pl-11 pr-4 py-3 rounded-2xl bg-day-bg dark:bg-night-bg/60 border border-black/5 dark:border-white/5 focus:outline-none focus:ring-2 focus:ring-day-primary/20 dark:focus:ring-night-primary/30 text-sm font-medium text-day-text dark:text-night-text"
+                  className="gt-input pl-11 pr-4"
                 />
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-bold uppercase tracking-wider text-day-text/75 dark:text-night-text/75">
+              <label className="gt-label">
                 Email Address *
               </label>
               <div className="relative">
-                <Mail className="absolute left-4 top-3.5 w-4 h-4 text-day-text/40 dark:text-night-text/40" />
+                <Mail className="absolute left-4 top-4 w-4 h-4 text-gray-600 dark:text-slate-300" />
                 <input
                   type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="yourname@example.com"
-                  className="w-full pl-11 pr-4 py-3 rounded-2xl bg-day-bg dark:bg-night-bg/60 border border-black/5 dark:border-white/5 focus:outline-none focus:ring-2 focus:ring-day-primary/20 dark:focus:ring-night-primary/30 text-sm font-medium text-day-text dark:text-night-text"
+                  className="gt-input pl-11 pr-4"
                 />
               </div>
             </div>
@@ -327,17 +327,17 @@ export default function Register() {
           {/* Mobile Number & Role Conditional Inputs */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="text-xs font-bold uppercase tracking-wider text-day-text/75 dark:text-night-text/75">
+              <label className="gt-label">
                 Mobile Number
               </label>
               <div className="relative">
-                <ClipboardList className="absolute left-4 top-3.5 w-4 h-4 text-day-text/40 dark:text-night-text/40" />
+                <ClipboardList className="absolute left-4 top-4 w-4 h-4 text-gray-600 dark:text-slate-300" />
                 <input
                   type="text"
                   value={mobileNumber}
                   onChange={(e) => setMobileNumber(e.target.value)}
                   placeholder="+91 9999999999"
-                  className="w-full pl-11 pr-4 py-3 rounded-2xl bg-day-bg dark:bg-night-bg/60 border border-black/5 dark:border-white/5 focus:outline-none focus:ring-2 focus:ring-day-primary/20 dark:focus:ring-night-primary/30 text-sm font-medium text-day-text dark:text-night-text"
+                  className="gt-input pl-11 pr-4"
                 />
               </div>
             </div>
@@ -346,13 +346,13 @@ export default function Register() {
             {role === 'patient' && (
               /* Skin Type */
               <div className="space-y-1.5">
-                <label className="text-xs font-bold uppercase tracking-wider text-day-text/75 dark:text-night-text/75">
+                <label className="gt-label">
                   Skin Type *
                 </label>
                 <select
                   value={skinType}
                   onChange={(e) => setSkinType(e.target.value)}
-                  className="w-full px-4 py-3 rounded-2xl bg-day-bg dark:bg-night-bg/60 border border-black/5 dark:border-white/5 focus:outline-none focus:ring-2 focus:ring-day-primary/20 dark:focus:ring-night-primary/30 text-sm font-medium text-day-text dark:text-night-text"
+                  className="gt-input px-4"
                 >
                   {skinTypeOptions.map(type => (
                     <option key={type} value={type} className="dark:bg-night-card">{type}</option>
@@ -363,13 +363,13 @@ export default function Register() {
             {role === 'doctor' && (
               /* Doctor Spec */
               <div className="space-y-1.5">
-                <label className="text-xs font-bold uppercase tracking-wider text-day-text/75 dark:text-night-text/75">
+                <label className="gt-label">
                   Specialization *
                 </label>
                 <select
                   value={specialization}
                   onChange={(e) => setSpecialization(e.target.value)}
-                  className="w-full px-4 py-3 rounded-2xl bg-day-bg dark:bg-night-bg/60 border border-black/5 dark:border-white/5 focus:outline-none focus:ring-2 focus:ring-day-primary/20 dark:focus:ring-night-primary/30 text-sm font-medium text-day-text dark:text-night-text"
+                  className="gt-input px-4"
                 >
                   <option value="Dermatologist">Dermatologist</option>
                   <option value="Cosmetologist">Cosmetologist</option>
@@ -382,35 +382,35 @@ export default function Register() {
           {/* Passwords Row */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="text-xs font-bold uppercase tracking-wider text-day-text/75 dark:text-night-text/75">
+              <label className="gt-label">
                 Password *
               </label>
               <div className="relative">
-                <Lock className="absolute left-4 top-3.5 w-4 h-4 text-day-text/40 dark:text-night-text/40" />
+                <Lock className="absolute left-4 top-4 w-4 h-4 text-gray-600 dark:text-slate-300" />
                 <input
                   type="password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full pl-11 pr-4 py-3 rounded-2xl bg-day-bg dark:bg-night-bg/60 border border-black/5 dark:border-white/5 focus:outline-none focus:ring-2 focus:ring-day-primary/20 dark:focus:ring-night-primary/30 text-sm font-medium text-day-text dark:text-night-text"
+                  className="gt-input pl-11 pr-4"
                 />
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-bold uppercase tracking-wider text-day-text/75 dark:text-night-text/75">
+              <label className="gt-label">
                 Confirm Password *
               </label>
               <div className="relative">
-                <Lock className="absolute left-4 top-3.5 w-4 h-4 text-day-text/40 dark:text-night-text/40" />
+                <Lock className="absolute left-4 top-4 w-4 h-4 text-gray-600 dark:text-slate-300" />
                 <input
                   type="password"
                   required
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full pl-11 pr-4 py-3 rounded-2xl bg-day-bg dark:bg-night-bg/60 border border-black/5 dark:border-white/5 focus:outline-none focus:ring-2 focus:ring-day-primary/20 dark:focus:ring-night-primary/30 text-sm font-medium text-day-text dark:text-night-text"
+                  className="gt-input pl-11 pr-4"
                 />
               </div>
             </div>
@@ -420,7 +420,7 @@ export default function Register() {
           {role === 'patient' && (
             /* Skin Goals */
             <div className="space-y-2">
-              <label className="text-xs font-bold uppercase tracking-wider text-day-text/75 dark:text-night-text/75 block">
+              <label className="gt-label">
                 Skincare Goals
               </label>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -431,10 +431,10 @@ export default function Register() {
                       key={goal.id}
                       type="button"
                       onClick={() => handleGoalToggle(goal.id)}
-                      className={`px-3 py-2.5 rounded-2xl text-xs font-semibold border text-center transition-all ${
+                      className={`px-3 py-2.5 rounded-2xl text-sm font-semibold border text-center transition-all ${
                         isSelected
-                          ? 'bg-day-primary/10 border-day-primary text-day-primary dark:bg-night-primary/20 dark:border-night-primary dark:text-night-primary'
-                          : 'bg-day-bg border-black/5 text-day-text/65 dark:bg-night-bg/40 dark:border-white/5 dark:text-night-text/65'
+                          ? 'bg-day-primary/15 border-violet-700 text-violet-700 dark:bg-night-primary/20 dark:border-night-primary dark:text-night-primary'
+                          : 'bg-day-bg border-gray-300 text-day-text dark:bg-night-bg/40 dark:border-white/10 dark:text-night-text'
                       }`}
                     >
                       {goal.label}
@@ -448,21 +448,21 @@ export default function Register() {
           {role === 'doctor' && (
             /* Doctor Certificate/License */
             <div className="space-y-1.5">
-              <label className="text-xs font-bold uppercase tracking-wider text-day-text/75 dark:text-night-text/75 block">
+              <label className="gt-label">
                 Medical License / Certificate Number *
               </label>
               <div className="relative">
-                <Award className="absolute left-4 top-3.5 w-4 h-4 text-day-text/40 dark:text-night-text/40" />
+                <Award className="absolute left-4 top-4 w-4 h-4 text-gray-600 dark:text-slate-300" />
                 <input
                   type="text"
                   required
                   value={licenseNumber}
                   onChange={(e) => setLicenseNumber(e.target.value)}
                   placeholder="LIC-927156-IND"
-                  className="w-full pl-11 pr-4 py-3 rounded-2xl bg-day-bg dark:bg-night-bg/60 border border-black/5 dark:border-white/5 focus:outline-none focus:ring-2 focus:ring-day-primary/20 dark:focus:ring-night-primary/30 text-sm font-medium text-day-text dark:text-night-text"
+                  className="gt-input pl-11 pr-4"
                 />
               </div>
-              <p className="text-[10px] text-day-text/40 dark:text-night-text/40 italic">
+              <p className="text-[13px] text-gray-600 dark:text-slate-300 italic mt-1">
                 Registered profiles will be cross-referenced with medical databases before approval.
               </p>
             </div>
@@ -472,7 +472,7 @@ export default function Register() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-4 rounded-2xl bg-day-primary hover:bg-day-hover dark:bg-night-primary dark:hover:bg-night-hover text-white text-sm font-bold shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-55"
+            className="w-full py-4 rounded-2xl bg-day-hover hover:bg-violet-700 dark:bg-night-primary dark:hover:bg-night-hover text-white dark:text-slate-900 text-base font-bold shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-55"
           >
             {loading ? (
               <>
@@ -493,7 +493,7 @@ export default function Register() {
             <div className="absolute inset-0 flex items-center">
               <div className="w-full border-t border-black/5 dark:border-white/5" />
             </div>
-            <span className="relative px-3 bg-white dark:bg-night-card text-[10px] uppercase font-bold text-day-text/40 dark:text-night-text/40">
+            <span className="relative px-3 bg-white dark:bg-night-card text-xs uppercase font-bold text-gray-600 dark:text-slate-300">
               Or continue with
             </span>
           </div>
@@ -505,7 +505,7 @@ export default function Register() {
             <button
               type="button"
               onClick={() => { setShowGoogleModal(true); setGoogleStep('select'); }}
-              className="w-full py-3.5 rounded-2xl border border-black/10 dark:border-white/10 hover:bg-black/5 dark:hover:bg-white/5 text-day-text dark:text-night-text text-sm font-bold shadow-sm transition-all duration-200 flex items-center justify-center gap-2.5 cursor-pointer"
+              className="w-full py-3.5 rounded-2xl border border-gray-300 dark:border-white/15 hover:bg-black/5 dark:hover:bg-white/5 text-day-text dark:text-night-text text-[15px] font-bold shadow-sm transition-all duration-200 flex items-center justify-center gap-2.5 cursor-pointer"
             >
               <svg className="w-4 h-4" viewBox="0 0 24 24">
                 <path
@@ -519,11 +519,11 @@ export default function Register() {
         </form>
 
         {/* Navigation to Login */}
-        <p className="mt-6 text-center text-sm text-day-text/60 dark:text-night-text/60 font-medium">
+        <p className="mt-6 text-center text-[15px] text-gray-600 dark:text-slate-300 font-medium">
           Already have an account?{' '}
           <Link 
             to="/login" 
-            className="font-bold text-day-primary hover:text-day-hover dark:text-night-primary dark:hover:text-night-hover underline"
+            className="font-bold text-violet-700 hover:text-day-hover dark:text-night-primary dark:hover:text-night-hover underline"
           >
             Sign In
           </Link>
@@ -560,11 +560,11 @@ export default function Register() {
                       d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
                     />
                   </svg>
-                  <span className="text-sm font-bold font-poppins text-day-text dark:text-night-text">Sign In with Google</span>
+                  <span className="text-base font-bold font-poppins text-day-text dark:text-night-text">Sign In with Google</span>
                 </div>
                 <button 
                   onClick={() => setShowGoogleModal(false)}
-                  className="p-1 rounded-full hover:bg-black/5 dark:hover:bg-white/5 text-day-text/40"
+                  className="p-1 rounded-full hover:bg-black/5 dark:hover:bg-white/5 text-gray-600 dark:text-slate-300"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -572,7 +572,7 @@ export default function Register() {
 
               {googleStep === 'select' ? (
                 <div className="space-y-4">
-                  <p className="text-xs text-day-text/50 dark:text-night-text/50 font-semibold uppercase tracking-wider">
+                  <p className="text-sm text-gray-600 dark:text-slate-300 font-semibold">
                     Select a Google Account
                   </p>
                   
@@ -581,18 +581,18 @@ export default function Register() {
                       <button
                         key={account.email}
                         onClick={() => handleGoogleSelect(account)}
-                        className="w-full p-3.5 rounded-2xl bg-day-bg/60 hover:bg-day-bg dark:bg-night-bg/40 dark:hover:bg-night-bg/70 border border-black/5 flex items-center justify-between transition-colors text-left"
+                        className="w-full p-3.5 rounded-2xl bg-day-bg/80 hover:bg-day-bg dark:bg-night-bg/40 dark:hover:bg-night-bg/70 border border-black/10 dark:border-white/10 flex items-center justify-between transition-colors text-left"
                       >
                         <div className="flex items-center gap-3">
-                          <div className="w-9 h-9 rounded-xl bg-day-primary/10 text-day-primary dark:bg-night-primary/20 dark:text-night-primary flex items-center justify-center font-bold text-sm">
+                          <div className="w-9 h-9 rounded-xl bg-day-primary/15 text-violet-700 dark:bg-night-primary/20 dark:text-night-primary flex items-center justify-center font-bold text-sm">
                             {account.avatar}
                           </div>
                           <div>
-                            <div className="text-xs font-bold text-day-text dark:text-night-text">{account.name}</div>
-                            <div className="text-[10px] text-day-text/50 dark:text-night-text/50 font-medium">{account.email}</div>
+                            <div className="text-sm font-bold text-day-text dark:text-night-text">{account.name}</div>
+                            <div className="text-xs text-gray-600 dark:text-slate-300 font-medium">{account.email}</div>
                           </div>
                         </div>
-                        <span className="px-2 py-0.5 rounded bg-black/5 text-[9px] uppercase font-bold text-day-text/60">
+                        <span className="px-2 py-0.5 rounded bg-black/10 dark:bg-white/10 text-xs uppercase font-bold text-day-text dark:text-night-text">
                           {account.role}
                         </span>
                       </button>
@@ -602,7 +602,7 @@ export default function Register() {
                   <div className="pt-2 border-t border-black/5 dark:border-white/5">
                     <button
                       onClick={() => setGoogleStep('new_profile')}
-                      className="w-full text-center py-2.5 rounded-xl border border-dashed border-black/10 dark:border-white/10 text-xs font-bold text-day-primary hover:bg-day-primary/5 transition-colors"
+                      className="w-full text-center py-2.5 rounded-xl border border-dashed border-gray-300 dark:border-white/15 text-sm font-bold text-violet-700 dark:text-night-primary hover:bg-day-primary/5 transition-colors"
                     >
                       + Use another account
                     </button>
@@ -610,44 +610,44 @@ export default function Register() {
                 </div>
               ) : (
                 <form onSubmit={handleGoogleSubmit} className="space-y-4">
-                  <p className="text-xs text-day-text/50 dark:text-night-text/50 font-semibold uppercase tracking-wider">
+                  <p className="text-sm text-gray-600 dark:text-slate-300 font-semibold">
                     Google Identity Details
                   </p>
                   
                   <div className="space-y-3">
                     {/* Name */}
                     <div className="space-y-1">
-                      <label className="text-[10px] font-bold uppercase tracking-wider text-day-text/60">Name</label>
+                      <label className="text-sm font-semibold text-day-text dark:text-night-text">Name</label>
                       <input 
                         type="text"
                         required
                         value={googleName}
                         onChange={(e) => setGoogleName(e.target.value)}
                         placeholder="John Doe"
-                        className="w-full px-3 py-2.5 rounded-xl bg-day-bg dark:bg-night-bg/60 border border-black/5 text-xs text-day-text dark:text-night-text focus:outline-none"
+                        className="gt-input py-2.5 text-sm"
                       />
                     </div>
 
                     {/* Email */}
                     <div className="space-y-1">
-                      <label className="text-[10px] font-bold uppercase tracking-wider text-day-text/60">Email Address</label>
+                      <label className="text-sm font-semibold text-day-text dark:text-night-text">Email Address</label>
                       <input 
                         type="email"
                         required
                         value={googleEmail}
                         onChange={(e) => setGoogleEmail(e.target.value)}
                         placeholder="yourname@gmail.com"
-                        className="w-full px-3 py-2.5 rounded-xl bg-day-bg dark:bg-night-bg/60 border border-black/5 text-xs text-day-text dark:text-night-text focus:outline-none"
+                        className="gt-input py-2.5 text-sm"
                       />
                     </div>
 
                     {/* Role */}
                     <div className="space-y-1">
-                      <label className="text-[10px] font-bold uppercase tracking-wider text-day-text/60">Assign Portal Role</label>
+                      <label className="text-sm font-semibold text-day-text dark:text-night-text">Assign Portal Role</label>
                       <select 
                         value={googleRole}
                         onChange={(e) => setGoogleRole(e.target.value)}
-                        className="w-full px-3 py-2.5 rounded-xl bg-day-bg dark:bg-night-bg/60 border border-black/5 text-xs text-day-text dark:text-night-text focus:outline-none"
+                        className="gt-input py-2.5 text-sm"
                       >
                         <option value="patient">Patient Portal</option>
                         <option value="doctor">Medical Practitioner</option>
@@ -660,13 +660,13 @@ export default function Register() {
                     <button
                       type="button"
                       onClick={() => setGoogleStep('select')}
-                      className="flex-1 py-2.5 rounded-xl border border-black/5 hover:bg-black/5 text-xs font-bold text-day-text/60"
+                      className="flex-1 py-2.5 rounded-xl border border-gray-300 dark:border-white/15 hover:bg-black/5 text-sm font-bold text-day-text dark:text-night-text"
                     >
                       Back
                     </button>
                     <button
                       type="submit"
-                      className="flex-1 py-2.5 rounded-xl bg-day-primary hover:bg-day-hover text-white text-xs font-bold shadow-sm"
+                      className="flex-1 py-2.5 rounded-xl bg-day-hover hover:bg-violet-700 text-white text-sm font-bold shadow-sm"
                     >
                       Complete Sign In
                     </button>

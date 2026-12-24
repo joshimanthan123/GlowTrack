@@ -179,7 +179,7 @@ export default function PatientProgress() {
   };
 
   if (loading) {
-    return <div className="py-20 text-center text-day-text/50 font-medium">Assembling patient records...</div>;
+    return <div className="py-20 text-center text-base text-gray-600 dark:text-slate-300 font-medium">Assembling patient records...</div>;
   }
 
   return (
@@ -187,20 +187,20 @@ export default function PatientProgress() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-extrabold font-poppins text-day-text dark:text-night-text tracking-tight">Patient Diagnostics</h1>
-          <p className="text-sm text-day-text/60 dark:text-night-text/60 mt-1">Review skin journal metrics, compare progress photos, and issue clinical prescriptions</p>
+          <h1 className="gt-page-title tracking-tight">Patient Diagnostics</h1>
+          <p className="text-base text-gray-600 dark:text-slate-300 mt-1">Review skin journal metrics, compare progress photos, and issue clinical prescriptions</p>
         </div>
 
         {/* Patient Selector */}
-        <div className="flex items-center gap-2 bg-white dark:bg-night-card border border-black/5 p-2 rounded-2xl shadow-soft self-start sm:self-auto">
-          <Users className="w-4 h-4 text-day-primary" />
+        <div className="flex items-center gap-2.5 bg-white dark:bg-night-card border border-gray-300 dark:border-white/15 px-3.5 py-2.5 rounded-2xl shadow-soft self-start sm:self-auto">
+          <Users className="w-4 h-4 text-violet-700 dark:text-night-primary" />
           <select
             value={selectedPatient?._id || ''}
             onChange={(e) => setSelectedPatient(patients.find(p => p._id === e.target.value))}
-            className="text-xs font-semibold focus:outline-none bg-transparent text-day-text dark:text-night-text"
+            className="text-[15px] font-semibold focus:outline-none bg-transparent text-day-text dark:text-night-text"
           >
             {patients.map(p => (
-              <option key={p._id} value={p._id}>{p.name}</option>
+              <option key={p._id} value={p._id} className="dark:bg-night-card">{p.name}</option>
             ))}
           </select>
         </div>
@@ -214,36 +214,36 @@ export default function PatientProgress() {
             
             {/* Demographics Card */}
             <div className="p-6 rounded-3xl bg-white dark:bg-night-card shadow-soft border border-black/5 space-y-4">
-              <h2 className="text-lg font-bold font-poppins text-day-text dark:text-night-text border-b border-black/5 pb-2">Skin Profile</h2>
+              <h2 className="text-lg sm:text-xl font-bold font-poppins text-day-text dark:text-night-text border-b border-black/10 dark:border-white/10 pb-2">Skin Profile</h2>
               
-              <div className="space-y-3 text-xs">
-                <div className="flex justify-between border-b border-black/5 py-1">
-                  <span className="opacity-60">Age / Gender:</span>
-                  <span className="font-bold">{selectedPatient.age || 'N/A'} Yrs • {selectedPatient.gender || 'N/A'}</span>
+              <div className="space-y-3 text-sm">
+                <div className="flex justify-between border-b border-black/10 dark:border-white/10 py-1.5">
+                  <span className="text-gray-600 dark:text-slate-300">Age / Gender:</span>
+                  <span className="font-bold text-day-text dark:text-night-text">{selectedPatient.age || 'N/A'} Yrs • {selectedPatient.gender || 'N/A'}</span>
                 </div>
-                <div className="flex justify-between border-b border-black/5 py-1">
-                  <span className="opacity-60">Skin Type:</span>
-                  <span className="font-bold text-day-primary">{selectedPatient.skinType || 'Normal'}</span>
+                <div className="flex justify-between border-b border-black/10 dark:border-white/10 py-1.5">
+                  <span className="text-gray-600 dark:text-slate-300">Skin Type:</span>
+                  <span className="font-bold text-violet-700 dark:text-night-primary">{selectedPatient.skinType || 'Normal'}</span>
                 </div>
                 <div>
-                  <strong className="block text-[10px] uppercase font-bold text-day-text/50 mb-1">Concerns / Spec</strong>
+                  <strong className="block text-xs uppercase font-bold text-gray-600 dark:text-slate-300 mb-1.5">Concerns / Spec</strong>
                   <div className="flex flex-wrap gap-1.5">
                     {selectedPatient.skinConcerns?.map(c => (
-                      <span key={c} className="px-2 py-0.5 rounded bg-rose-500/10 text-rose-500 text-[10px] font-bold">{c}</span>
+                      <span key={c} className="px-2.5 py-0.5 rounded bg-rose-500/15 text-rose-700 dark:text-rose-300 text-xs font-bold">{c}</span>
                     ))}
                     {(!selectedPatient.skinConcerns || selectedPatient.skinConcerns.length === 0) && (
-                      <span className="text-day-text/40">None logged</span>
+                      <span className="text-gray-600 dark:text-slate-300">None logged</span>
                     )}
                   </div>
                 </div>
                 <div className="pt-1">
-                  <strong className="block text-[10px] uppercase font-bold text-day-text/50 mb-1">Allergies</strong>
+                  <strong className="block text-xs uppercase font-bold text-gray-600 dark:text-slate-300 mb-1.5">Allergies</strong>
                   <div className="flex flex-wrap gap-1.5">
                     {selectedPatient.allergies?.map(a => (
-                      <span key={a} className="px-2 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[10px] font-bold">{a}</span>
+                      <span key={a} className="px-2.5 py-0.5 rounded bg-amber-500/15 text-amber-800 dark:text-amber-300 text-xs font-bold">{a}</span>
                     ))}
                     {(!selectedPatient.allergies || selectedPatient.allergies.length === 0) && (
-                      <span className="text-day-text/40">No allergies logged</span>
+                      <span className="text-gray-600 dark:text-slate-300">No allergies logged</span>
                     )}
                   </div>
                 </div>
@@ -252,23 +252,23 @@ export default function PatientProgress() {
 
             {/* Daily Journal History Feed */}
             <div className="p-6 rounded-3xl bg-white dark:bg-night-card shadow-soft border border-black/5 h-[340px] flex flex-col">
-              <h2 className="text-lg font-bold font-poppins text-day-text dark:text-night-text border-b border-black/5 pb-2">Journal Entries</h2>
+              <h2 className="text-lg sm:text-xl font-bold font-poppins text-day-text dark:text-night-text border-b border-black/10 dark:border-white/10 pb-2">Journal Entries</h2>
               
               <div className="flex-1 overflow-y-auto mt-4 space-y-3 pr-1">
                 {journalLogs.length > 0 ? (
                   journalLogs.map(log => (
-                    <div key={log._id} className="p-3 rounded-2xl bg-day-bg/40 dark:bg-night-bg/30 border border-black/5 text-xs space-y-2">
-                      <div className="flex justify-between items-center text-[10px] font-bold text-day-text/50">
+                    <div key={log._id} className="p-3.5 rounded-2xl bg-day-bg/60 dark:bg-night-bg/30 border border-black/10 dark:border-white/10 text-sm space-y-2">
+                      <div className="flex justify-between items-center text-xs font-bold text-gray-600 dark:text-slate-300">
                         <span>{log.date}</span>
-                        <span className="text-day-primary">Acne: {log.acne}/5 • Redness: {log.redness}/5</span>
+                        <span className="text-violet-700 dark:text-night-primary">Acne: {log.acne}/5 • Redness: {log.redness}/5</span>
                       </div>
-                      <p className="text-day-text/85 italic leading-relaxed">
+                      <p className="text-day-text dark:text-night-text italic leading-relaxed">
                         "{log.notes || 'Logged daily skincare logs.'}"
                       </p>
                     </div>
                   ))
                 ) : (
-                  <p className="text-center py-20 text-xs text-day-text/50">No skin logs recorded.</p>
+                  <p className="text-center py-20 text-sm text-gray-600 dark:text-slate-300">No skin logs recorded.</p>
                 )}
               </div>
             </div>
@@ -281,22 +281,22 @@ export default function PatientProgress() {
             {/* Visual Progress photo slider overlay comparison */}
             {photoLogs.length > 0 && (
               <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-night-card shadow-soft border border-black/5 space-y-5">
-                <div className="flex items-center justify-between pb-2 border-b border-black/5 gap-3">
-                  <h3 className="text-sm font-bold uppercase tracking-wider text-day-text/60 flex items-center gap-1.5">
-                    <ImageIcon className="w-4 h-4" /> Compare Progress Photos
+                <div className="flex flex-wrap items-center justify-between pb-2 border-b border-black/10 dark:border-white/10 gap-3">
+                  <h3 className="text-base font-bold uppercase tracking-wider text-day-text dark:text-night-text flex items-center gap-1.5">
+                    <ImageIcon className="w-4 h-4 text-violet-700 dark:text-night-primary" /> Compare Progress Photos
                   </h3>
                   
                   {/* Before/After Dropdowns */}
-                  <div className="flex items-center gap-2 text-[10px] font-bold">
-                    <div className="bg-black/5 px-2 py-1 rounded">
-                      <span>Before:</span>
-                      <select value={beforeIdx} onChange={(e) => setBeforeIdx(parseInt(e.target.value))} className="bg-transparent text-day-text ml-1 focus:outline-none">
+                  <div className="flex items-center gap-2 text-sm font-bold">
+                    <div className="bg-black/5 dark:bg-white/10 px-2.5 py-1.5 rounded-lg border border-gray-300 dark:border-white/15">
+                      <span className="text-gray-600 dark:text-slate-300">Before:</span>
+                      <select value={beforeIdx} onChange={(e) => setBeforeIdx(parseInt(e.target.value))} className="bg-transparent text-day-text dark:text-night-text ml-1 focus:outline-none">
                         {photoLogs.map((l, i) => <option key={l._id} value={i} className="dark:bg-night-card">{l.date}</option>)}
                       </select>
                     </div>
-                    <div className="bg-black/5 px-2 py-1 rounded">
-                      <span>After:</span>
-                      <select value={afterIdx} onChange={(e) => setAfterIdx(parseInt(e.target.value))} className="bg-transparent text-day-text ml-1 focus:outline-none">
+                    <div className="bg-black/5 dark:bg-white/10 px-2.5 py-1.5 rounded-lg border border-gray-300 dark:border-white/15">
+                      <span className="text-gray-600 dark:text-slate-300">After:</span>
+                      <select value={afterIdx} onChange={(e) => setAfterIdx(parseInt(e.target.value))} className="bg-transparent text-day-text dark:text-night-text ml-1 focus:outline-none">
                         {photoLogs.map((l, i) => <option key={l._id} value={i} className="dark:bg-night-card">{l.date}</option>)}
                       </select>
                     </div>
@@ -316,18 +316,18 @@ export default function PatientProgress() {
 
             {/* Write Diagnosis & Prescriptions Form Card */}
             <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-night-card shadow-soft border border-black/5 space-y-6">
-              <div className="flex items-center gap-3 pb-3 border-b border-black/5">
-                <ClipboardList className="w-5 h-5 text-day-primary" />
-                <h2 className="text-lg font-bold font-poppins text-day-text dark:text-night-text">Write Diagnosis & Prescription</h2>
+              <div className="flex items-center gap-3 pb-3 border-b border-black/10 dark:border-white/10">
+                <ClipboardList className="w-5 h-5 text-violet-700 dark:text-night-primary" />
+                <h2 className="text-lg sm:text-xl font-bold font-poppins text-day-text dark:text-night-text">Write Diagnosis & Prescription</h2>
               </div>
 
               {submitStatus === 'saved' && (
-                <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 text-xs font-bold">
+                <div className="p-3.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-sm font-bold">
                   Prescription issued successfully! Recommendations auto-populated on patient's routine shelf.
                 </div>
               )}
               {submitStatus === 'error' && (
-                <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-500 text-xs font-bold">
+                <div className="p-3.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-sm font-bold">
                   Error issuing prescription. Please try again.
                 </div>
               )}
@@ -336,26 +336,26 @@ export default function PatientProgress() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {/* Diagnosis */}
                   <div className="space-y-1">
-                    <label className="text-[10px] font-bold uppercase tracking-wider text-day-text/75">Clinical Diagnosis *</label>
+                    <label className="gt-label">Clinical Diagnosis *</label>
                     <input
                       type="text"
                       required
                       value={diagnosis}
                       onChange={(e) => setDiagnosis(e.target.value)}
                       placeholder="Mild Acne Vulgaris, localized redness..."
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-day-bg border border-black/5 focus:outline-none text-xs font-semibold"
+                      className="gt-input py-2.5 text-[15px]"
                     />
                   </div>
 
                   {/* Treatment Plan */}
                   <div className="space-y-1">
-                    <label className="text-[10px] font-bold uppercase tracking-wider text-day-text/75">Treatment Protocol</label>
+                    <label className="gt-label">Treatment Protocol</label>
                     <input
                       type="text"
                       value={treatment}
                       onChange={(e) => setTreatment(e.target.value)}
                       placeholder="Apply Clindamycin gel, Hydrating toner..."
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-day-bg border border-black/5 focus:outline-none text-xs font-semibold"
+                      className="gt-input py-2.5 text-[15px]"
                     />
                   </div>
                 </div>
@@ -363,23 +363,23 @@ export default function PatientProgress() {
                 {/* Medicines and General Advice */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1">
-                    <label className="text-[10px] font-bold uppercase tracking-wider text-day-text/75">Prescribed Medicines</label>
+                    <label className="gt-label">Prescribed Medicines</label>
                     <input
                       type="text"
                       value={medicines}
                       onChange={(e) => setMedicines(e.target.value)}
                       placeholder="E.g. Cetirizine 10mg once daily..."
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-day-bg border border-black/5 focus:outline-none text-xs font-semibold"
+                      className="gt-input py-2.5 text-[15px]"
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-[10px] font-bold uppercase tracking-wider text-day-text/75">General Advice</label>
+                    <label className="gt-label">General Advice</label>
                     <input
                       type="text"
                       value={generalAdvice}
                       onChange={(e) => setGeneralAdvice(e.target.value)}
                       placeholder="E.g. Drink 3L water, avoid sun exposure..."
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-day-bg border border-black/5 focus:outline-none text-xs font-semibold"
+                      className="gt-input py-2.5 text-[15px]"
                     />
                   </div>
                 </div>
@@ -387,13 +387,13 @@ export default function PatientProgress() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {/* Morning Recommendations */}
                   <div className="space-y-1.5">
-                    <label className="text-[10px] font-bold uppercase tracking-wider text-amber-500">Morning Recommendations (comma separated)</label>
+                    <label className="block text-sm font-bold text-amber-700 dark:text-amber-400">Morning Recommendations (comma separated)</label>
                     <input
                       type="text"
                       value={morningRecs}
                       onChange={(e) => setMorningRecs(e.target.value)}
                       placeholder="SPF 50 Sunscreen, Vitamin C Serum"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-day-bg border border-black/5 focus:outline-none text-xs font-semibold"
+                      className="gt-input py-2.5 text-sm"
                     />
                     {catalog.length > 0 && (
                       <select
@@ -403,7 +403,7 @@ export default function PatientProgress() {
                           setMorningRecs(prev => prev ? `${prev}, ${val}` : val);
                           e.target.value = '';
                         }}
-                        className="w-full px-3 py-1.5 rounded-lg bg-day-bg text-[10px] font-bold border border-black/5 focus:outline-none cursor-pointer"
+                        className="w-full px-3 py-2 rounded-lg bg-white dark:bg-night-bg/60 text-xs font-bold border border-gray-300 dark:border-white/15 text-day-text dark:text-night-text focus:outline-none cursor-pointer"
                       >
                         <option value="">+ Quick Add from Catalog</option>
                         {catalog.map(item => (
@@ -415,13 +415,13 @@ export default function PatientProgress() {
 
                   {/* Evening Recommendations */}
                   <div className="space-y-1.5">
-                    <label className="text-[10px] font-bold uppercase tracking-wider text-indigo-500">Evening Recommendations (comma separated)</label>
+                    <label className="block text-sm font-bold text-indigo-700 dark:text-indigo-400">Evening Recommendations (comma separated)</label>
                     <input
                       type="text"
                       value={eveningRecs}
                       onChange={(e) => setEveningRecs(e.target.value)}
                       placeholder="Salicylic Acid Wash, Retinol"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-day-bg border border-black/5 focus:outline-none text-xs font-semibold"
+                      className="gt-input py-2.5 text-sm"
                     />
                     {catalog.length > 0 && (
                       <select
@@ -431,7 +431,7 @@ export default function PatientProgress() {
                           setEveningRecs(prev => prev ? `${prev}, ${val}` : val);
                           e.target.value = '';
                         }}
-                        className="w-full px-3 py-1.5 rounded-lg bg-day-bg text-[10px] font-bold border border-black/5 focus:outline-none cursor-pointer"
+                        className="w-full px-3 py-2 rounded-lg bg-white dark:bg-night-bg/60 text-xs font-bold border border-gray-300 dark:border-white/15 text-day-text dark:text-night-text focus:outline-none cursor-pointer"
                       >
                         <option value="">+ Quick Add from Catalog</option>
                         {catalog.map(item => (
@@ -444,13 +444,13 @@ export default function PatientProgress() {
 
                 {/* Notes */}
                 <div className="space-y-1">
-                  <label className="text-[10px] font-bold uppercase tracking-wider text-day-text/75">Doctor Notes & Directions</label>
+                  <label className="gt-label">Doctor Notes & Directions</label>
                   <textarea
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder="Avoid physical scrubs. Limit dairy intake for 2 weeks."
                     rows={3}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-day-bg border border-black/5 focus:outline-none text-xs font-medium"
+                    className="gt-input py-2.5 text-[15px]"
                   />
                 </div>
 
@@ -458,7 +458,7 @@ export default function PatientProgress() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full py-3.5 rounded-xl bg-day-primary hover:bg-day-hover dark:bg-night-primary text-white text-xs font-bold shadow-md hover:scale-[1.01] active:scale-[0.99] transition-all disabled:opacity-50 cursor-pointer"
+                  className="w-full py-3.5 rounded-xl bg-day-hover hover:bg-violet-700 dark:bg-night-primary text-white dark:text-slate-900 text-base font-bold shadow-md hover:scale-[1.01] active:scale-[0.99] transition-all disabled:opacity-50 cursor-pointer"
                 >
                   {submitting ? 'Saving Prescription...' : 'Issue Prescription'}
                 </button>

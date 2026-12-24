@@ -64,7 +64,7 @@ export const BeforeAfterSlider = ({ beforeImage, afterImage, beforeLabel = "Befo
           alt="Before Skincare" 
           className="absolute inset-0 w-full h-full object-cover"
         />
-        <div className="absolute left-4 bottom-4 bg-day-primary text-white text-xs px-3 py-1.5 rounded-full font-medium tracking-wide uppercase shadow-sm">
+        <div className="absolute left-4 bottom-4 bg-day-hover text-white text-xs px-3 py-1.5 rounded-full font-medium tracking-wide uppercase shadow-sm">
           {beforeLabel}
         </div>
       </div>

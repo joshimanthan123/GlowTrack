@@ -279,14 +279,14 @@ export default function AdminDashboard({ activeTab: initialTab = 'stats' }) {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-extrabold font-poppins text-day-text dark:text-night-text tracking-tight">Admin Desk</h1>
-          <p className="text-sm text-day-text/60 dark:text-night-text/60 mt-1">Approve practitioners, manage credentials, monitor appointments, and publish broadcast notices</p>
+          <h1 className="gt-page-title tracking-tight">Admin Desk</h1>
+          <p className="text-base text-gray-600 dark:text-slate-300 mt-1">Approve practitioners, manage credentials, monitor appointments, and publish broadcast notices</p>
         </div>
 
         {activeTab === 'appointments' && (
           <button
             onClick={handlePrintReport}
-            className="px-4 py-2.5 rounded-xl bg-day-primary hover:bg-day-hover text-white text-xs font-bold shadow flex items-center gap-1.5 self-start sm:self-auto"
+            className="px-4 py-2.5 rounded-xl bg-day-hover hover:bg-violet-700 text-white text-[15px] font-bold shadow flex items-center gap-1.5 self-start sm:self-auto"
           >
             <Printer className="w-4 h-4" />
             Print Schedule Report
@@ -295,41 +295,41 @@ export default function AdminDashboard({ activeTab: initialTab = 'stats' }) {
       </div>
 
       {/* Tabs */}
-      <div className="flex p-1 rounded-2xl bg-white dark:bg-night-card shadow-soft border border-black/5 max-w-2xl text-xs font-bold overflow-x-auto">
+      <div className="flex p-1 rounded-2xl bg-white dark:bg-night-card shadow-soft border border-black/10 dark:border-white/10 max-w-3xl text-sm font-bold overflow-x-auto gap-1">
         <button
           onClick={() => { setActiveTab('stats'); setSearchQuery(''); }}
-          className={`px-4 py-3 rounded-xl transition-all whitespace-nowrap ${activeTab === 'stats' ? 'bg-day-primary/10 text-day-primary shadow-sm' : 'text-day-text/50'}`}
+          className={`px-4 py-3 rounded-xl transition-all whitespace-nowrap ${activeTab === 'stats' ? 'bg-day-primary/15 text-violet-700 dark:bg-night-primary/20 dark:text-night-primary shadow-sm' : 'text-gray-600 dark:text-slate-300 hover:text-day-text dark:hover:text-night-text'}`}
         >
           Analytics
         </button>
         <button
           onClick={() => { setActiveTab('doctors'); setSearchQuery(''); }}
-          className={`px-4 py-3 rounded-xl transition-all whitespace-nowrap ${activeTab === 'doctors' ? 'bg-day-primary/10 text-day-primary shadow-sm' : 'text-day-text/50'}`}
+          className={`px-4 py-3 rounded-xl transition-all whitespace-nowrap ${activeTab === 'doctors' ? 'bg-day-primary/15 text-violet-700 dark:bg-night-primary/20 dark:text-night-primary shadow-sm' : 'text-gray-600 dark:text-slate-300 hover:text-day-text dark:hover:text-night-text'}`}
         >
           Doctor Queue ({stats.pendingDoctors})
         </button>
         <button
           onClick={() => { setActiveTab('users'); setSearchQuery(''); }}
-          className={`px-4 py-3 rounded-xl transition-all whitespace-nowrap ${activeTab === 'users' ? 'bg-day-primary/10 text-day-primary shadow-sm' : 'text-day-text/50'}`}
+          className={`px-4 py-3 rounded-xl transition-all whitespace-nowrap ${activeTab === 'users' ? 'bg-day-primary/15 text-violet-700 dark:bg-night-primary/20 dark:text-night-primary shadow-sm' : 'text-gray-600 dark:text-slate-300 hover:text-day-text dark:hover:text-night-text'}`}
         >
           User Management
         </button>
         <button
           onClick={() => { setActiveTab('appointments'); setSearchQuery(''); }}
-          className={`px-4 py-3 rounded-xl transition-all whitespace-nowrap ${activeTab === 'appointments' ? 'bg-day-primary/10 text-day-primary shadow-sm' : 'text-day-text/50'}`}
+          className={`px-4 py-3 rounded-xl transition-all whitespace-nowrap ${activeTab === 'appointments' ? 'bg-day-primary/15 text-violet-700 dark:bg-night-primary/20 dark:text-night-primary shadow-sm' : 'text-gray-600 dark:text-slate-300 hover:text-day-text dark:hover:text-night-text'}`}
         >
           Appointment Monitor
         </button>
         <button
           onClick={() => { setActiveTab('broadcast'); setSearchQuery(''); }}
-          className={`px-4 py-3 rounded-xl transition-all whitespace-nowrap ${activeTab === 'broadcast' ? 'bg-day-primary/10 text-day-primary shadow-sm' : 'text-day-text/50'}`}
+          className={`px-4 py-3 rounded-xl transition-all whitespace-nowrap ${activeTab === 'broadcast' ? 'bg-day-primary/15 text-violet-700 dark:bg-night-primary/20 dark:text-night-primary shadow-sm' : 'text-gray-600 dark:text-slate-300 hover:text-day-text dark:hover:text-night-text'}`}
         >
           Broadcast
         </button>
       </div>
 
       {loading ? (
-        <div className="py-20 text-center text-day-text/50 font-medium">Assembling platform panels...</div>
+        <div className="py-20 text-center text-base text-gray-600 dark:text-slate-300 font-medium">Assembling platform panels...</div>
       ) : (
         <>
           {/* Tab 1: Stats & Analytics */}
@@ -337,44 +337,44 @@ export default function AdminDashboard({ activeTab: initialTab = 'stats' }) {
             <div className="space-y-8">
               {/* Stats Cards */}
               <div className="grid grid-cols-2 lg:grid-cols-5 gap-6">
-                <div className="p-5 rounded-3xl bg-white dark:bg-night-card border border-black/5 shadow-soft text-xs">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-day-text/50">Total Patients</div>
-                  <div className="text-2xl font-black mt-1 font-poppins text-day-text dark:text-night-text">{stats.patients}</div>
+                <div className="p-5 rounded-3xl bg-white dark:bg-night-card border border-black/5 shadow-soft">
+                  <div className="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-slate-300">Total Patients</div>
+                  <div className="text-2xl sm:text-3xl font-black mt-1 font-poppins text-day-text dark:text-night-text">{stats.patients}</div>
                 </div>
-                <div className="p-5 rounded-3xl bg-white dark:bg-night-card border border-black/5 shadow-soft text-xs">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-day-text/50">Active Doctors</div>
-                  <div className="text-2xl font-black mt-1 font-poppins text-emerald-500">{stats.activeDoctors}</div>
+                <div className="p-5 rounded-3xl bg-white dark:bg-night-card border border-black/5 shadow-soft">
+                  <div className="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-slate-300">Active Doctors</div>
+                  <div className="text-2xl sm:text-3xl font-black mt-1 font-poppins text-emerald-700 dark:text-emerald-400">{stats.activeDoctors}</div>
                 </div>
-                <div className="p-5 rounded-3xl bg-white dark:bg-night-card border border-black/5 shadow-soft text-xs">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-day-text/50">Pending Approvals</div>
-                  <div className="text-2xl font-black mt-1 font-poppins text-amber-500">{stats.pendingDoctors}</div>
+                <div className="p-5 rounded-3xl bg-white dark:bg-night-card border border-black/5 shadow-soft">
+                  <div className="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-slate-300">Pending Approvals</div>
+                  <div className="text-2xl sm:text-3xl font-black mt-1 font-poppins text-amber-700 dark:text-amber-400">{stats.pendingDoctors}</div>
                 </div>
-                <div className="p-5 rounded-3xl bg-white dark:bg-night-card border border-black/5 shadow-soft text-xs">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-day-text/50">Consultations</div>
-                  <div className="text-2xl font-black mt-1 font-poppins text-day-text dark:text-night-text">{stats.appointments}</div>
+                <div className="p-5 rounded-3xl bg-white dark:bg-night-card border border-black/5 shadow-soft">
+                  <div className="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-slate-300">Consultations</div>
+                  <div className="text-2xl sm:text-3xl font-black mt-1 font-poppins text-day-text dark:text-night-text">{stats.appointments}</div>
                 </div>
-                <div className="p-5 rounded-3xl bg-white dark:bg-night-card border border-black/5 shadow-soft text-xs">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-day-text/50">Global Catalog</div>
-                  <div className="text-2xl font-black mt-1 font-poppins text-indigo-500">{stats.products}</div>
+                <div className="p-5 rounded-3xl bg-white dark:bg-night-card border border-black/5 shadow-soft">
+                  <div className="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-slate-300">Global Catalog</div>
+                  <div className="text-2xl sm:text-3xl font-black mt-1 font-poppins text-indigo-700 dark:text-indigo-400">{stats.products}</div>
                 </div>
               </div>
 
               {/* Product Registry Link */}
-              <div className="p-6 rounded-3xl bg-white dark:bg-night-card border shadow-soft flex items-center justify-between">
+              <div className="p-6 rounded-3xl bg-white dark:bg-night-card border border-black/10 dark:border-white/10 shadow-soft flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-3.5">
-                  <div className="w-10 h-10 rounded-2xl bg-day-primary/10 text-day-primary flex items-center justify-center">
+                  <div className="w-11 h-11 rounded-2xl bg-day-primary/15 text-violet-700 dark:text-night-primary flex items-center justify-center shrink-0">
                     <Activity className="w-5 h-5" />
                   </div>
                   <div>
-                    <h4 className="text-sm font-bold text-day-text dark:text-night-text">Product Registry Catalog</h4>
-                    <p className="text-xs text-day-text/50 dark:text-night-text/50">
+                    <h4 className="text-base sm:text-lg font-bold text-day-text dark:text-night-text">Product Registry Catalog</h4>
+                    <p className="text-sm text-gray-600 dark:text-slate-300">
                       Configure cleansers, moisturizers, serums, and sunscreen to avoid patients typing details manually.
                     </p>
                   </div>
                 </div>
                 <Link 
                   to="/admin/products"
-                  className="px-4 py-2 rounded-xl bg-day-primary hover:bg-day-hover text-white text-xs font-bold shadow-sm"
+                  className="px-5 py-2.5 rounded-xl bg-day-hover hover:bg-violet-700 text-white text-[15px] font-bold shadow-sm whitespace-nowrap self-start sm:self-auto"
                 >
                   Manage Catalog
                 </Link>
@@ -385,12 +385,12 @@ export default function AdminDashboard({ activeTab: initialTab = 'stats' }) {
           {/* Tab 2: Doctor Approval Queue */}
           {activeTab === 'doctors' && (
             <div className="p-6 rounded-3xl bg-white dark:bg-night-card shadow-soft border border-black/5 space-y-4">
-              <h2 className="text-lg font-bold font-poppins text-day-text dark:text-night-text">Doctor Qualifications approval Queue</h2>
+              <h2 className="text-lg sm:text-xl font-bold font-poppins text-day-text dark:text-night-text">Doctor Qualifications Approval Queue</h2>
               
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs font-semibold text-day-text dark:text-night-text">
+                <table className="w-full text-left text-sm font-semibold text-day-text dark:text-night-text">
                   <thead>
-                    <tr className="border-b border-black/5 text-[10px] font-bold uppercase tracking-wider text-day-text/50">
+                    <tr className="border-b border-black/10 dark:border-white/10 text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-slate-300">
                       <th className="py-3">Name</th>
                       <th className="py-3">Specialization</th>
                       <th className="py-3">License Info</th>
@@ -398,22 +398,22 @@ export default function AdminDashboard({ activeTab: initialTab = 'stats' }) {
                       <th className="py-3 text-right">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-black/5">
+                  <tbody className="divide-y divide-black/10 dark:divide-white/10">
                     {doctors.map(doc => (
-                      <tr key={doc._id} className="hover:bg-black/5 transition-colors">
-                        <td className="py-3.5 font-bold flex items-center gap-2">
-                          <div className="w-7 h-7 rounded-full bg-day-primary/20 flex items-center justify-center font-black uppercase text-day-primary">
+                      <tr key={doc._id} className="hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
+                        <td className="py-3.5 font-bold flex items-center gap-2.5">
+                          <div className="w-8 h-8 rounded-full bg-day-primary/20 flex items-center justify-center font-black uppercase text-xs text-violet-700 dark:text-night-primary shrink-0">
                             {doc.name.charAt(0)}
                           </div>
-                          <span>{doc.name}</span>
+                          <span className="text-[15px]">{doc.name}</span>
                         </td>
                         <td className="py-3.5">{doc.skinConcerns?.[0] || 'Dermatologist'}</td>
-                        <td className="py-3.5 text-day-text/60">{doc.allergies?.[0] || 'LIC-92756-IND'}</td>
+                        <td className="py-3.5 text-gray-600 dark:text-slate-300">{doc.allergies?.[0] || 'LIC-92756-IND'}</td>
                         <td className="py-3.5">
-                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase border ${
+                          <span className={`px-2.5 py-0.5 rounded text-xs font-bold uppercase border ${
                             doc.status === 'active' 
-                              ? 'border-emerald-500/20 text-emerald-500 bg-emerald-500/5' 
-                              : 'border-amber-500/20 text-amber-500 bg-amber-500/5'
+                              ? 'border-emerald-500/30 text-emerald-800 dark:text-emerald-300 bg-emerald-500/10' 
+                              : 'border-amber-500/30 text-amber-800 dark:text-amber-300 bg-amber-500/10'
                           }`}>
                             {doc.status}
                           </span>
@@ -423,13 +423,13 @@ export default function AdminDashboard({ activeTab: initialTab = 'stats' }) {
                             <>
                               <button 
                                 onClick={() => handleUpdateDoctorStatus(doc._id, 'active')}
-                                className="px-3 py-1.5 rounded-lg bg-emerald-500 text-white text-[10px] font-bold hover:bg-emerald-600 transition-colors shadow-sm"
+                                className="px-3.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition-colors shadow-sm"
                               >
                                 Approve
                               </button>
                               <button 
                                 onClick={() => handleUpdateDoctorStatus(doc._id, 'suspended')}
-                                className="px-3 py-1.5 rounded-lg bg-rose-500/10 text-rose-500 text-[10px] font-bold hover:bg-rose-500/20 transition-colors"
+                                className="px-3.5 py-1.5 rounded-lg bg-rose-500/15 text-rose-700 dark:text-rose-300 text-xs font-bold hover:bg-rose-500/25 transition-colors"
                               >
                                 Reject
                               </button>
@@ -437,10 +437,10 @@ export default function AdminDashboard({ activeTab: initialTab = 'stats' }) {
                           ) : (
                             <button 
                               onClick={() => handleUpdateDoctorStatus(doc._id, doc.status === 'active' ? 'suspended' : 'active')}
-                              className={`px-3 py-1.5 rounded-lg text-[10px] font-bold transition-colors ${
+                              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors ${
                                 doc.status === 'active' 
-                                  ? 'bg-rose-500/10 text-rose-500 hover:bg-rose-500/20' 
-                                  : 'bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20'
+                                  ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300 hover:bg-rose-500/25' 
+                                  : 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-500/25'
                               }`}
                             >
                               {doc.status === 'active' ? 'Deactivate' : 'Approve'}
@@ -459,25 +459,25 @@ export default function AdminDashboard({ activeTab: initialTab = 'stats' }) {
           {activeTab === 'users' && (
             <div className="p-6 rounded-3xl bg-white dark:bg-night-card shadow-soft border border-black/5 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <h2 className="text-lg font-bold font-poppins text-day-text dark:text-night-text">User Directory</h2>
+                <h2 className="text-lg sm:text-xl font-bold font-poppins text-day-text dark:text-night-text">User Directory</h2>
                 
                 {/* Search query */}
                 <div className="relative max-w-xs w-full">
-                  <Search className="absolute left-3.5 top-2.5 w-4 h-4 text-day-text/30" />
+                  <Search className="absolute left-3.5 top-3 w-4 h-4 text-gray-600 dark:text-slate-300" />
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search name, email, or role..."
-                    className="w-full pl-10 pr-4 py-2 rounded-xl bg-day-bg border border-black/5 focus:outline-none text-xs font-semibold"
+                    className="gt-input pl-10 pr-4 py-2 text-sm"
                   />
                 </div>
               </div>
 
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs font-semibold text-day-text dark:text-night-text">
+                <table className="w-full text-left text-sm font-semibold text-day-text dark:text-night-text">
                   <thead>
-                    <tr className="border-b border-black/5 text-[10px] font-bold uppercase tracking-wider text-day-text/50">
+                    <tr className="border-b border-black/10 dark:border-white/10 text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-slate-300">
                       <th className="py-3">User</th>
                       <th className="py-3">Role</th>
                       <th className="py-3">Contact info</th>
@@ -485,41 +485,41 @@ export default function AdminDashboard({ activeTab: initialTab = 'stats' }) {
                       <th className="py-3 text-right">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-black/5">
+                  <tbody className="divide-y divide-black/10 dark:divide-white/10">
                     {filteredUsers.map(user => (
-                      <tr key={user._id} className="hover:bg-black/5 transition-colors">
-                        <td className="py-3.5 font-bold flex items-center gap-2">
-                          <div className="w-7 h-7 rounded-full bg-day-primary/20 flex items-center justify-center font-black uppercase text-day-primary">
+                      <tr key={user._id} className="hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
+                        <td className="py-3.5 font-bold flex items-center gap-2.5">
+                          <div className="w-8 h-8 rounded-full bg-day-primary/20 flex items-center justify-center font-black uppercase text-xs text-violet-700 dark:text-night-primary shrink-0">
                             {user.name.charAt(0)}
                           </div>
                           <div>
-                            <div>{user.name}</div>
-                            <div className="text-[10px] font-medium opacity-60">{user.email}</div>
+                            <div className="text-[15px]">{user.name}</div>
+                            <div className="text-xs font-medium text-gray-600 dark:text-slate-300">{user.email}</div>
                           </div>
                         </td>
                         <td className="py-3.5">
-                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                            user.role === 'doctor' ? 'bg-indigo-500/10 text-indigo-500' : 'bg-day-primary/10 text-day-primary'
+                          <span className={`px-2.5 py-0.5 rounded text-xs font-bold uppercase ${
+                            user.role === 'doctor' ? 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300' : 'bg-day-primary/15 text-violet-700 dark:text-night-primary'
                           }`}>
                             {user.role}
                           </span>
                         </td>
-                        <td className="py-3.5 text-day-text/60">
+                        <td className="py-3.5 text-gray-600 dark:text-slate-300">
                           {user.mobileNumber || 'No mobile logged'}
                         </td>
                         <td className="py-3.5">
-                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase border ${
+                          <span className={`px-2.5 py-0.5 rounded text-xs font-bold uppercase border ${
                             user.status === 'active' 
-                              ? 'border-emerald-500/20 text-emerald-500 bg-emerald-500/5' 
-                              : 'border-rose-500/20 text-rose-500 bg-rose-500/5'
+                              ? 'border-emerald-500/30 text-emerald-800 dark:text-emerald-300 bg-emerald-500/10' 
+                              : 'border-rose-500/30 text-rose-700 dark:text-rose-300 bg-rose-500/10'
                           }`}>
                             {user.status}
                           </span>
                         </td>
-                        <td className="py-3.5 text-right space-x-1.5">
+                        <td className="py-3.5 text-right space-x-1.5 whitespace-nowrap">
                           <button
                             onClick={() => handleOpenEdit(user)}
-                            className="p-1.5 rounded-lg text-day-primary hover:bg-day-primary/10 transition-colors"
+                            className="p-2 rounded-lg text-violet-700 dark:text-night-primary hover:bg-day-primary/15 transition-colors"
                             title="Edit details"
                           >
                             <Edit2 className="w-4 h-4" />
@@ -532,17 +532,17 @@ export default function AdminDashboard({ activeTab: initialTab = 'stats' }) {
                                 handleTogglePatientStatus(user);
                               }
                             }}
-                            className={`px-2 py-1 rounded text-[10px] font-bold ${
+                            className={`px-2.5 py-1.5 rounded text-xs font-bold ${
                               user.status === 'active' 
-                                ? 'bg-rose-500/10 text-rose-500' 
-                                : 'bg-emerald-500/10 text-emerald-500'
+                                ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300' 
+                                : 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300'
                             }`}
                           >
                             {user.status === 'active' ? 'Suspend' : 'Activate'}
                           </button>
                           <button
                             onClick={() => handleDeleteUser(user._id, user.role)}
-                            className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/10 transition-colors"
+                            className="p-2 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-500/15 transition-colors"
                             title="Delete user"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -552,7 +552,7 @@ export default function AdminDashboard({ activeTab: initialTab = 'stats' }) {
                     ))}
                     {filteredUsers.length === 0 && (
                       <tr>
-                        <td colSpan="5" className="text-center py-10 text-xs text-day-text/50">
+                        <td colSpan="5" className="text-center py-10 text-sm text-gray-600 dark:text-slate-300">
                           No users matching search filters found.
                         </td>
                       </tr>
@@ -566,12 +566,12 @@ export default function AdminDashboard({ activeTab: initialTab = 'stats' }) {
           {/* Tab 4: Appointment Monitor (Reschedule, Cancel, Audit logs) */}
           {activeTab === 'appointments' && (
             <div className="p-6 rounded-3xl bg-white dark:bg-night-card shadow-soft border border-black/5 space-y-4">
-              <h2 className="text-lg font-bold font-poppins text-day-text dark:text-night-text">Schedule logs Monitor</h2>
+              <h2 className="text-lg sm:text-xl font-bold font-poppins text-day-text dark:text-night-text">Schedule Logs Monitor</h2>
               
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs font-semibold text-day-text dark:text-night-text">
+                <table className="w-full text-left text-sm font-semibold text-day-text dark:text-night-text">
                   <thead>
-                    <tr className="border-b border-black/5 text-[10px] font-bold uppercase tracking-wider text-day-text/50">
+                    <tr className="border-b border-black/10 dark:border-white/10 text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-slate-300">
                       <th className="py-3">Patient</th>
                       <th className="py-3">Practitioner</th>
                       <th className="py-3">Date</th>
@@ -580,23 +580,25 @@ export default function AdminDashboard({ activeTab: initialTab = 'stats' }) {
                       <th className="py-3 text-right">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-black/5">
+                  <tbody className="divide-y divide-black/10 dark:divide-white/10">
                     {allAppointments.map(appt => (
-                      <tr key={appt._id} className="hover:bg-black/5 transition-colors">
+                      <tr key={appt._id} className="hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
                         <td className="py-3.5">
-                          <div className="font-bold">{appt.patientId?.name || 'Patient'}</div>
-                          <div className="text-[10px] font-medium opacity-60">{appt.patientId?.email}</div>
+                          <div className="font-bold text-[15px]">{appt.patientId?.name || 'Patient'}</div>
+                          <div className="text-xs font-medium text-gray-600 dark:text-slate-300">{appt.patientId?.email}</div>
                         </td>
-                        <td className="py-3.5 font-bold text-day-primary">{appt.doctorId?.name || 'Doctor'}</td>
+                        <td className="py-3.5 font-bold text-violet-700 dark:text-night-primary">{appt.doctorId?.name || 'Doctor'}</td>
                         <td className="py-3.5">{appt.date}</td>
                         <td className="py-3.5">{appt.time}</td>
                         <td className="py-3.5">
-                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase border ${
+                          <span className={`px-2.5 py-0.5 rounded text-xs font-bold uppercase border ${
                             appt.status === 'completed' 
-                              ? 'border-emerald-500/20 text-emerald-500 bg-emerald-500/5' 
+                              ? 'border-emerald-500/30 text-emerald-800 dark:text-emerald-300 bg-emerald-500/10' 
+                              : appt.status === 'accepted'
+                              ? 'border-indigo-500/30 text-indigo-800 dark:text-indigo-300 bg-indigo-500/10'
                               : appt.status === 'pending'
-                              ? 'border-amber-500/20 text-amber-500 bg-amber-500/5'
-                              : 'border-rose-500/20 text-rose-500 bg-rose-500/5'
+                              ? 'border-amber-500/30 text-amber-800 dark:text-amber-300 bg-amber-500/10'
+                              : 'border-rose-500/30 text-rose-700 dark:text-rose-300 bg-rose-500/10'
                           }`}>
                             {appt.status}
                           </span>
@@ -610,31 +612,31 @@ export default function AdminDashboard({ activeTab: initialTab = 'stats' }) {
                                 required
                                 value={reschedDate}
                                 onChange={(e) => setReschedDate(e.target.value)}
-                                className="px-2 py-1 border border-black/5 rounded text-xs"
+                                className="px-2.5 py-1.5 border border-gray-300 dark:border-white/15 bg-white dark:bg-night-bg/60 rounded text-sm text-day-text dark:text-night-text"
                               />
                               <select 
                                 value={reschedTime}
                                 onChange={(e) => setReschedTime(e.target.value)}
-                                className="px-2 py-1 border border-black/5 rounded text-xs"
+                                className="px-2.5 py-1.5 border border-gray-300 dark:border-white/15 bg-white dark:bg-night-bg/60 rounded text-sm text-day-text dark:text-night-text"
                               >
                                 {timeSlots.map(s => <option key={s} value={s}>{s}</option>)}
                               </select>
-                              <button type="submit" className="px-2 py-1 bg-day-primary text-white text-[10px] rounded">Save</button>
-                              <button type="button" onClick={() => setReschedId('')} className="px-2 py-1 border rounded text-[10px]">Cancel</button>
+                              <button type="submit" className="px-3 py-1.5 bg-day-hover text-white text-xs font-bold rounded">Save</button>
+                              <button type="button" onClick={() => setReschedId('')} className="px-3 py-1.5 border border-gray-300 dark:border-white/15 rounded text-xs font-bold text-day-text dark:text-night-text">Cancel</button>
                             </form>
                           ) : (
-                            <div className="space-x-1">
-                              {appt.status !== 'completed' && appt.status !== 'rejected' && (
+                            <div className="space-x-1.5 whitespace-nowrap">
+                              {appt.status !== 'completed' && appt.status !== 'rejected' && appt.status !== 'cancelled' && (
                                 <>
                                   <button
                                     onClick={() => { setReschedId(appt._id); setReschedDate(appt.date); setReschedTime(appt.time); }}
-                                    className="px-2.5 py-1 bg-day-bg hover:bg-black/5 border border-black/5 rounded-lg text-[10px] font-bold"
+                                    className="px-3 py-1.5 bg-day-bg dark:bg-night-bg/60 hover:bg-black/5 dark:hover:bg-white/10 border border-gray-300 dark:border-white/15 rounded-lg text-xs font-bold text-day-text dark:text-night-text"
                                   >
                                     Reschedule
                                   </button>
                                   <button
                                     onClick={() => handleUpdateApptStatus(appt._id, 'rejected')}
-                                    className="px-2.5 py-1 border border-rose-500/20 hover:bg-rose-500/10 text-rose-500 rounded-lg text-[10px] font-bold"
+                                    className="px-3 py-1.5 border border-rose-500/30 hover:bg-rose-500/15 text-rose-700 dark:text-rose-300 rounded-lg text-xs font-bold"
                                   >
                                     Cancel
                                   </button>
@@ -647,7 +649,7 @@ export default function AdminDashboard({ activeTab: initialTab = 'stats' }) {
                     ))}
                     {allAppointments.length === 0 && (
                       <tr>
-                        <td colSpan="6" className="text-center py-10 text-xs text-day-text/50">
+                        <td colSpan="6" className="text-center py-10 text-sm text-gray-600 dark:text-slate-300">
                           No scheduled appointments found on the platform.
                         </td>
                       </tr>
@@ -661,18 +663,18 @@ export default function AdminDashboard({ activeTab: initialTab = 'stats' }) {
           {/* Tab 5: Notices Broadcaster */}
           {activeTab === 'broadcast' && (
             <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-night-card shadow-soft border border-black/5 max-w-xl mx-auto space-y-6">
-              <div className="flex items-center gap-3 pb-3 border-b border-black/5">
-                <Megaphone className="w-5 h-5 text-day-primary" />
-                <h2 className="text-lg font-bold font-poppins text-day-text dark:text-night-text">Publish Broadcast Notice</h2>
+              <div className="flex items-center gap-3 pb-3 border-b border-black/10 dark:border-white/10">
+                <Megaphone className="w-5 h-5 text-violet-700 dark:text-night-primary" />
+                <h2 className="text-lg sm:text-xl font-bold font-poppins text-day-text dark:text-night-text">Publish Broadcast Notice</h2>
               </div>
 
               {broadcastStatus === 'success' && (
-                <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 text-xs font-bold">
+                <div className="p-3.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-sm font-bold">
                   Broadcast notice published to all users successfully! ✓
                 </div>
               )}
               {broadcastStatus === 'error' && (
-                <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-500 text-xs font-bold">
+                <div className="p-3.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-sm font-bold">
                   Error sending broadcast notice. Please verify parameters.
                 </div>
               )}
@@ -680,24 +682,24 @@ export default function AdminDashboard({ activeTab: initialTab = 'stats' }) {
               <form onSubmit={handleBroadcastSubmit} className="space-y-4">
                 {/* Title */}
                 <div className="space-y-1">
-                  <label className="text-[10px] font-bold uppercase tracking-wider text-day-text/60">Notice Title *</label>
+                  <label className="gt-label">Notice Title *</label>
                   <input
                     type="text"
                     required
                     value={broadcastTitle}
                     onChange={(e) => setBroadcastTitle(e.target.value)}
                     placeholder="System Maintenance, Skincare offer..."
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-day-bg border border-black/5 focus:outline-none text-xs font-semibold"
+                    className="gt-input py-2.5 text-[15px]"
                   />
                 </div>
 
                 {/* Announcement Type */}
                 <div className="space-y-1">
-                  <label className="text-[10px] font-bold uppercase tracking-wider text-day-text/60">Broadcast Type</label>
+                  <label className="gt-label">Broadcast Type</label>
                   <select
                     value={broadcastType}
                     onChange={(e) => setBroadcastType(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-day-bg border border-black/5 focus:outline-none text-xs font-semibold"
+                    className="gt-input py-2.5 text-[15px]"
                   >
                     <option value="Announcement">Announcement</option>
                     <option value="Notice">Notice</option>
@@ -708,14 +710,14 @@ export default function AdminDashboard({ activeTab: initialTab = 'stats' }) {
 
                 {/* Message body */}
                 <div className="space-y-1">
-                  <label className="text-[10px] font-bold uppercase tracking-wider text-day-text/60">Notice Description *</label>
+                  <label className="gt-label">Notice Description *</label>
                   <textarea
                     required
                     value={broadcastMessage}
                     onChange={(e) => setBroadcastMessage(e.target.value)}
                     placeholder="The server will undergo maintenance between 2:00 AM and 4:00 AM."
                     rows={4}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-day-bg border border-black/5 focus:outline-none text-xs font-medium"
+                    className="gt-input py-2.5 text-[15px]"
                   />
                 </div>
 
@@ -723,7 +725,7 @@ export default function AdminDashboard({ activeTab: initialTab = 'stats' }) {
                 <button
                   type="submit"
                   disabled={broadcastStatus === 'sending'}
-                  className="w-full py-3.5 rounded-xl bg-day-primary hover:bg-day-hover dark:bg-night-primary text-white text-xs font-bold shadow flex items-center justify-center gap-1.5 disabled:opacity-50"
+                  className="w-full py-3.5 rounded-xl bg-day-hover hover:bg-violet-700 dark:bg-night-primary text-white dark:text-slate-900 text-base font-bold shadow flex items-center justify-center gap-1.5 disabled:opacity-50"
                 >
                   {broadcastStatus === 'sending' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Megaphone className="w-4 h-4" />}
                   Broadcast to Everyone
@@ -738,65 +740,65 @@ export default function AdminDashboard({ activeTab: initialTab = 'stats' }) {
       {showEditModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-3xl bg-white dark:bg-night-card shadow-2xl p-6 sm:p-8 border border-black/5 space-y-5 animate-fade-in-up">
-            <h3 className="font-bold text-lg font-poppins text-day-text dark:text-night-text pb-2 border-b border-black/5">
+            <h3 className="font-bold text-lg sm:text-xl font-poppins text-day-text dark:text-night-text pb-2 border-b border-black/10 dark:border-white/10">
               Edit User Profile Record
             </h3>
 
             <form onSubmit={handleSaveEditUser} className="space-y-4">
               {/* Name */}
               <div className="space-y-1">
-                <label className="text-[10px] font-bold uppercase tracking-wider text-day-text/75">Full Name</label>
+                <label className="gt-label">Full Name</label>
                 <input
                   type="text"
                   required
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-day-bg border border-black/5 focus:outline-none text-xs font-semibold"
+                  className="gt-input py-2.5 text-[15px]"
                 />
               </div>
 
               {/* Email */}
               <div className="space-y-1">
-                <label className="text-[10px] font-bold uppercase tracking-wider text-day-text/75">Email Address</label>
+                <label className="gt-label">Email Address</label>
                 <input
                   type="email"
                   required
                   value={editEmail}
                   onChange={(e) => setEditEmail(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-day-bg border border-black/5 focus:outline-none text-xs font-semibold"
+                  className="gt-input py-2.5 text-[15px]"
                 />
               </div>
 
               {/* Mobile */}
               <div className="space-y-1">
-                <label className="text-[10px] font-bold uppercase tracking-wider text-day-text/75">Mobile Number</label>
+                <label className="gt-label">Mobile Number</label>
                 <input
                   type="text"
                   value={editMobile}
                   onChange={(e) => setEditMobile(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-day-bg border border-black/5 focus:outline-none text-xs font-semibold"
+                  className="gt-input py-2.5 text-[15px]"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 {/* Age */}
                 <div className="space-y-1">
-                  <label className="text-[10px] font-bold uppercase tracking-wider text-day-text/75">Age</label>
+                  <label className="gt-label">Age</label>
                   <input
                     type="number"
                     value={editAge}
                     onChange={(e) => setEditAge(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-day-bg border border-black/5 focus:outline-none text-xs font-semibold"
+                    className="gt-input py-2.5 text-[15px]"
                   />
                 </div>
 
                 {/* Gender */}
                 <div className="space-y-1">
-                  <label className="text-[10px] font-bold uppercase tracking-wider text-day-text/75">Gender</label>
+                  <label className="gt-label">Gender</label>
                   <select
                     value={editGender}
                     onChange={(e) => setEditGender(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-day-bg border border-black/5 focus:outline-none text-xs font-semibold"
+                    className="gt-input py-2.5 text-[15px]"
                   >
                     <option value="Male">Male</option>
                     <option value="Female">Female</option>
@@ -808,11 +810,11 @@ export default function AdminDashboard({ activeTab: initialTab = 'stats' }) {
               <div className="grid grid-cols-2 gap-4">
                 {/* Role */}
                 <div className="space-y-1">
-                  <label className="text-[10px] font-bold uppercase tracking-wider text-day-text/75">Account Role</label>
+                  <label className="gt-label">Account Role</label>
                   <select
                     value={editRole}
                     onChange={(e) => setEditRole(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-day-bg border border-black/5 focus:outline-none text-xs font-semibold"
+                    className="gt-input py-2.5 text-[15px]"
                   >
                     <option value="patient">Patient (User)</option>
                     <option value="doctor">Practitioner (Doctor)</option>
@@ -822,11 +824,11 @@ export default function AdminDashboard({ activeTab: initialTab = 'stats' }) {
 
                 {/* Status */}
                 <div className="space-y-1">
-                  <label className="text-[10px] font-bold uppercase tracking-wider text-day-text/75">Status</label>
+                  <label className="gt-label">Status</label>
                   <select
                     value={editStatus}
                     onChange={(e) => setEditStatus(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-day-bg border border-black/5 focus:outline-none text-xs font-semibold"
+                    className="gt-input py-2.5 text-[15px]"
                   >
                     <option value="active">Active</option>
                     <option value="suspended">Suspended</option>
@@ -840,14 +842,14 @@ export default function AdminDashboard({ activeTab: initialTab = 'stats' }) {
                 <button
                   type="button"
                   onClick={() => setShowEditModal(false)}
-                  className="px-4 py-2.5 rounded-xl border border-black/5 text-xs font-bold hover:bg-black/5"
+                  className="px-4 py-2.5 rounded-xl border border-gray-300 dark:border-white/15 text-[15px] font-bold text-day-text dark:text-night-text hover:bg-black/5"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={savingUser}
-                  className="px-6 py-2.5 rounded-xl bg-day-primary hover:bg-day-hover text-white text-xs font-bold shadow-sm"
+                  className="px-6 py-2.5 rounded-xl bg-day-hover hover:bg-violet-700 text-white text-[15px] font-bold shadow-sm"
                 >
                   {savingUser ? 'Saving...' : 'Save Profile'}
                 </button>

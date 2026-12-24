@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { skinService } from '../services/api';
-import { Calendar, Plus, Upload, BookOpen, AlertCircle, Sparkles, Star, Trash2 } from 'lucide-react';
+import PhotoViewer from '../components/PhotoViewer';
+import { Calendar, Plus, Upload, BookOpen, AlertCircle, Sparkles, Star, Trash2, ZoomIn, ImageOff } from 'lucide-react';
 
 export default function SkinJournal() {
   const [loading, setLoading] = useState(true);
@@ -22,6 +23,18 @@ export default function SkinJournal() {
   const [submitStatus, setSubmitStatus] = useState('');
   const [deleteStatus, setDeleteStatus] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
+
+  // Photo Viewer State
+  const [viewerOpen, setViewerOpen] = useState(false);
+  const [viewerPhotos, setViewerPhotos] = useState([]);
+  const [viewerIndex, setViewerIndex] = useState(0);
+  const [brokenImages, setBrokenImages] = useState({});
+
+  const openPhotoViewer = (photosList, index = 0) => {
+    setViewerPhotos(photosList);
+    setViewerIndex(index);
+    setViewerOpen(true);
+  };
 
   const loadHistory = async () => {
     try {
@@ -110,10 +123,10 @@ export default function SkinJournal() {
 
   const renderRatingBar = (label, value, setter) => {
     return (
-      <div className="space-y-1.5 py-1">
-        <div className="flex items-center justify-between text-xs font-bold text-day-text/80 dark:text-night-text/80 uppercase tracking-wider">
+      <div className="space-y-2 py-1">
+        <div className="flex items-center justify-between text-[15px] font-bold text-day-text dark:text-night-text">
           <span>{label}</span>
-          <span className="font-extrabold text-day-primary dark:text-night-primary">{value} / 5</span>
+          <span className="font-extrabold text-violet-700 dark:text-night-primary">{value} / 5</span>
         </div>
         <div className="flex items-center gap-2">
           <input
@@ -133,22 +146,22 @@ export default function SkinJournal() {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 pb-24 md:pb-8 space-y-8 animate-fade-in-up">
       {/* Title */}
       <div>
-        <h1 className="text-3xl font-extrabold font-poppins text-day-text dark:text-night-text tracking-tight">Skin Journal</h1>
-        <p className="text-sm text-day-text/60 dark:text-night-text/60 mt-1">Log your daily skin conditions and snap a progress photo</p>
+        <h1 className="gt-page-title tracking-tight">Skin Journal</h1>
+        <p className="text-base text-gray-600 dark:text-slate-300 mt-1">Log your daily skin conditions and snap a progress photo</p>
       </div>
 
       {deleteStatus === 'success' && (
-        <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-bold animate-fade-in-up shadow-sm">
+        <div className="p-4 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-sm font-bold animate-fade-in-up shadow-sm">
           ✓ Skincare journal entry was successfully deleted!
         </div>
       )}
       {deleteStatus === 'deleting' && (
-        <div className="p-4 rounded-2xl bg-black/5 dark:bg-white/5 border border-black/5 dark:border-white/5 text-day-text/60 dark:text-night-text/60 text-xs font-bold animate-pulse">
+        <div className="p-4 rounded-2xl bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10 text-day-text dark:text-night-text text-sm font-bold animate-pulse">
           Removing skin log entry...
         </div>
       )}
       {deleteStatus === 'error' && (
-        <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-bold animate-fade-in-up shadow-sm">
+        <div className="p-4 rounded-2xl bg-rose-500/15 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-sm font-bold animate-fade-in-up shadow-sm">
           ❌ Failed to delete journal entry. Please verify the backend server is running and restarted.
         </div>
       )}
@@ -158,8 +171,8 @@ export default function SkinJournal() {
         {/* Log Journal Form Card */}
         <div className="lg:col-span-2 p-6 sm:p-8 rounded-3xl bg-white dark:bg-night-card shadow-soft border border-black/5 dark:border-white/5 space-y-6">
           <div className="flex items-center gap-3 pb-3 border-b border-black/5 dark:border-white/5">
-            <BookOpen className="w-5 h-5 text-day-primary" />
-            <h2 className="text-lg font-bold font-poppins text-day-text dark:text-night-text">Daily Entry</h2>
+            <BookOpen className="w-5 h-5 text-violet-700 dark:text-night-primary" />
+            <h2 className="text-lg sm:text-xl font-bold font-poppins text-day-text dark:text-night-text">Daily Entry</h2>
           </div>
 
           <form onSubmit={handleJournalSubmit} className="space-y-6">
@@ -177,26 +190,34 @@ export default function SkinJournal() {
               {/* Photo Upload Area */}
               <div className="flex flex-col justify-between space-y-3">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold uppercase tracking-wider text-day-text/75 dark:text-night-text/75 block">
+                  <label className="gt-label">
                     Progress Photo (Optional)
                   </label>
                   
                   {imagePreview ? (
-                    <div className="relative aspect-[4/3] rounded-2xl overflow-hidden border border-black/5 dark:border-white/5 shadow-sm group">
-                      <img src={imagePreview} alt="Preview" className="w-full h-full object-cover" />
+                    <div
+                      onClick={() => openPhotoViewer([{ imageUrl: imagePreview, date, notes: notes || 'Draft journal photo' }], 0)}
+                      className="relative aspect-[4/3] rounded-2xl overflow-hidden border border-black/10 dark:border-white/10 shadow-sm group cursor-pointer"
+                    >
+                      <img src={imagePreview} alt="Preview" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                      <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-colors flex items-center justify-center">
+                        <span className="opacity-0 group-hover:opacity-100 transition-opacity px-3 py-1.5 rounded-full bg-black/70 text-white text-xs font-bold flex items-center gap-1.5">
+                          <ZoomIn className="w-3.5 h-3.5" /> Preview
+                        </span>
+                      </div>
                       <button
                         type="button"
-                        onClick={() => { setImageFile(null); setImagePreview(''); }}
-                        className="absolute top-2 right-2 p-1.5 rounded-full bg-rose-500 text-white hover:scale-105 transition-transform text-xs font-bold"
+                        onClick={(e) => { e.stopPropagation(); setImageFile(null); setImagePreview(''); }}
+                        className="absolute top-2 right-2 px-3 py-1 rounded-full bg-rose-600 text-white hover:scale-105 transition-transform text-xs font-bold z-10"
                       >
                         Remove
                       </button>
                     </div>
                   ) : (
-                    <label className="aspect-[4/3] rounded-2xl border-2 border-dashed border-black/10 dark:border-white/10 flex flex-col items-center justify-center cursor-pointer hover:border-day-primary hover:bg-black/5 dark:hover:bg-white/5 transition-all p-4 text-center">
-                      <Upload className="w-8 h-8 text-day-text/40 dark:text-night-text/40 mb-2" />
-                      <span className="text-xs font-bold text-day-text/70 dark:text-night-text/70">Upload Progress Photo</span>
-                      <span className="text-[10px] text-day-text/45 dark:text-night-text/45 mt-1">Accepts PNG, JPG (Max 5MB) • Displays in Progress Gallery</span>
+                    <label className="aspect-[4/3] rounded-2xl border-2 border-dashed border-gray-300 dark:border-white/15 flex flex-col items-center justify-center cursor-pointer hover:border-violet-700 hover:bg-black/5 dark:hover:bg-white/5 transition-all p-4 text-center">
+                      <Upload className="w-8 h-8 text-gray-600 dark:text-slate-300 mb-2" />
+                      <span className="text-sm font-bold text-day-text dark:text-night-text">Upload Progress Photo</span>
+                      <span className="text-[13px] text-gray-600 dark:text-slate-300 mt-1">Accepts PNG, JPG (Max 5MB) • Displays in Progress Gallery</span>
                       <input
                         type="file"
                         accept="image/*"
@@ -209,17 +230,17 @@ export default function SkinJournal() {
 
                 {/* Calendar Date Picker */}
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold uppercase tracking-wider text-day-text/75 dark:text-night-text/75 block">
+                  <label className="gt-label">
                     Log Date
                   </label>
                   <div className="relative">
-                    <Calendar className="absolute left-4 top-3.5 w-4 h-4 text-day-text/40 dark:text-night-text/40" />
+                    <Calendar className="absolute left-4 top-4 w-4 h-4 text-gray-600 dark:text-slate-300" />
                     <input
                       type="date"
                       value={date}
                       onChange={(e) => setDate(e.target.value)}
                       max={new Date().toISOString().split('T')[0]}
-                      className="w-full pl-11 pr-4 py-3 rounded-2xl bg-day-bg dark:bg-night-bg/60 border border-black/5 dark:border-white/5 focus:outline-none focus:ring-2 focus:ring-day-primary/20 dark:focus:ring-night-primary/30 text-sm font-medium text-day-text dark:text-night-text"
+                      className="gt-input pl-11 pr-4"
                     />
                   </div>
                 </div>
@@ -229,7 +250,7 @@ export default function SkinJournal() {
 
             {/* Notes Section */}
             <div className="space-y-1.5">
-              <label className="text-xs font-bold uppercase tracking-wider text-day-text/75 dark:text-night-text/75 block">
+              <label className="gt-label">
                 Skincare Notes & Observations
               </label>
               <textarea
@@ -237,12 +258,12 @@ export default function SkinJournal() {
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="How does your skin feel? Any breakouts, itching, or glowing results?"
                 rows={4}
-                className="w-full px-4 py-3 rounded-2xl bg-day-bg dark:bg-night-bg/60 border border-black/5 dark:border-white/5 focus:outline-none focus:ring-2 focus:ring-day-primary/20 dark:focus:ring-night-primary/30 text-sm font-medium text-day-text dark:text-night-text placeholder-day-text/30 dark:placeholder-night-text/30"
+                className="gt-input"
               />
             </div>
 
             {submitStatus === 'error' && (
-              <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-bold animate-fade-in-up">
+              <div className="p-4 rounded-2xl bg-rose-500/15 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-sm font-bold animate-fade-in-up">
                 ❌ Error: {errorMessage}
               </div>
             )}
@@ -251,7 +272,7 @@ export default function SkinJournal() {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full py-4 rounded-2xl bg-day-primary hover:bg-day-hover dark:bg-night-primary dark:hover:bg-night-hover text-white text-sm font-bold shadow-md hover:scale-[1.01] active:scale-[0.99] transition-all duration-200 cursor-pointer disabled:opacity-55"
+              className="w-full py-4 rounded-2xl bg-day-hover hover:bg-violet-700 dark:bg-night-primary dark:hover:bg-night-hover text-white dark:text-slate-900 text-base font-bold shadow-md hover:scale-[1.01] active:scale-[0.99] transition-all duration-200 cursor-pointer disabled:opacity-55"
             >
               {submitStatus === 'saving' 
                 ? 'Uploading & Saving...' 
@@ -264,54 +285,78 @@ export default function SkinJournal() {
 
         {/* History Timeline feed (Right Side) */}
         <div className="p-6 rounded-3xl bg-white dark:bg-night-card shadow-soft border border-black/5 dark:border-white/5 flex flex-col h-[600px]">
-          <h2 className="text-lg font-bold font-poppins pb-3 border-b border-black/5 dark:border-white/5 text-day-text dark:text-night-text">Journal Feed</h2>
+          <h2 className="text-lg sm:text-xl font-bold font-poppins pb-3 border-b border-black/5 dark:border-white/5 text-day-text dark:text-night-text">Journal Feed</h2>
           
           <div className="flex-1 overflow-y-auto mt-4 space-y-4 pr-1">
             {loading ? (
-              <p className="text-center py-10 text-xs text-day-text/50">Loading timeline feed...</p>
+              <p className="text-center py-10 text-sm text-gray-600 dark:text-slate-300">Loading timeline feed...</p>
             ) : history.length > 0 ? (
               history.map(log => (
                 <div 
                   key={log._id}
-                  className="p-4 rounded-2xl bg-day-bg/40 dark:bg-night-bg/30 border border-black/5 dark:border-white/5 space-y-3"
+                  className="p-4 rounded-2xl bg-day-bg/60 dark:bg-night-bg/30 border border-black/10 dark:border-white/10 space-y-3"
                 >
-                  <div className="flex justify-between items-center text-xs font-bold text-day-text/50 dark:text-night-text/50">
+                  <div className="flex justify-between items-center text-sm font-bold text-gray-600 dark:text-slate-300">
                     <span>{log.date}</span>
                     <div className="flex items-center gap-2">
-                      <div className="flex gap-1.5 text-day-primary dark:text-night-primary">
+                      <div className="flex items-center gap-1 text-violet-700 dark:text-night-primary">
                         <Star className="w-3.5 h-3.5 fill-current" />
                         <span>Score: {Math.round(25 - (log.acne + log.redness + log.oiliness + log.dryness + log.pigmentation))} / 25</span>
                       </div>
                       <button
                         onClick={() => handleDeleteJournalLog(log._id)}
-                        className="p-1 rounded-lg text-rose-500 hover:bg-rose-500/10 transition-colors"
+                        className="p-1.5 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-colors"
                         title="Delete journal log"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
                   </div>
 
                   {log.imageUrl && (
-                    <div className="aspect-[4/3] rounded-xl overflow-hidden shadow-sm border border-black/5">
-                      <img src={log.imageUrl} alt="Progress" className="w-full h-full object-cover" />
-                    </div>
+                    brokenImages[log._id] ? (
+                      <div className="aspect-[4/3] rounded-xl bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10 flex flex-col items-center justify-center gap-1.5 text-gray-600 dark:text-slate-300">
+                        <ImageOff className="w-6 h-6" />
+                        <span className="text-xs font-semibold">Image unavailable</span>
+                      </div>
+                    ) : (
+                      <div
+                        onClick={() => {
+                          const allJournalPhotos = history.filter(item => item.imageUrl && item.imageUrl.trim() !== '');
+                          const clickedIndex = allJournalPhotos.findIndex(item => item._id === log._id);
+                          openPhotoViewer(allJournalPhotos, clickedIndex >= 0 ? clickedIndex : 0);
+                        }}
+                        className="relative aspect-[4/3] rounded-xl overflow-hidden shadow-sm border border-black/10 dark:border-white/10 cursor-pointer group"
+                      >
+                        <img
+                          src={log.imageUrl}
+                          alt={`Skin progress on ${log.date}`}
+                          onError={() => setBrokenImages(prev => ({ ...prev, [log._id]: true }))}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        />
+                        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-colors flex items-center justify-center">
+                          <span className="opacity-0 group-hover:opacity-100 transition-opacity px-3 py-1.5 rounded-full bg-black/70 text-white text-xs font-bold flex items-center gap-1.5 shadow">
+                            <ZoomIn className="w-3.5 h-3.5" /> View Photo
+                          </span>
+                        </div>
+                      </div>
+                    )
                   )}
 
-                  <p className="text-xs text-day-text/80 dark:text-night-text/80 leading-relaxed italic">
+                  <p className="text-[15px] text-day-text dark:text-night-text leading-relaxed italic">
                     "{log.notes || 'Logged skin conditions checklist.'}"
                   </p>
 
                   {/* Badges */}
-                  <div className="flex flex-wrap gap-1">
-                    {log.acne > 2 && <span className="text-[9px] font-bold px-2 py-0.5 rounded bg-rose-500/10 text-rose-500">Acne ({log.acne})</span>}
-                    {log.redness > 2 && <span className="text-[9px] font-bold px-2 py-0.5 rounded bg-orange-500/10 text-orange-500">Red ({log.redness})</span>}
-                    {log.oiliness > 3 && <span className="text-[9px] font-bold px-2 py-0.5 rounded bg-blue-500/10 text-blue-500">Oily ({log.oiliness})</span>}
+                  <div className="flex flex-wrap gap-1.5">
+                    {log.acne > 2 && <span className="text-xs font-bold px-2.5 py-0.5 rounded bg-rose-500/15 text-rose-700 dark:text-rose-300">Acne ({log.acne})</span>}
+                    {log.redness > 2 && <span className="text-xs font-bold px-2.5 py-0.5 rounded bg-orange-500/15 text-orange-700 dark:text-orange-300">Red ({log.redness})</span>}
+                    {log.oiliness > 3 && <span className="text-xs font-bold px-2.5 py-0.5 rounded bg-blue-500/15 text-blue-700 dark:text-blue-300">Oily ({log.oiliness})</span>}
                   </div>
                 </div>
               ))
             ) : (
-              <div className="text-center py-20 text-xs text-day-text/50">
+              <div className="text-center py-20 text-sm text-gray-600 dark:text-slate-300">
                 Your skincare journal is empty. Log your first entry on the left!
               </div>
             )}
@@ -319,6 +364,13 @@ export default function SkinJournal() {
         </div>
 
       </div>
+
+      <PhotoViewer
+        isOpen={viewerOpen}
+        photos={viewerPhotos}
+        initialIndex={viewerIndex}
+        onClose={() => setViewerOpen(false)}
+      />
     </div>
   );
 }
