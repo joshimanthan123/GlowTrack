@@ -48,6 +48,25 @@ const productSchema = new mongoose.Schema({
     type: Number,
     default: 0.00
   },
+  mrp: {
+    type: Number,
+    default: 0.00
+  },
+  discountPercent: {
+    type: Number,
+    default: 0,
+    min: 0,
+    max: 95
+  },
+  stock: {
+    type: Number,
+    default: 50,
+    min: 0
+  },
+  description: {
+    type: String,
+    default: ''
+  },
   image: {
     type: String,
     default: ''

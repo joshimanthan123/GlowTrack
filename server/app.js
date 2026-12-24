@@ -24,6 +24,10 @@ app.use('/prescription', require('./routes/prescriptionRoutes')); // POST /presc
 app.use('/message', require('./routes/messageRoutes'));       // POST /message, GET /message/:peerId
 app.use('/admin', require('./routes/adminRoutes'));           // GET/PUT admin actions (doctors, users, broadcasts, stats)
 app.use('/notifications', require('./routes/notificationRoutes')); // GET /notifications, PUT /notifications/:id/read
+app.use('/cart', require('./routes/cartRoutes'));             // Cart management
+app.use('/addresses', require('./routes/addressRoutes'));       // Delivery addresses
+app.use('/orders', require('./routes/orderRoutes'));           // Checkout, Orders, Tracking, Returns, Refunds, Invoice
+app.use('/delivery-partners', require('./routes/deliveryPartnerRoutes')); // Delivery partner management
 
 // Base route for status check
 app.get('/health', (req, res) => {

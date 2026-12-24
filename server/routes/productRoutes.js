@@ -1,11 +1,24 @@
 const express = require('express');
 const router = express.Router();
-const { addProduct, getProducts, getGlobalCatalog, updateProduct, deleteProduct, buyProduct } = require('../controllers/productController');
+const {
+  addProduct,
+  getProducts,
+  getGlobalCatalog,
+  getCatalogProductById,
+  getWishlist,
+  toggleWishlist,
+  updateProduct,
+  deleteProduct,
+  buyProduct
+} = require('../controllers/productController');
 const { protect } = require('../middleware/authMiddleware');
 const { authorize } = require('../middleware/roleMiddleware');
 const { upload } = require('../middleware/uploadMiddleware');
 
 router.get('/catalog', protect, getGlobalCatalog);
+router.get('/catalog/:id', protect, getCatalogProductById);
+router.get('/wishlist', protect, getWishlist);
+router.post('/wishlist/:id', protect, toggleWishlist);
 router.post('/buy', protect, buyProduct);
 router.post('/', protect, authorize('admin', 'doctor'), upload.single('image'), addProduct);
 router.get('/', protect, getProducts);

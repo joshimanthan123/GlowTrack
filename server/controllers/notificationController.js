@@ -44,7 +44,24 @@ const markAsRead = async (req, res) => {
   }
 };
 
+// @desc    Mark all user notifications as read
+// @route   PUT /notifications/read-all
+// @access  Private
+const markAllAsRead = async (req, res) => {
+  try {
+    await Notification.updateMany(
+      { userId: req.user.id, read: false },
+      { $set: { read: true } }
+    );
+    res.json({ message: 'All notifications marked as read' });
+  } catch (error) {
+    console.error('Mark All Read Error:', error.message);
+    res.status(500).json({ message: 'Server error updating notifications' });
+  }
+};
+
 module.exports = {
   getNotifications,
-  markAsRead
+  markAsRead,
+  markAllAsRead
 };

@@ -1,68 +1,157 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { productService, authService } from '../services/api';
-import { 
-  ShoppingBag, 
-  Search, 
-  Wallet, 
-  Plus, 
-  X, 
-  DollarSign, 
-  CheckCircle2, 
-  AlertCircle, 
-  Loader2, 
+import { productService, authService, cartService } from '../services/api';
+import {
+  ShoppingBag,
+  ShoppingCart,
+  Search,
+  Wallet,
+  Plus,
+  Minus,
+  X,
+  Heart,
+  CheckCircle2,
+  AlertCircle,
+  Loader2,
   Sparkles,
-  ArrowRight,
-  ShieldAlert
+  Package,
+  Filter,
+  Eye,
+  Zap
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
 
 const categoryColors = {
-  Cleanser: 'bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/25',
-  Toner: 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-500/25',
-  Serum: 'bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/25',
-  Moisturizer: 'bg-pink-500/15 text-pink-700 dark:text-pink-300 border-pink-500/25',
-  Sunscreen: 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/25',
-  Treatment: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/25',
-  Mask: 'bg-teal-500/15 text-teal-700 dark:text-teal-300 border-teal-500/25',
-  Other: 'bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-500/25'
+  Cleanser: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-500/30',
+  Toner: 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-500/15 dark:text-indigo-300 dark:border-indigo-500/30',
+  Serum: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30',
+  Moisturizer: 'bg-cyan-50 text-cyan-700 border-cyan-200 dark:bg-cyan-500/15 dark:text-cyan-300 dark:border-cyan-500/30',
+  Sunscreen: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30',
+  Treatment: 'bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-500/15 dark:text-teal-300 dark:border-teal-500/30',
+  Mask: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-500/30',
+  Other: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-500/15 dark:text-slate-300 dark:border-slate-500/30'
 };
 
 export default function ProductShop() {
   const { user, setUser } = useAuth();
+  const navigate = useNavigate();
+
   const [catalog, setCatalog] = useState([]);
+  const [wishlistIds, setWishlistIds] = useState([]);
+  const [cart, setCart] = useState({ items: [], itemCount: 0, pricing: { subtotal: 0, totalAmount: 0 } });
   const [loading, setLoading] = useState(true);
+
+  // Filters
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
+  const [selectedBrand, setSelectedBrand] = useState('All');
+  const [priceFilter, setPriceFilter] = useState('All');
+  const [wishlistOnly, setWishlistOnly] = useState(false);
 
-  // Purchase Modal State
-  const [confirmProduct, setConfirmProduct] = useState(null);
-  const [purchasing, setPurchasing] = useState(false);
-  const [purchaseSuccess, setPurchaseSuccess] = useState(null);
-  const [purchaseError, setPurchaseError] = useState('');
+  // Per-card quantity
+  const [quantities, setQuantities] = useState({});
+  const [addingId, setAddingId] = useState('');
+  const [toast, setToast] = useState(null);
 
-  // Recharge Modal State
+  // Product Detail Modal
+  const [detailProduct, setDetailProduct] = useState(null);
+
+  // Wallet Recharge Modal
   const [showRechargeModal, setShowRechargeModal] = useState(false);
   const [rechargeAmount, setRechargeAmount] = useState('');
   const [recharging, setRecharging] = useState(false);
   const [rechargeSuccess, setRechargeSuccess] = useState(false);
   const [rechargeError, setRechargeError] = useState('');
 
-  const loadCatalog = async () => {
+  const showToast = (message, type = 'success') => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 3000);
+  };
+
+  const loadShopData = async () => {
     try {
       setLoading(true);
-      const data = await productService.getCatalog();
-      setCatalog(data);
+      const [catalogData, wishlistData, cartData] = await Promise.all([
+        productService.getCatalog(),
+        productService.getWishlist().catch(() => []),
+        cartService.getCart().catch(() => ({ items: [], itemCount: 0, pricing: { subtotal: 0, totalAmount: 0 } }))
+      ]);
+      setCatalog(catalogData);
+      setWishlistIds((wishlistData || []).map((p) => (typeof p === 'string' ? p : p._id)));
+      setCart(cartData);
     } catch (err) {
-      console.error('Error fetching catalog:', err);
+      console.error('Error loading shop:', err);
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadCatalog();
+    loadShopData();
   }, []);
+
+  const brands = useMemo(() => {
+    const set = new Set(catalog.map((p) => p.brand).filter(Boolean));
+    return ['All', ...Array.from(set).sort()];
+  }, [catalog]);
+
+  const categories = ['All', 'Cleanser', 'Toner', 'Serum', 'Moisturizer', 'Sunscreen', 'Treatment', 'Mask', 'Other'];
+
+  const filteredCatalog = useMemo(() => {
+    return catalog.filter((item) => {
+      const q = searchQuery.trim().toLowerCase();
+      const matchesSearch =
+        !q ||
+        item.name.toLowerCase().includes(q) ||
+        item.brand.toLowerCase().includes(q) ||
+        (item.description || item.notes || '').toLowerCase().includes(q);
+      const matchesCategory = selectedCategory === 'All' || item.category === selectedCategory;
+      const matchesBrand = selectedBrand === 'All' || item.brand === selectedBrand;
+      const matchesWishlist = !wishlistOnly || wishlistIds.includes(item._id);
+
+      const price = Number(item.price || 0);
+      let matchesPrice = true;
+      if (priceFilter === 'under15') matchesPrice = price < 15;
+      else if (priceFilter === '15to30') matchesPrice = price >= 15 && price <= 30;
+      else if (priceFilter === 'over30') matchesPrice = price > 30;
+
+      return matchesSearch && matchesCategory && matchesBrand && matchesPrice && matchesWishlist;
+    });
+  }, [catalog, searchQuery, selectedCategory, selectedBrand, priceFilter, wishlistOnly, wishlistIds]);
+
+  const getQty = (id) => quantities[id] || 1;
+  const setQty = (id, next) => {
+    setQuantities((prev) => ({ ...prev, [id]: Math.max(1, next) }));
+  };
+
+  const handleAddToCart = async (product, goToCheckout = false) => {
+    const qty = getQty(product._id);
+    setAddingId(product._id);
+    try {
+      const updatedCart = await cartService.addToCart(product._id, qty);
+      setCart(updatedCart);
+      window.dispatchEvent(new Event('glowtrack_cart_updated'));
+      if (goToCheckout) {
+        navigate('/checkout');
+      } else {
+        showToast(`Added ${qty} × ${product.name} to your cart`);
+      }
+    } catch (err) {
+      showToast(err.message || 'Could not add to cart', 'error');
+    } finally {
+      setAddingId('');
+    }
+  };
+
+  const handleToggleWishlist = async (productId) => {
+    try {
+      const res = await productService.toggleWishlist(productId);
+      setWishlistIds(res.wishlist.map((id) => id.toString()));
+      showToast(res.wishlisted ? 'Saved to Wishlist' : 'Removed from Wishlist');
+    } catch (err) {
+      showToast(err.message || 'Wishlist update failed', 'error');
+    }
+  };
 
   const handleRecharge = async (e) => {
     e.preventDefault();
@@ -77,99 +166,106 @@ export default function ProductShop() {
 
     try {
       const result = await authService.rechargeWallet(amount);
-      
-      // Update AuthContext user state
-      setUser(prev => ({
-        ...prev,
-        walletBalance: result.walletBalance
-      }));
-
+      setUser((prev) => ({ ...prev, walletBalance: result.walletBalance }));
       setRechargeSuccess(true);
       setRechargeAmount('');
       setTimeout(() => {
         setRechargeSuccess(false);
         setShowRechargeModal(false);
-      }, 1500);
+      }, 1200);
     } catch (err) {
-      setRechargeError(err.message || 'Error adding funds. Please try again.');
+      setRechargeError(err.message || 'Error adding funds.');
     } finally {
       setRecharging(false);
     }
   };
 
-  const handleBuyProduct = async () => {
-    if (!confirmProduct) return;
-
-    setPurchasing(true);
-    setPurchaseError('');
-    setPurchaseSuccess(null);
-
-    try {
-      const result = await productService.buyProduct(confirmProduct._id);
-      
-      // Update AuthContext user state
-      setUser(prev => ({
-        ...prev,
-        walletBalance: result.walletBalance
-      }));
-
-      setPurchaseSuccess(result.product);
-      setTimeout(() => {
-        setPurchaseSuccess(null);
-        setConfirmProduct(null);
-      }, 2000);
-    } catch (err) {
-      setPurchaseError(err.message || 'Purchase failed. Please try again.');
-    } finally {
-      setPurchasing(false);
-    }
-  };
-
-  const categories = ['All', 'Cleanser', 'Toner', 'Serum', 'Moisturizer', 'Sunscreen', 'Treatment', 'Mask', 'Other'];
-
-  const filteredCatalog = catalog.filter(item => {
-    const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                          item.brand.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesCategory = selectedCategory === 'All' || item.category === selectedCategory;
-    return matchesSearch && matchesCategory;
-  });
-
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 pb-24 md:pb-8 space-y-8 animate-fade-in-up">
-      {/* Title & Wallet Panel Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-center">
-        
-        {/* Title Info */}
-        <div className="md:col-span-2 space-y-1.5">
-          <div className="flex items-center gap-2 text-violet-700 dark:text-night-primary">
-            <ShoppingBag className="w-6 h-6" />
-            <span className="text-sm uppercase font-extrabold tracking-widest font-poppins">GlowStore</span>
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 md:pb-10 space-y-6">
+      {/* Toast Banner */}
+      {toast && (
+        <div
+          className={`fixed bottom-20 md:bottom-6 right-6 z-50 px-5 py-3.5 rounded-2xl shadow-xl border flex items-center gap-2.5 text-sm font-bold animate-fade-in-up ${
+            toast.type === 'error'
+              ? 'bg-rose-600 text-white border-rose-500'
+              : 'bg-emerald-600 text-white border-emerald-500'
+          }`}
+        >
+          {toast.type === 'error' ? <AlertCircle className="w-4 h-4" /> : <CheckCircle2 className="w-4 h-4" />}
+          {toast.message}
+        </div>
+      )}
+
+      {/* Header + Quick Cart & Wallet Bar */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-stretch">
+        <div className="lg:col-span-2 bg-white dark:bg-night-card rounded-3xl p-6 border border-slate-200 dark:border-white/10 shadow-sm flex flex-col justify-between gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2 text-blue-600 dark:text-blue-400">
+                <ShoppingBag className="w-5 h-5" />
+                <span className="text-xs font-extrabold uppercase tracking-widest">GlowTrack Store</span>
+              </div>
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 dark:text-white mt-1">
+                Clinical Skincare Marketplace
+              </h1>
+              <p className="text-sm sm:text-base text-gray-600 dark:text-slate-300 mt-1">
+                Dermatologist-approved products with fast doorstep delivery and live order tracking.
+              </p>
+            </div>
+            <div className="flex items-center gap-2.5">
+              <Link
+                to="/orders"
+                className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-gray-900 dark:text-white text-sm font-bold flex items-center gap-2 transition-colors"
+              >
+                <Package className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                My Orders
+              </Link>
+              <Link
+                to="/cart"
+                className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold flex items-center gap-2 shadow-sm transition-colors"
+              >
+                <ShoppingCart className="w-4 h-4" />
+                Cart ({cart.itemCount || 0})
+                {cart.pricing?.subtotal > 0 && (
+                  <span className="ml-1 px-2 py-0.5 rounded-lg bg-white/20 text-xs">
+                    ${cart.pricing.subtotal.toFixed(2)}
+                  </span>
+                )}
+              </Link>
+            </div>
           </div>
-          <h1 className="gt-page-title tracking-tight">Skincare Apothecary</h1>
-          <p className="text-base text-gray-600 dark:text-slate-300">
-            Browse and purchase clinical-grade products added by our expert dermatologists and administrators.
-          </p>
+
+          {/* Search Bar */}
+          <div className="relative">
+            <Search className="absolute left-4 top-3.5 w-4 h-4 text-gray-500 dark:text-slate-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search cleansers, serums, sunscreens, or brands..."
+              className="w-full pl-11 pr-4 py-3 rounded-2xl bg-slate-50 dark:bg-night-bg border border-slate-200 dark:border-white/10 text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm sm:text-base"
+            />
+          </div>
         </div>
 
-        {/* Wallet Balance Widget */}
-        <div className="relative overflow-hidden p-6 rounded-3xl bg-gradient-to-br from-day-hover to-pink-600 dark:from-night-primary dark:to-night-secondary text-white dark:text-slate-900 shadow-soft-lg border border-white/10 flex flex-col justify-between h-fit gap-4">
-          <div className="absolute -right-4 -top-4 w-20 h-20 bg-white/10 rounded-full blur-lg" />
+        {/* Wallet Card */}
+        <div className="relative overflow-hidden rounded-3xl p-6 bg-gradient-to-br from-blue-600 to-emerald-600 text-white shadow-md flex flex-col justify-between gap-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Wallet className="w-4 h-4" />
-              <span className="text-xs font-bold uppercase tracking-wider">Your Skincare Balance</span>
+              <Wallet className="w-5 h-5" />
+              <span className="text-xs font-extrabold uppercase tracking-wider">GlowTrack Wallet</span>
             </div>
-            <Sparkles className="w-4 h-4 text-amber-300 animate-pulse" />
+            <Sparkles className="w-4 h-4 text-emerald-200" />
           </div>
           <div>
-            <span className="text-sm font-semibold">$</span>
-            <span className="text-3xl font-black font-poppins tracking-tight">
-              {(user?.walletBalance !== undefined ? user.walletBalance : 100.00).toFixed(2)}
-            </span>
+            <p className="text-xs text-blue-100 font-medium">Available Balance</p>
+            <p className="text-3xl font-black tracking-tight mt-0.5">
+              ${(user?.walletBalance !== undefined ? user.walletBalance : 100.0).toFixed(2)}
+            </p>
           </div>
           <button
             onClick={() => setShowRechargeModal(true)}
-            className="w-full py-2.5 bg-white text-violet-700 dark:bg-slate-900 dark:text-white hover:bg-white/95 rounded-xl text-[15px] font-bold shadow-md hover:scale-[1.01] active:scale-[0.99] transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+            className="w-full py-2.5 rounded-xl bg-white text-blue-700 hover:bg-blue-50 font-bold text-sm flex items-center justify-center gap-1.5 shadow transition-colors"
           >
             <Plus className="w-4 h-4" />
             Top Up Wallet
@@ -177,31 +273,65 @@ export default function ProductShop() {
         </div>
       </div>
 
-      {/* Filter and Search Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-3xl bg-white dark:bg-night-card shadow-soft border border-black/5 dark:border-white/5">
-        
-        {/* Search */}
-        <div className="relative max-w-sm w-full">
-          <Search className="absolute left-3.5 top-3 w-4 h-4 text-gray-600 dark:text-slate-300" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search brand, name, or formula..."
-            className="gt-input pl-10 pr-4 py-2.5 text-[15px]"
-          />
+      {/* Filters Bar */}
+      <div className="bg-white dark:bg-night-card rounded-3xl p-4 border border-slate-200 dark:border-white/10 shadow-sm space-y-3">
+        <div className="flex flex-wrap items-center gap-3 justify-between">
+          <div className="flex items-center gap-2 text-sm font-bold text-gray-900 dark:text-white">
+            <Filter className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+            <span>Filters</span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            {/* Brand Filter */}
+            <select
+              value={selectedBrand}
+              onChange={(e) => setSelectedBrand(e.target.value)}
+              className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-night-bg border border-slate-200 dark:border-white/10 text-sm font-semibold text-gray-900 dark:text-white"
+            >
+              {brands.map((b) => (
+                <option key={b} value={b}>
+                  {b === 'All' ? 'All Brands' : b}
+                </option>
+              ))}
+            </select>
+
+            {/* Price Filter */}
+            <select
+              value={priceFilter}
+              onChange={(e) => setPriceFilter(e.target.value)}
+              className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-night-bg border border-slate-200 dark:border-white/10 text-sm font-semibold text-gray-900 dark:text-white"
+            >
+              <option value="All">Any Price</option>
+              <option value="under15">Under $15</option>
+              <option value="15to30">$15 – $30</option>
+              <option value="over30">Over $30</option>
+            </select>
+
+            {/* Wishlist Toggle */}
+            <button
+              onClick={() => setWishlistOnly((prev) => !prev)}
+              className={`px-3.5 py-2 rounded-xl text-sm font-bold border flex items-center gap-1.5 transition-colors ${
+                wishlistOnly
+                  ? 'bg-rose-50 border-rose-300 text-rose-700 dark:bg-rose-500/20 dark:border-rose-500/40 dark:text-rose-300'
+                  : 'bg-slate-50 border-slate-200 text-gray-700 dark:bg-night-bg dark:border-white/10 dark:text-slate-300'
+              }`}
+            >
+              <Heart className={`w-4 h-4 ${wishlistOnly ? 'fill-rose-600 text-rose-600' : ''}`} />
+              Wishlist ({wishlistIds.length})
+            </button>
+          </div>
         </div>
 
-        {/* Categories Carousel / Tabs */}
-        <div className="flex gap-1.5 overflow-x-auto max-w-full pb-1 sm:pb-0 scrollbar-none">
-          {categories.map(cat => (
+        {/* Category Pills */}
+        <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
+          {categories.map((cat) => (
             <button
               key={cat}
               onClick={() => setSelectedCategory(cat)}
-              className={`px-3.5 py-2 rounded-xl text-sm font-bold transition-all whitespace-nowrap cursor-pointer ${
+              className={`px-3.5 py-1.5 rounded-xl text-sm font-bold whitespace-nowrap transition-all ${
                 selectedCategory === cat
-                  ? 'bg-day-hover text-white dark:bg-night-primary dark:text-slate-900 shadow-sm'
-                  : 'text-day-text dark:text-night-text hover:bg-black/5 dark:hover:bg-white/5'
+                  ? 'bg-blue-600 text-white shadow-sm'
+                  : 'bg-slate-100 text-gray-700 hover:bg-slate-200 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-white/10'
               }`}
             >
               {cat}
@@ -210,280 +340,268 @@ export default function ProductShop() {
         </div>
       </div>
 
-      {/* Main Catalog Grid */}
+      {/* Product Grid */}
       {loading ? (
-        <div className="py-24 text-center">
-          <Loader2 className="w-8 h-8 animate-spin mx-auto text-violet-700 dark:text-night-primary" />
-          <p className="text-base text-gray-600 dark:text-slate-300 mt-2 font-medium">Assembling product showroom...</p>
+        <div className="py-20 text-center">
+          <Loader2 className="w-8 h-8 animate-spin mx-auto text-blue-600" />
+          <p className="text-base text-gray-600 dark:text-slate-300 mt-3 font-medium">Loading skincare catalog...</p>
         </div>
-      ) : filteredCatalog.length > 0 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-          {filteredCatalog.map(item => (
-            <div 
-              key={item._id}
-              className="rounded-3xl bg-white dark:bg-night-card border border-black/5 dark:border-white/5 shadow-soft p-5 flex flex-col justify-between space-y-4 hover:shadow-soft-lg hover:scale-[1.01] transition-all duration-200"
-            >
-              {/* Top Row: Category Badge & Price Tag */}
-              <div className="flex items-center justify-between">
-                <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold uppercase border ${categoryColors[item.category] || 'bg-slate-500/15 text-slate-700'}`}>
-                  {item.category}
-                </span>
-                <span className="text-base font-black text-violet-700 dark:text-night-primary font-poppins">
-                  ${(item.price !== undefined ? item.price : 0.00).toFixed(2)}
-                </span>
-              </div>
-
-              {/* Product Image */}
-              <div className="w-full h-36 rounded-2xl overflow-hidden bg-day-bg/40 dark:bg-night-bg/30 border border-black/5 dark:border-white/5 relative flex items-center justify-center">
-                {item.image ? (
-                  <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
-                ) : (
-                  <ShoppingBag className="w-8 h-8 text-gray-600 dark:text-slate-300" />
-                )}
-              </div>
-
-              {/* Product Info */}
-              <div className="space-y-1">
-                <h3 className="text-base sm:text-lg font-bold text-day-text dark:text-night-text leading-snug line-clamp-1">{item.name}</h3>
-                <p className="text-sm text-gray-600 dark:text-slate-300 font-bold uppercase tracking-wider">{item.brand}</p>
-              </div>
-
-              {/* Details summary */}
-              <div className="text-sm text-day-text dark:text-night-text bg-day-bg/60 dark:bg-night-bg/30 p-3 rounded-xl border border-black/10 dark:border-white/10 line-clamp-2 leading-relaxed">
-                {item.notes || 'No description logged by physician.'}
-              </div>
-
-              {/* Purchase Trigger */}
-              <button
-                onClick={() => {
-                  setPurchaseError('');
-                  setConfirmProduct(item);
-                }}
-                className="w-full py-3 rounded-xl bg-day-hover hover:bg-violet-700 dark:bg-night-primary dark:hover:bg-night-hover text-white dark:text-slate-900 text-[15px] font-bold shadow-md hover:scale-[1.01] active:scale-[0.99] transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                Buy Product
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            </div>
-          ))}
+      ) : filteredCatalog.length === 0 ? (
+        <div className="bg-white dark:bg-night-card rounded-3xl p-12 text-center border border-slate-200 dark:border-white/10">
+          <ShoppingBag className="w-12 h-12 mx-auto text-gray-400 mb-3" />
+          <h3 className="text-lg font-bold text-gray-900 dark:text-white">No matching products found</h3>
+          <p className="text-sm text-gray-600 dark:text-slate-400 mt-1">
+            Try clearing your search or switching category/brand filters.
+          </p>
         </div>
       ) : (
-        <div className="text-center py-20 bg-white dark:bg-night-card rounded-3xl border border-black/5 dark:border-white/5 p-8 max-w-xl mx-auto space-y-4">
-          <ShoppingBag className="w-12 h-12 text-violet-700/60 mx-auto" />
-          <h3 className="text-xl font-bold font-poppins text-day-text dark:text-night-text">No Products in Store</h3>
-          <p className="text-base text-gray-600 dark:text-slate-300 max-w-md mx-auto">
-            We currently don't have any products available matching your filter criteria. Check back soon for dermatologist selections!
-          </p>
-          {selectedCategory !== 'All' && (
-            <button
-              onClick={() => setSelectedCategory('All')}
-              className="px-5 py-2.5 rounded-xl bg-black/5 dark:bg-white/5 hover:bg-black/10 text-sm font-bold text-day-text dark:text-night-text transition-all"
-            >
-              Clear Filters
-            </button>
-          )}
-        </div>
-      )}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+          {filteredCatalog.map((item) => {
+            const isWishlisted = wishlistIds.includes(item._id);
+            const stock = item.stock !== undefined ? item.stock : 50;
+            const outOfStock = stock <= 0;
+            const price = Number(item.price || 0);
+            const mrp = Number(item.mrp && item.mrp > price ? item.mrp : price);
+            const discountPct = item.discountPercent || (mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0);
+            const qty = getQty(item._id);
 
-      {/* Purchase Confirmation Modal */}
-      {confirmProduct && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in">
-          <div className="w-full max-w-md rounded-3xl bg-white dark:bg-night-card shadow-2xl p-6 sm:p-8 border border-black/5 dark:border-white/5 space-y-5 animate-fade-in-up">
-            
-            {/* Header */}
-            <div className="flex items-center justify-between border-b border-black/5 dark:border-white/5 pb-3">
-              <h2 className="text-lg sm:text-xl font-bold font-poppins text-day-text dark:text-night-text">Confirm Skincare Order</h2>
-              <button 
-                onClick={() => !purchasing && setConfirmProduct(null)} 
-                className="p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/5"
-                disabled={purchasing}
+            return (
+              <div
+                key={item._id}
+                className="bg-white dark:bg-night-card rounded-3xl border border-slate-200 dark:border-white/10 shadow-sm hover:shadow-md transition-all p-5 flex flex-col justify-between gap-4"
               >
-                <X className="w-5 h-5 text-gray-600 dark:text-slate-300" />
-              </button>
-            </div>
+                <div className="space-y-3">
+                  {/* Top Row: Category + Wishlist */}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${categoryColors[item.category] || categoryColors.Other}`}>
+                      {item.category}
+                    </span>
+                    <button
+                      onClick={() => handleToggleWishlist(item._id)}
+                      title={isWishlisted ? 'Remove from Wishlist' : 'Add to Wishlist'}
+                      className="p-1.5 rounded-full hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors"
+                    >
+                      <Heart className={`w-5 h-5 ${isWishlisted ? 'fill-rose-500 text-rose-500' : 'text-gray-400'}`} />
+                    </button>
+                  </div>
 
-            {/* Error Box */}
-            {purchaseError && (
-              <div className="p-3.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-sm font-semibold flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                <span>{purchaseError}</span>
-              </div>
-            )}
+                  {/* Image */}
+                  <button
+                    type="button"
+                    onClick={() => setDetailProduct(item)}
+                    className="w-full h-44 rounded-2xl overflow-hidden bg-slate-50 dark:bg-night-bg border border-slate-100 dark:border-white/5 flex items-center justify-center relative group"
+                  >
+                    {item.image ? (
+                      <img src={item.image} alt={item.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                    ) : (
+                      <ShoppingBag className="w-10 h-10 text-gray-400" />
+                    )}
+                    <span className="absolute bottom-2 right-2 px-2.5 py-1 rounded-lg bg-white/90 dark:bg-slate-900/90 text-gray-900 dark:text-white text-xs font-bold flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity shadow">
+                      <Eye className="w-3.5 h-3.5" /> Details
+                    </span>
+                  </button>
 
-            {/* Success Box */}
-            {purchaseSuccess ? (
-              <div className="p-6 text-center space-y-3">
-                <div className="w-12 h-12 bg-emerald-500/20 text-emerald-600 rounded-full flex items-center justify-center mx-auto scale-110 transition-transform">
-                  <CheckCircle2 className="w-7 h-7" />
-                </div>
-                <h4 className="font-bold text-base text-day-text dark:text-night-text">Order Dispatched!</h4>
-                <p className="text-sm text-gray-600 dark:text-slate-300 leading-relaxed">
-                  <strong>{purchaseSuccess.name}</strong> has been purchased and loaded into your Skincare Shelf.
-                </p>
-              </div>
-            ) : (
-              /* Confirmation Invoice details */
-              <div className="space-y-4">
-                <div className="p-4 rounded-2xl bg-day-bg/60 dark:bg-night-bg/30 border border-black/10 dark:border-white/10 space-y-3">
-                  <div className="flex justify-between text-sm">
-                    <span className="text-gray-600 dark:text-slate-300 font-semibold">Product Name:</span>
-                    <span className="font-bold text-day-text dark:text-night-text">{confirmProduct.name}</span>
+                  {/* Title & Brand */}
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">
+                      {item.brand}
+                    </p>
+                    <h3
+                      onClick={() => setDetailProduct(item)}
+                      className="text-base sm:text-lg font-bold text-gray-900 dark:text-white leading-snug line-clamp-2 cursor-pointer hover:text-blue-600 dark:hover:text-blue-400 mt-0.5"
+                    >
+                      {item.name}
+                    </h3>
+                    <p className="text-xs text-gray-600 dark:text-slate-400 line-clamp-2 mt-1">
+                      {item.description || item.notes || 'Dermatologist-curated clinical skincare formula.'}
+                    </p>
                   </div>
-                  <div className="flex justify-between text-sm">
-                    <span className="text-gray-600 dark:text-slate-300 font-semibold">Brand/Mfg:</span>
-                    <span className="font-bold text-day-text dark:text-night-text">{confirmProduct.brand}</span>
-                  </div>
-                  <div className="flex justify-between text-sm">
-                    <span className="text-gray-600 dark:text-slate-300 font-semibold">Price:</span>
-                    <span className="font-black text-violet-700 dark:text-night-primary font-poppins">${(confirmProduct.price || 0.00).toFixed(2)}</span>
-                  </div>
-                </div>
 
-                <div className="space-y-2 text-sm font-semibold">
-                  <div className="flex justify-between">
-                    <span className="text-gray-600 dark:text-slate-300">Current Wallet Balance:</span>
-                    <span className="text-day-text dark:text-night-text">${(user?.walletBalance || 0.00).toFixed(2)}</span>
-                  </div>
-                  <div className="flex justify-between border-t border-black/10 dark:border-white/10 pt-2 font-bold">
-                    <span className="text-day-text dark:text-night-text">Remaining Balance:</span>
-                    <span className={(user?.walletBalance || 0) < (confirmProduct.price || 0) ? 'text-rose-600 dark:text-rose-400 font-extrabold' : 'text-emerald-700 dark:text-emerald-400'}>
-                      ${((user?.walletBalance || 0) - (confirmProduct.price || 0)).toFixed(2)}
+                  {/* Price & Stock */}
+                  <div className="flex items-baseline justify-between gap-2 pt-1">
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-xl font-black text-gray-900 dark:text-white">${price.toFixed(2)}</span>
+                      {mrp > price && (
+                        <span className="text-xs text-gray-400 line-through">${mrp.toFixed(2)}</span>
+                      )}
+                      {discountPct > 0 && (
+                        <span className="text-xs font-extrabold text-emerald-600 dark:text-emerald-400">
+                          {discountPct}% off
+                        </span>
+                      )}
+                    </div>
+                    <span className={`text-xs font-bold ${outOfStock ? 'text-rose-600' : 'text-emerald-600 dark:text-emerald-400'}`}>
+                      {outOfStock ? 'Out of Stock' : `${stock} in stock`}
                     </span>
                   </div>
                 </div>
 
-                {/* Submit buttons */}
-                <div className="flex gap-3 justify-end pt-3">
+                {/* Quantity & Actions */}
+                <div className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-white/5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-gray-600 dark:text-slate-400">Quantity</span>
+                    <div className="flex items-center gap-2 bg-slate-100 dark:bg-night-bg rounded-xl p-1">
+                      <button
+                        type="button"
+                        disabled={qty <= 1 || outOfStock}
+                        onClick={() => setQty(item._id, qty - 1)}
+                        className="p-1 rounded-lg hover:bg-white dark:hover:bg-white/10 disabled:opacity-40 text-gray-900 dark:text-white"
+                      >
+                        <Minus className="w-3.5 h-3.5" />
+                      </button>
+                      <span className="w-6 text-center text-sm font-bold text-gray-900 dark:text-white">{qty}</span>
+                      <button
+                        type="button"
+                        disabled={qty >= stock || outOfStock}
+                        onClick={() => setQty(item._id, qty + 1)}
+                        className="p-1 rounded-lg hover:bg-white dark:hover:bg-white/10 disabled:opacity-40 text-gray-900 dark:text-white"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      disabled={outOfStock || addingId === item._id}
+                      onClick={() => handleAddToCart(item, false)}
+                      className="py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-colors"
+                    >
+                      {addingId === item._id ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShoppingCart className="w-4 h-4" />}
+                      Add to Cart
+                    </button>
+                    <button
+                      type="button"
+                      disabled={outOfStock || addingId === item._id}
+                      onClick={() => handleAddToCart(item, true)}
+                      className="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-colors"
+                    >
+                      <Zap className="w-4 h-4" />
+                      Buy Now
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Product Detail Modal */}
+      {detailProduct && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-night-card rounded-3xl max-w-2xl w-full p-6 border border-slate-200 dark:border-white/10 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${categoryColors[detailProduct.category] || categoryColors.Other}`}>
+                  {detailProduct.category}
+                </span>
+                <h2 className="text-2xl font-extrabold text-gray-900 dark:text-white mt-2">{detailProduct.name}</h2>
+                <p className="text-sm font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider">{detailProduct.brand}</p>
+              </div>
+              <button
+                onClick={() => setDetailProduct(null)}
+                className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-white/10 text-gray-600 dark:text-slate-300"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+              <div className="h-60 rounded-2xl overflow-hidden bg-slate-50 dark:bg-night-bg border border-slate-200 dark:border-white/10 flex items-center justify-center">
+                {detailProduct.image ? (
+                  <img src={detailProduct.image} alt={detailProduct.name} className="w-full h-full object-cover" />
+                ) : (
+                  <ShoppingBag className="w-12 h-12 text-gray-400" />
+                )}
+              </div>
+              <div className="flex flex-col justify-between space-y-4">
+                <div className="space-y-3">
+                  <div className="flex items-baseline gap-2.5">
+                    <span className="text-3xl font-black text-gray-900 dark:text-white">
+                      ${Number(detailProduct.price || 0).toFixed(2)}
+                    </span>
+                    {detailProduct.mrp > detailProduct.price && (
+                      <span className="text-sm text-gray-400 line-through">${Number(detailProduct.mrp).toFixed(2)}</span>
+                    )}
+                  </div>
+                  <p className="text-sm text-gray-700 dark:text-slate-300 leading-relaxed">
+                    {detailProduct.description || detailProduct.notes || 'Clinically formulated skincare product.'}
+                  </p>
+                  <div className="text-xs text-gray-600 dark:text-slate-400 space-y-1">
+                    <p><strong>PAO:</strong> {detailProduct.pao || 12} months after opening</p>
+                    <p><strong>Availability:</strong> {(detailProduct.stock ?? 50) > 0 ? `${detailProduct.stock ?? 50} units in stock` : 'Out of Stock'}</p>
+                    <p><strong>Delivery:</strong> Free shipping on orders over $50</p>
+                  </div>
+                </div>
+
+                <div className="flex gap-2.5">
                   <button
-                    type="button"
-                    onClick={() => setConfirmProduct(null)}
-                    disabled={purchasing}
-                    className="px-4 py-2.5 rounded-xl border border-gray-300 dark:border-white/15 text-[15px] font-bold text-day-text dark:text-night-text hover:bg-black/5 cursor-pointer disabled:opacity-50"
+                    onClick={() => {
+                      handleAddToCart(detailProduct, false);
+                      setDetailProduct(null);
+                    }}
+                    disabled={(detailProduct.stock ?? 50) <= 0}
+                    className="flex-1 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 text-white font-bold text-sm"
                   >
-                    Cancel
+                    Add to Cart
                   </button>
                   <button
-                    type="button"
-                    onClick={handleBuyProduct}
-                    disabled={purchasing || (user?.walletBalance || 0) < (confirmProduct.price || 0)}
-                    className="px-6 py-2.5 rounded-xl bg-day-hover hover:bg-violet-700 dark:bg-night-primary dark:hover:bg-night-hover text-white dark:text-slate-900 text-[15px] font-bold shadow-md cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+                    onClick={() => {
+                      handleAddToCart(detailProduct, true);
+                      setDetailProduct(null);
+                    }}
+                    disabled={(detailProduct.stock ?? 50) <= 0}
+                    className="flex-1 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white font-bold text-sm"
                   >
-                    {purchasing && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                    {purchasing ? 'Processing Order...' : 'Confirm Order'}
+                    Buy Now
                   </button>
                 </div>
               </div>
-            )}
-
+            </div>
           </div>
         </div>
       )}
 
       {/* Wallet Recharge Modal */}
       {showRechargeModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in">
-          <div className="w-full max-w-md rounded-3xl bg-white dark:bg-night-card shadow-2xl p-6 sm:p-8 border border-black/5 dark:border-white/5 space-y-5 animate-fade-in-up">
-            
-            {/* Header */}
-            <div className="flex items-center justify-between border-b border-black/5 dark:border-white/5 pb-3">
-              <div className="flex items-center gap-2">
-                <Wallet className="w-5 h-5 text-violet-700 dark:text-night-primary" />
-                <h2 className="text-lg sm:text-xl font-bold font-poppins text-day-text dark:text-night-text">Top Up Wallet</h2>
-              </div>
-              <button 
-                onClick={() => !recharging && setShowRechargeModal(false)} 
-                className="p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/5"
-                disabled={recharging}
-              >
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-night-card rounded-3xl max-w-md w-full p-6 border border-slate-200 dark:border-white/10 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-extrabold text-gray-900 dark:text-white">Top Up GlowTrack Wallet</h3>
+              <button onClick={() => setShowRechargeModal(false)} className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/10">
                 <X className="w-5 h-5 text-gray-600 dark:text-slate-300" />
               </button>
             </div>
-
-            {/* Error Box */}
-            {rechargeError && (
-              <div className="p-3.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-sm font-semibold flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                <span>{rechargeError}</span>
+            <form onSubmit={handleRecharge} className="space-y-4">
+              <div>
+                <label className="block text-sm font-bold text-gray-700 dark:text-slate-300 mb-1.5">Amount ($)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="1"
+                  value={rechargeAmount}
+                  onChange={(e) => setRechargeAmount(e.target.value)}
+                  placeholder="e.g. 50.00"
+                  className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-night-bg border border-slate-200 dark:border-white/10 text-gray-900 dark:text-white"
+                  required
+                />
               </div>
-            )}
-
-            {/* Success Box */}
-            {rechargeSuccess ? (
-              <div className="p-6 text-center space-y-3">
-                <div className="w-12 h-12 bg-emerald-500/20 text-emerald-600 rounded-full flex items-center justify-center mx-auto scale-110 transition-transform">
-                  <CheckCircle2 className="w-7 h-7" />
-                </div>
-                <h4 className="font-bold text-base text-day-text dark:text-night-text">Funds Added!</h4>
-                <p className="text-sm text-gray-600 dark:text-slate-300">
-                  Your wallet has been topped up successfully.
-                </p>
-              </div>
-            ) : (
-              /* Input Form */
-              <form onSubmit={handleRecharge} className="space-y-4">
-                <div className="space-y-1">
-                  <label className="gt-label">Enter Amount ($) *</label>
-                  <div className="relative">
-                    <DollarSign className="absolute left-3.5 top-3.5 w-4 h-4 text-gray-600 dark:text-slate-300" />
-                    <input
-                      type="number"
-                      required
-                      min="1"
-                      max="1000"
-                      step="any"
-                      value={rechargeAmount}
-                      onChange={(e) => setRechargeAmount(e.target.value)}
-                      placeholder="50.00"
-                      disabled={recharging}
-                      className="gt-input pl-10 pr-4"
-                    />
-                  </div>
-                </div>
-
-                {/* Presets */}
-                <div className="space-y-1.5">
-                  <label className="gt-label">Select Quick Preset</label>
-                  <div className="grid grid-cols-4 gap-2">
-                    {[10, 20, 50, 100].map(val => (
-                      <button
-                        key={val}
-                        type="button"
-                        onClick={() => setRechargeAmount(val.toString())}
-                        disabled={recharging}
-                        className="py-2.5 border border-gray-300 dark:border-white/15 hover:border-violet-700 dark:hover:border-night-primary rounded-xl text-sm font-bold text-day-text dark:text-night-text hover:bg-day-primary/10 cursor-pointer disabled:opacity-50"
-                      >
-                        +${val}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Submit buttons */}
-                <div className="flex gap-3 justify-end pt-3">
-                  <button
-                    type="button"
-                    onClick={() => setShowRechargeModal(false)}
-                    disabled={recharging}
-                    className="px-4 py-2.5 rounded-xl border border-gray-300 dark:border-white/15 text-[15px] font-bold text-day-text dark:text-night-text hover:bg-black/5 cursor-pointer disabled:opacity-50"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={recharging || !rechargeAmount}
-                    className="px-6 py-2.5 rounded-xl bg-day-hover hover:bg-violet-700 dark:bg-night-primary dark:hover:bg-night-hover text-white dark:text-slate-900 text-[15px] font-bold shadow-md cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
-                  >
-                    {recharging && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                    {recharging ? 'Adding...' : 'Add Funds'}
-                  </button>
-                </div>
-              </form>
-            )}
-
+              {rechargeError && <p className="text-sm text-rose-600 font-semibold">{rechargeError}</p>}
+              {rechargeSuccess && <p className="text-sm text-emerald-600 font-semibold">Wallet recharged successfully!</p>}
+              <button
+                type="submit"
+                disabled={recharging}
+                className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm flex items-center justify-center gap-2"
+              >
+                {recharging && <Loader2 className="w-4 h-4 animate-spin" />}
+                Add Funds
+              </button>
+            </form>
           </div>
         </div>
       )}
-
     </div>
   );
 }

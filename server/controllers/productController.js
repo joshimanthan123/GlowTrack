@@ -7,7 +7,21 @@ const { uploadToCloudOrLocal } = require('../middleware/uploadMiddleware');
 // @access  Private
 const addProduct = async (req, res) => {
   try {
-    const { name, brand, category, purchaseDate, expiryDate, pao, openedDate, notes, price } = req.body;
+    const {
+      name,
+      brand,
+      category,
+      purchaseDate,
+      expiryDate,
+      pao,
+      openedDate,
+      notes,
+      price,
+      mrp,
+      discountPercent,
+      stock,
+      description
+    } = req.body;
 
     if (!name || !brand || !category) {
       return res.status(400).json({ message: 'Product name, brand, and category are required' });
@@ -21,6 +35,12 @@ const addProduct = async (req, res) => {
       imageUrl = req.body.image;
     }
 
+    const numericPrice = price !== undefined ? Number(price) : 0.00;
+    const numericMrp = mrp !== undefined && Number(mrp) > 0 ? Number(mrp) : numericPrice;
+    const numericDiscount = discountPercent !== undefined
+      ? Math.min(95, Math.max(0, Number(discountPercent)))
+      : (numericMrp > numericPrice ? Math.round(((numericMrp - numericPrice) / numericMrp) * 100) : 0);
+
     const product = await Product.create({
       userId: req.user.id,
       name,
@@ -31,7 +51,11 @@ const addProduct = async (req, res) => {
       pao: pao || 12,
       openedDate,
       notes,
-      price: price !== undefined ? Number(price) : 0.00,
+      description: description || notes || '',
+      price: numericPrice,
+      mrp: numericMrp,
+      discountPercent: numericDiscount,
+      stock: stock !== undefined ? Math.max(0, Number(stock)) : 50,
       image: imageUrl,
       status: 'Active'
     });
@@ -99,7 +123,11 @@ const updateProduct = async (req, res) => {
     product.openedDate = req.body.openedDate !== undefined ? req.body.openedDate : product.openedDate;
     product.status = req.body.status !== undefined ? req.body.status : product.status;
     product.notes = req.body.notes !== undefined ? req.body.notes : product.notes;
+    product.description = req.body.description !== undefined ? req.body.description : product.description;
     product.price = req.body.price !== undefined ? Number(req.body.price) : product.price;
+    product.mrp = req.body.mrp !== undefined ? Number(req.body.mrp) : product.mrp;
+    product.discountPercent = req.body.discountPercent !== undefined ? Number(req.body.discountPercent) : product.discountPercent;
+    product.stock = req.body.stock !== undefined ? Math.max(0, Number(req.body.stock)) : product.stock;
 
     if (req.file) {
       const uploadResult = await uploadToCloudOrLocal(req.file, req);
@@ -199,10 +227,80 @@ const buyProduct = async (req, res) => {
   }
 };
 
+// @desc    Get single catalog product details
+// @route   GET /product/catalog/:id
+// @access  Private
+const getCatalogProductById = async (req, res) => {
+  try {
+    const product = await Product.findById(req.params.id);
+    if (!product) {
+      return res.status(404).json({ message: 'Product not found' });
+    }
+    res.json(product);
+  } catch (error) {
+    console.error('Get Catalog Product Error:', error.message);
+    res.status(500).json({ message: 'Server error retrieving product details' });
+  }
+};
+
+// @desc    Get user's wishlist
+// @route   GET /product/wishlist
+// @access  Private
+const getWishlist = async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id).populate('wishlist');
+    res.json(user?.wishlist || []);
+  } catch (error) {
+    console.error('Get Wishlist Error:', error.message);
+    res.status(500).json({ message: 'Server error retrieving wishlist' });
+  }
+};
+
+// @desc    Toggle product in user's wishlist
+// @route   POST /product/wishlist/:id
+// @access  Private
+const toggleWishlist = async (req, res) => {
+  try {
+    const productId = req.params.id;
+    const product = await Product.findById(productId);
+    if (!product) {
+      return res.status(404).json({ message: 'Product not found' });
+    }
+
+    const user = await User.findById(req.user.id);
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    const index = user.wishlist.findIndex((id) => id.toString() === productId);
+    let wishlisted = false;
+    if (index > -1) {
+      user.wishlist.splice(index, 1);
+      wishlisted = false;
+    } else {
+      user.wishlist.push(productId);
+      wishlisted = true;
+    }
+
+    await user.save();
+    res.json({
+      wishlisted,
+      wishlist: user.wishlist,
+      message: wishlisted ? 'Added to wishlist' : 'Removed from wishlist'
+    });
+  } catch (error) {
+    console.error('Toggle Wishlist Error:', error.message);
+    res.status(500).json({ message: 'Server error updating wishlist' });
+  }
+};
+
 module.exports = {
   addProduct,
   getProducts,
   getGlobalCatalog,
+  getCatalogProductById,
+  getWishlist,
+  toggleWishlist,
   updateProduct,
   deleteProduct,
   buyProduct

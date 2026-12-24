@@ -28,8 +28,14 @@ import DoctorAppointments from './pages/DoctorAppointments';
 
 // Admin Pages
 import AdminDashboard from './pages/AdminDashboard';
+import AdminOrders from './pages/AdminOrders';
 import ProductDatabase from './pages/ProductDatabase';
 import ProductShop from './pages/ProductShop';
+import CartPage from './pages/CartPage';
+import CheckoutPage from './pages/CheckoutPage';
+import MyOrders from './pages/MyOrders';
+import TrackOrder from './pages/TrackOrder';
+import InvoicePage from './pages/InvoicePage';
 import LandingPage from './pages/LandingPage';
 
 // Protected Route wrapper component
@@ -169,6 +175,46 @@ function AppContent() {
               } 
             />
             <Route 
+              path="/cart" 
+              element={
+                <ProtectedRoute allowedRoles={['patient']}>
+                  <CartPage />
+                </ProtectedRoute>
+              } 
+            />
+            <Route 
+              path="/checkout" 
+              element={
+                <ProtectedRoute allowedRoles={['patient']}>
+                  <CheckoutPage />
+                </ProtectedRoute>
+              } 
+            />
+            <Route 
+              path="/orders" 
+              element={
+                <ProtectedRoute allowedRoles={['patient']}>
+                  <MyOrders />
+                </ProtectedRoute>
+              } 
+            />
+            <Route 
+              path="/orders/:id/track" 
+              element={
+                <ProtectedRoute allowedRoles={['patient', 'admin']}>
+                  <TrackOrder />
+                </ProtectedRoute>
+              } 
+            />
+            <Route 
+              path="/orders/:id/invoice" 
+              element={
+                <ProtectedRoute allowedRoles={['patient', 'admin']}>
+                  <InvoicePage />
+                </ProtectedRoute>
+              } 
+            />
+            <Route 
               path="/photos" 
               element={
                 <ProtectedRoute allowedRoles={['patient']}>
@@ -241,6 +287,14 @@ function AppContent() {
               element={
                 <ProtectedRoute allowedRoles={['admin', 'doctor']}>
                   <ProductDatabase />
+                </ProtectedRoute>
+              } 
+            />
+            <Route 
+              path="/admin/orders" 
+              element={
+                <ProtectedRoute allowedRoles={['admin']}>
+                  <AdminOrders />
                 </ProtectedRoute>
               } 
             />
