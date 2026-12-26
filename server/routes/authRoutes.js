@@ -10,6 +10,7 @@ const {
   googleLogin, 
   getActiveDoctors, 
   getActivePatients,
+  registerWalkInPatient,
   rechargeWallet
 } = require('../controllers/authController');
 const { protect } = require('../middleware/authMiddleware');
@@ -24,5 +25,6 @@ router.put('/profile', protect, updateUserProfile);
 router.post('/profile/wallet/recharge', protect, rechargeWallet);
 router.get('/profile/doctors', protect, getActiveDoctors);
 router.get('/profile/patients', protect, getActivePatients);
+router.post('/profile/patients/register', protect, registerWalkInPatient);
 
 module.exports = router;

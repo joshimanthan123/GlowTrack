@@ -1,10 +1,12 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { GoogleOAuthProvider } from '@react-oauth/google';
 import { ThemeProvider } from './components/ThemeProvider';
 import { SplashScreen } from './components/SplashScreen';
 import { Navbar } from './components/Navbar';
 import { PatientLayout } from './components/PatientLayout';
+import { DoctorLayout } from './components/DoctorLayout';
+import { AdminLayout } from './components/AdminLayout';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { authService } from './services/api';
 
@@ -26,11 +28,19 @@ import PatientConsultation from './pages/PatientConsultation';
 import DoctorDashboard from './pages/DoctorDashboard';
 import PatientProgress from './pages/PatientProgress';
 import DoctorAppointments from './pages/DoctorAppointments';
+const DoctorRecords = lazy(() => import('./pages/DoctorRecords'));
+const DoctorPrescriptions = lazy(() => import('./pages/DoctorPrescriptions'));
+const DoctorTreatments = lazy(() => import('./pages/DoctorTreatments'));
+const DoctorRecommendations = lazy(() => import('./pages/DoctorRecommendations'));
+const DoctorNotifications = lazy(() => import('./pages/DoctorNotifications'));
+const DoctorProfile = lazy(() => import('./pages/DoctorProfile'));
 
 // Admin Pages
 import AdminDashboard from './pages/AdminDashboard';
 import AdminOrders from './pages/AdminOrders';
 import AdminAppointments from './pages/AdminAppointments';
+const AdminReceptionists = lazy(() => import('./pages/AdminReceptionists'));
+const ReceptionistDesk = lazy(() => import('./pages/ReceptionistDesk'));
 import ProductDatabase from './pages/ProductDatabase';
 import ProductShop from './pages/ProductShop';
 import CartPage from './pages/CartPage';
@@ -88,6 +98,9 @@ const DashboardRouter = () => {
   if (user.role === 'admin') {
     return <AdminDashboard />;
   }
+  if (user.role === 'receptionist') {
+    return <ReceptionistDesk />;
+  }
   return <Dashboard />; // Patient
 };
 
@@ -123,6 +136,14 @@ const AppShell = ({ children }) => {
     return <PatientLayout>{children}</PatientLayout>;
   }
 
+  if (user?.role === 'doctor' && !isAuthPage) {
+    return <DoctorLayout>{children}</DoctorLayout>;
+  }
+
+  if (user?.role === 'admin' && !isAuthPage) {
+    return <AdminLayout>{children}</AdminLayout>;
+  }
+
   return (
     <div className="min-h-screen pb-16 md:pb-0 bg-day-bg text-day-text dark:bg-night-bg dark:text-night-text theme-transition">
       <Navbar />
@@ -148,6 +169,13 @@ function AppContent() {
   return (
     <Router>
       <AppShell>
+        <Suspense
+          fallback={
+            <div className="min-h-[60vh] flex items-center justify-center">
+              <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-day-primary dark:border-night-primary" />
+            </div>
+          }
+        >
         <Routes>
             {/* Public Auth Routes */}
             <Route path="/login" element={<PatientLogin />} />
@@ -281,6 +309,54 @@ function AppContent() {
                 </ProtectedRoute>
               } 
             />
+            <Route
+              path="/doctor/records"
+              element={
+                <ProtectedRoute allowedRoles={['doctor']}>
+                  <DoctorRecords />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/doctor/prescriptions"
+              element={
+                <ProtectedRoute allowedRoles={['doctor']}>
+                  <DoctorPrescriptions />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/doctor/treatments"
+              element={
+                <ProtectedRoute allowedRoles={['doctor']}>
+                  <DoctorTreatments />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/doctor/recommendations"
+              element={
+                <ProtectedRoute allowedRoles={['doctor']}>
+                  <DoctorRecommendations />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/doctor/notifications"
+              element={
+                <ProtectedRoute allowedRoles={['doctor']}>
+                  <DoctorNotifications />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/doctor/profile"
+              element={
+                <ProtectedRoute allowedRoles={['doctor']}>
+                  <DoctorProfile />
+                </ProtectedRoute>
+              }
+            />
 
             {/* Admin Protected Routes */}
             <Route 
@@ -288,6 +364,14 @@ function AppContent() {
               element={
                 <ProtectedRoute allowedRoles={['admin']}>
                   <AdminDashboard activeTab="doctors" />
+                </ProtectedRoute>
+              } 
+            />
+            <Route 
+              path="/admin/receptionists" 
+              element={
+                <ProtectedRoute allowedRoles={['admin']}>
+                  <AdminReceptionists />
                 </ProtectedRoute>
               } 
             />
@@ -337,6 +421,7 @@ function AppContent() {
             {/* Catch-all Redirect */}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+        </Suspense>
       </AppShell>
     </Router>
   );

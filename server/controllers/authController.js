@@ -379,11 +379,63 @@ const getActiveDoctors = async (req, res) => {
 // @access  Private (Authenticated)
 const getActivePatients = async (req, res) => {
   try {
-    const patients = await User.find({ role: 'patient' })
-      .select('name email mobileNumber age gender skinType skinGoals skinConcerns allergies status');
+    if (!['admin', 'doctor', 'receptionist'].includes(req.user.role)) {
+      return res.status(403).json({ message: 'Not authorized to view patients' });
+    }
+    const selectFields =
+      req.user.role === 'receptionist'
+        ? 'name email mobileNumber age gender status'
+        : 'name email mobileNumber age gender skinType skinGoals skinConcerns allergies status';
+    const patients = await User.find({ role: 'patient' }).select(selectFields).sort({ createdAt: -1 });
     res.json(patients);
   } catch (error) {
     res.status(500).json({ message: 'Server error fetching patients' });
+  }
+};
+
+// @desc    Front-desk walk-in patient registration (Admin or Receptionist)
+// @route   POST /profile/patients/register
+// @access  Private (Admin, Receptionist)
+const registerWalkInPatient = async (req, res) => {
+  try {
+    if (!['admin', 'receptionist'].includes(req.user.role)) {
+      return res.status(403).json({ message: 'Only admin or receptionist can register walk-in patients' });
+    }
+    const { name, email, password, mobileNumber = '', age, gender } = req.body;
+    if (!name || !email || !password) {
+      return res.status(400).json({ message: 'Name, email, and temporary password are required' });
+    }
+    const normalizedEmail = String(email).trim().toLowerCase();
+    const exists = await User.findOne({ email: normalizedEmail });
+    if (exists) {
+      return res.status(400).json({ message: 'A user with this email already exists' });
+    }
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash(String(password), salt);
+
+    const patient = await User.create({
+      name: String(name).trim(),
+      email: normalizedEmail,
+      password: hashedPassword,
+      mobileNumber: String(mobileNumber).trim(),
+      role: 'patient',
+      status: 'active',
+      age: age ? Number(age) : undefined,
+      gender
+    });
+
+    res.status(201).json({
+      _id: patient._id,
+      name: patient.name,
+      email: patient.email,
+      mobileNumber: patient.mobileNumber,
+      age: patient.age,
+      gender: patient.gender,
+      status: patient.status
+    });
+  } catch (error) {
+    console.error('Walk-in Register Error:', error.message);
+    res.status(500).json({ message: 'Server error registering walk-in patient' });
   }
 };
 
@@ -555,5 +607,6 @@ module.exports = {
   googleLogin,
   getActiveDoctors,
   getActivePatients,
+  registerWalkInPatient,
   rechargeWallet
 };

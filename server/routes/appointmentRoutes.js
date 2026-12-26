@@ -43,7 +43,7 @@ router.post('/:id/payment/authorize-sandbox', protect, authorizeAppointmentSandb
 router.post('/:id/payment/verify', protect, verifyAppointmentPayment);
 router.post('/:id/payment/fail', protect, recordAppointmentPaymentFailure);
 router.post('/:id/payment/pay-at-clinic', protect, selectPayAtClinic);
-router.post('/:id/payment/collect-clinic', protect, authorize('admin'), collectClinicPayment);
+router.post('/:id/payment/collect-clinic', protect, authorize('admin', 'receptionist'), collectClinicPayment);
 router.post('/:id/payment/refund', protect, authorize('admin'), processAppointmentRefund);
 router.get('/:id/receipt', protect, getAppointmentReceipt);
 

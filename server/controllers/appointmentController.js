@@ -228,11 +228,15 @@ const getBookedSlots = async (req, res) => {
 // @access  Private (Patient only)
 const bookAppointment = async (req, res) => {
   try {
-    if (req.user.role !== 'patient') {
-      return res.status(403).json({ message: 'Only patients can book appointments' });
+    if (!['patient', 'receptionist'].includes(req.user.role)) {
+      return res.status(403).json({ message: 'Only patients or front-desk receptionists can book appointments' });
     }
 
-    const { doctorId, date, time, consultationType, reason, notes } = req.body;
+    const { doctorId, date, time, consultationType, reason, notes, patientId: bodyPatientId } = req.body;
+    const targetPatientId = req.user.role === 'receptionist' ? bodyPatientId : req.user.id;
+    if (!targetPatientId) {
+      return res.status(400).json({ message: 'patientId is required when booking from front desk' });
+    }
     const reasonText = (reason || notes || '').trim();
 
     if (!doctorId || !date || !time || !reasonText) {
@@ -273,7 +277,7 @@ const bookAppointment = async (req, res) => {
     const validTypes = ['Video Consultation', 'In-Clinic Visit', 'Audio / Chat Consultation'];
 
     const appointment = await Appointment.create({
-      patientId: req.user.id,
+      patientId: targetPatientId,
       doctorId,
       date,
       time,
@@ -299,7 +303,7 @@ const bookAppointment = async (req, res) => {
     });
 
     await sendApptNotification({
-      userId: req.user.id,
+      userId: targetPatientId,
       title: 'Appointment Request Submitted',
       message: `Your ${appointment.consultationType} request with Dr. ${doctor.name} on ${date} at ${time} is awaiting doctor approval.`,
       type: 'Appointment',
@@ -339,9 +343,9 @@ const getAppointments = async (req, res) => {
       appointments = await Appointment.find({ doctorId: req.user.id })
         .populate('patientId', 'name email age gender skinType skinConcerns allergies')
         .sort({ date: 1, time: 1 });
-    } else if (req.user.role === 'admin') {
+    } else if (req.user.role === 'admin' || req.user.role === 'receptionist') {
       appointments = await Appointment.find()
-        .populate('patientId', 'name email')
+        .populate('patientId', 'name email mobileNumber')
         .populate('doctorId', 'name email')
         .sort({ date: 1, time: 1 });
     }
@@ -394,7 +398,15 @@ const reviewAppointment = async (req, res) => {
       appointment.status = 'REJECTED';
       appointment.rejectionReason = rejectionReason.trim();
       appointment.rejectedAt = new Date();
-      await appointment.save();
+      if (req.body.queueStatus && ['WAITING', 'CHECKED_IN', 'IN_CONSULTATION', 'DONE'].includes(req.body.queueStatus)) {
+      appointment.queueStatus = req.body.queueStatus;
+      if (req.body.queueStatus === 'CHECKED_IN' && !appointment.checkedInAt) {
+        appointment.checkedInAt = new Date();
+        appointment.checkedInBy = req.user.id;
+      }
+    }
+
+    await appointment.save();
 
       const rejectTpl = emailTemplates.appointmentCancelled({
         patientName: appointment.patientId.name,
@@ -427,6 +439,14 @@ const reviewAppointment = async (req, res) => {
     appointment.status = 'APPROVED';
     appointment.approvedAt = new Date();
     appointment.paymentDeadline = new Date(Date.now() + deadlineHours * 60 * 60 * 1000);
+    if (req.body.queueStatus && ['WAITING', 'CHECKED_IN', 'IN_CONSULTATION', 'DONE'].includes(req.body.queueStatus)) {
+      appointment.queueStatus = req.body.queueStatus;
+      if (req.body.queueStatus === 'CHECKED_IN' && !appointment.checkedInAt) {
+        appointment.checkedInAt = new Date();
+        appointment.checkedInBy = req.user.id;
+      }
+    }
+
     await appointment.save();
 
     const approveTpl = emailTemplates.appointmentApproved({
@@ -485,8 +505,9 @@ const updateAppointment = async (req, res) => {
     const isPatientOwner = req.user.role === 'patient' && appointment.patientId.toString() === req.user.id;
     const isAssignedDoctor = req.user.role === 'doctor' && appointment.doctorId.toString() === req.user.id;
     const isAdmin = req.user.role === 'admin';
+    const isReceptionist = req.user.role === 'receptionist';
 
-    if (!isPatientOwner && !isAssignedDoctor && !isAdmin) {
+    if (!isPatientOwner && !isAssignedDoctor && !isAdmin && !isReceptionist) {
       return res.status(403).json({ message: 'Not authorized to modify this appointment' });
     }
 
@@ -494,6 +515,10 @@ const updateAppointment = async (req, res) => {
 
     if (req.user.role === 'patient' && status && !['CANCELLED', 'PENDING'].includes(nextStatus)) {
       return res.status(403).json({ message: 'Patients can only cancel or reschedule their own appointments' });
+    }
+
+    if (isReceptionist && status && nextStatus !== appointment.status) {
+      return res.status(403).json({ message: 'Receptionists can reschedule or check-in patients, not override clinical approval' });
     }
 
     if (nextStatus === 'CANCELLED') {
@@ -539,6 +564,14 @@ const updateAppointment = async (req, res) => {
     if (rejectionReason !== undefined) appointment.rejectionReason = rejectionReason;
     if (nextStatus === 'APPROVED' && !appointment.approvedAt) appointment.approvedAt = new Date();
     if (nextStatus === 'REJECTED' && !appointment.rejectedAt) appointment.rejectedAt = new Date();
+
+    if (req.body.queueStatus && ['WAITING', 'CHECKED_IN', 'IN_CONSULTATION', 'DONE'].includes(req.body.queueStatus)) {
+      appointment.queueStatus = req.body.queueStatus;
+      if (req.body.queueStatus === 'CHECKED_IN' && !appointment.checkedInAt) {
+        appointment.checkedInAt = new Date();
+        appointment.checkedInBy = req.user.id;
+      }
+    }
 
     await appointment.save();
 
@@ -650,6 +683,14 @@ const createAppointmentPaymentOrder = async (req, res) => {
 
     appointment.paymentMethod = 'ONLINE';
     appointment.paymentStatus = 'PENDING';
+    if (req.body.queueStatus && ['WAITING', 'CHECKED_IN', 'IN_CONSULTATION', 'DONE'].includes(req.body.queueStatus)) {
+      appointment.queueStatus = req.body.queueStatus;
+      if (req.body.queueStatus === 'CHECKED_IN' && !appointment.checkedInAt) {
+        appointment.checkedInAt = new Date();
+        appointment.checkedInBy = req.user.id;
+      }
+    }
+
     await appointment.save();
 
     await AppointmentTransaction.create({
@@ -752,7 +793,15 @@ const verifyAppointmentPayment = async (req, res) => {
       tx.failureReason = 'Invalid payment signature';
       await tx.save();
       appointment.paymentStatus = 'FAILED';
-      await appointment.save();
+      if (req.body.queueStatus && ['WAITING', 'CHECKED_IN', 'IN_CONSULTATION', 'DONE'].includes(req.body.queueStatus)) {
+      appointment.queueStatus = req.body.queueStatus;
+      if (req.body.queueStatus === 'CHECKED_IN' && !appointment.checkedInAt) {
+        appointment.checkedInAt = new Date();
+        appointment.checkedInBy = req.user.id;
+      }
+    }
+
+    await appointment.save();
       return res.status(400).json({ message: 'Payment signature verification failed' });
     }
 
@@ -772,6 +821,14 @@ const verifyAppointmentPayment = async (req, res) => {
     appointment.confirmedAt = now;
     appointment.paidAt = now;
     appointment.receiptNumber = receiptNumber;
+    if (req.body.queueStatus && ['WAITING', 'CHECKED_IN', 'IN_CONSULTATION', 'DONE'].includes(req.body.queueStatus)) {
+      appointment.queueStatus = req.body.queueStatus;
+      if (req.body.queueStatus === 'CHECKED_IN' && !appointment.checkedInAt) {
+        appointment.checkedInAt = new Date();
+        appointment.checkedInBy = req.user.id;
+      }
+    }
+
     await appointment.save();
 
     const confirmedTpl = emailTemplates.appointmentConfirmed({
@@ -840,6 +897,14 @@ const recordAppointmentPaymentFailure = async (req, res) => {
     }
 
     appointment.paymentStatus = 'FAILED';
+    if (req.body.queueStatus && ['WAITING', 'CHECKED_IN', 'IN_CONSULTATION', 'DONE'].includes(req.body.queueStatus)) {
+      appointment.queueStatus = req.body.queueStatus;
+      if (req.body.queueStatus === 'CHECKED_IN' && !appointment.checkedInAt) {
+        appointment.checkedInAt = new Date();
+        appointment.checkedInBy = req.user.id;
+      }
+    }
+
     await appointment.save();
 
     res.json({ message: 'Payment marked as FAILED. You can retry payment.', appointment });
@@ -1049,6 +1114,14 @@ const cancelAppointment = async (req, res) => {
       );
     }
 
+    if (req.body.queueStatus && ['WAITING', 'CHECKED_IN', 'IN_CONSULTATION', 'DONE'].includes(req.body.queueStatus)) {
+      appointment.queueStatus = req.body.queueStatus;
+      if (req.body.queueStatus === 'CHECKED_IN' && !appointment.checkedInAt) {
+        appointment.checkedInAt = new Date();
+        appointment.checkedInBy = req.user.id;
+      }
+    }
+
     await appointment.save();
 
     const cancelTpl = emailTemplates.appointmentCancelled({
@@ -1116,6 +1189,14 @@ const selectPayAtClinic = async (req, res) => {
     appointment.paymentStatus = 'PENDING';
     appointment.status = 'CONFIRMED';
     appointment.confirmedAt = new Date();
+    if (req.body.queueStatus && ['WAITING', 'CHECKED_IN', 'IN_CONSULTATION', 'DONE'].includes(req.body.queueStatus)) {
+      appointment.queueStatus = req.body.queueStatus;
+      if (req.body.queueStatus === 'CHECKED_IN' && !appointment.checkedInAt) {
+        appointment.checkedInAt = new Date();
+        appointment.checkedInBy = req.user.id;
+      }
+    }
+
     await appointment.save();
 
     const clinicConfirmTpl = emailTemplates.payAtClinicConfirmation({
@@ -1194,6 +1275,14 @@ const collectClinicPayment = async (req, res) => {
     appointment.collectedBy = req.user.id;
     appointment.paidAt = now;
     appointment.receiptNumber = receiptNumber;
+    if (req.body.queueStatus && ['WAITING', 'CHECKED_IN', 'IN_CONSULTATION', 'DONE'].includes(req.body.queueStatus)) {
+      appointment.queueStatus = req.body.queueStatus;
+      if (req.body.queueStatus === 'CHECKED_IN' && !appointment.checkedInAt) {
+        appointment.checkedInAt = new Date();
+        appointment.checkedInBy = req.user.id;
+      }
+    }
+
     await appointment.save();
 
     const tx = await AppointmentTransaction.create({
@@ -1354,6 +1443,14 @@ const processAppointmentRefund = async (req, res) => {
     const finalRefundId = refundId.trim() || `RFND-APT-${String(Date.now()).slice(-6)}`;
 
     appointment.paymentStatus = 'REFUNDED';
+    if (req.body.queueStatus && ['WAITING', 'CHECKED_IN', 'IN_CONSULTATION', 'DONE'].includes(req.body.queueStatus)) {
+      appointment.queueStatus = req.body.queueStatus;
+      if (req.body.queueStatus === 'CHECKED_IN' && !appointment.checkedInAt) {
+        appointment.checkedInAt = new Date();
+        appointment.checkedInBy = req.user.id;
+      }
+    }
+
     await appointment.save();
 
     await AppointmentTransaction.updateMany(

@@ -43,8 +43,8 @@ export default function AdminLogin() {
     try {
       const data = await login({ email, password });
       
-      // Verification of role on local login
-      if (data.role !== 'admin') {
+      // Shared staff login for Admin and Receptionist
+      if (!['admin', 'receptionist'].includes(data.role)) {
         authService.logout();
         return setError('Access Denied.');
       }
@@ -94,10 +94,10 @@ export default function AdminLogin() {
             <ShieldAlert className="w-6 h-6 text-white" />
           </div>
           <h2 className="text-[28px] sm:text-3xl font-extrabold font-poppins text-rose-700 dark:text-rose-400">
-            Admin Desk
+            Staff &amp; Admin Desk
           </h2>
           <p className="mt-2 text-[15px] text-gray-600 dark:text-slate-300 font-medium">
-            Authorized administrative personnel only
+            Authorized Admin &amp; Receptionist staff only
           </p>
         </div>
 

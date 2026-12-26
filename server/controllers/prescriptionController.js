@@ -109,6 +109,9 @@ const createPrescription = async (req, res) => {
 // @access  Private
 const getPrescriptions = async (req, res) => {
   try {
+    if (req.user.role === 'receptionist') {
+      return res.status(403).json({ message: 'Access denied: Receptionists cannot access patient prescriptions' });
+    }
     let list;
 
     if (req.user.role === 'patient') {

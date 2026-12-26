@@ -109,6 +109,17 @@ const appointmentSchema = new mongoose.Schema({
   rejectedAt: { type: Date },
   confirmedAt: { type: Date },
   cancelledAt: { type: Date },
+  checkedInAt: { type: Date },
+  checkedInBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    default: null
+  },
+  queueStatus: {
+    type: String,
+    enum: ['WAITING', 'CHECKED_IN', 'IN_CONSULTATION', 'DONE'],
+    default: 'WAITING'
+  },
   createdAt: {
     type: Date,
     default: Date.now

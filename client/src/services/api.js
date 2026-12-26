@@ -141,6 +141,34 @@ export const authService = {
     const updatedUser = { ...localUser, walletBalance: data.walletBalance };
     localStorage.setItem('glowtrack_user', JSON.stringify(updatedUser));
     return data;
+  },
+
+  getActiveDoctors: async () => {
+    const res = await fetch('/profile/doctors', {
+      method: 'GET',
+      headers: { ...getAuthHeaders() }
+    });
+    return handleResponse(res);
+  },
+
+  getActivePatients: async () => {
+    const res = await fetch('/profile/patients', {
+      method: 'GET',
+      headers: { ...getAuthHeaders() }
+    });
+    return handleResponse(res);
+  },
+
+  registerWalkInPatient: async (patientData) => {
+    const res = await fetch('/profile/patients/register', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getAuthHeaders()
+      },
+      body: JSON.stringify(patientData)
+    });
+    return handleResponse(res);
   }
 };
 
@@ -673,6 +701,62 @@ export const adminService = {
     const res = await fetch(`/admin/email/retry/${logId}`, {
       method: 'POST',
       headers: { ...getAuthHeaders() }
+    });
+    return handleResponse(res);
+  },
+
+  getReceptionists: async () => {
+    const res = await fetch('/admin/receptionists', {
+      method: 'GET',
+      headers: { ...getAuthHeaders() }
+    });
+    return handleResponse(res);
+  },
+
+  createReceptionist: async (data) => {
+    const res = await fetch('/admin/receptionists', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getAuthHeaders()
+      },
+      body: JSON.stringify(data)
+    });
+    return handleResponse(res);
+  },
+
+  updateReceptionist: async (id, data) => {
+    const res = await fetch(`/admin/receptionists/${id}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getAuthHeaders()
+      },
+      body: JSON.stringify(data)
+    });
+    return handleResponse(res);
+  },
+
+  updateReceptionistStatus: async (id, status) => {
+    const res = await fetch(`/admin/receptionists/${id}/status`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getAuthHeaders()
+      },
+      body: JSON.stringify({ status })
+    });
+    return handleResponse(res);
+  },
+
+  resetReceptionistPassword: async (id, newPassword) => {
+    const res = await fetch(`/admin/receptionists/${id}/reset-password`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getAuthHeaders()
+      },
+      body: JSON.stringify({ newPassword })
     });
     return handleResponse(res);
   }

@@ -134,6 +134,10 @@ export default function AdminDashboard({ activeTab: initialTab = 'stats' }) {
   };
 
   useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
+
+  useEffect(() => {
     loadAllData();
   }, [activeTab]);
 

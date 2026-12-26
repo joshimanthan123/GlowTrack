@@ -3,6 +3,7 @@ const Appointment = require('../models/Appointment');
 const Product = require('../models/Product');
 const Notification = require('../models/Notification');
 const ClinicSettings = require('../models/ClinicSettings');
+const bcrypt = require('bcryptjs');
 const {
   isEmailConfigured,
   verifySmtpConnection,
@@ -369,6 +370,153 @@ const retryFailedEmail = async (req, res) => {
   }
 };
 
+// ==================== RECEPTIONIST MANAGEMENT (ADMIN ONLY) ====================
+
+// @desc    Get all receptionists
+// @route   GET /admin/receptionists
+// @access  Private (Admin only)
+const getReceptionists = async (req, res) => {
+  try {
+    const list = await User.find({ role: 'receptionist' })
+      .select('-password')
+      .sort({ createdAt: -1 });
+    res.json(list);
+  } catch (error) {
+    console.error('Admin Get Receptionists Error:', error.message);
+    res.status(500).json({ message: 'Server error retrieving receptionists' });
+  }
+};
+
+// @desc    Create a new receptionist account
+// @route   POST /admin/receptionists
+// @access  Private (Admin only)
+const createReceptionist = async (req, res) => {
+  try {
+    const { name, email, mobileNumber = '', password, profileImage = '', status = 'active' } = req.body;
+    if (!name || !email || !password) {
+      return res.status(400).json({ message: 'Name, email, and password are required' });
+    }
+    if (String(password).length < 6) {
+      return res.status(400).json({ message: 'Password must be at least 6 characters' });
+    }
+
+    const normalizedEmail = String(email).trim().toLowerCase();
+    const exists = await User.findOne({ email: normalizedEmail });
+    if (exists) {
+      return res.status(400).json({ message: 'An account with this email already exists' });
+    }
+
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash(password, salt);
+
+    const safeStatus = ['active', 'suspended'].includes(status) ? status : 'active';
+    const receptionist = await User.create({
+      name: String(name).trim(),
+      email: normalizedEmail,
+      mobileNumber: String(mobileNumber).trim(),
+      password: hashedPassword,
+      profileImage: String(profileImage).trim(),
+      role: 'receptionist',
+      status: safeStatus,
+      isApproved: true
+    });
+
+    const out = receptionist.toObject();
+    delete out.password;
+    res.status(201).json(out);
+  } catch (error) {
+    console.error('Admin Create Receptionist Error:', error.message);
+    res.status(500).json({ message: error.message || 'Server error creating receptionist' });
+  }
+};
+
+// @desc    Update receptionist details
+// @route   PUT /admin/receptionists/:id
+// @access  Private (Admin only)
+const updateReceptionist = async (req, res) => {
+  try {
+    const receptionist = await User.findOne({ _id: req.params.id, role: 'receptionist' });
+    if (!receptionist) {
+      return res.status(404).json({ message: 'Receptionist not found' });
+    }
+
+    const { name, email, mobileNumber, profileImage, status } = req.body;
+    if (name !== undefined) receptionist.name = String(name).trim();
+    if (mobileNumber !== undefined) receptionist.mobileNumber = String(mobileNumber).trim();
+    if (profileImage !== undefined) receptionist.profileImage = String(profileImage).trim();
+    if (status !== undefined && ['active', 'suspended'].includes(status)) {
+      receptionist.status = status;
+    }
+    if (email !== undefined) {
+      const normalizedEmail = String(email).trim().toLowerCase();
+      if (normalizedEmail !== receptionist.email) {
+        const dup = await User.findOne({ email: normalizedEmail, _id: { $ne: receptionist._id } });
+        if (dup) return res.status(400).json({ message: 'Email is already in use' });
+        receptionist.email = normalizedEmail;
+      }
+    }
+
+    await receptionist.save();
+    const out = receptionist.toObject();
+    delete out.password;
+    res.json(out);
+  } catch (error) {
+    console.error('Admin Update Receptionist Error:', error.message);
+    res.status(500).json({ message: 'Server error updating receptionist' });
+  }
+};
+
+// @desc    Activate or deactivate a receptionist account
+// @route   PUT /admin/receptionists/:id/status
+// @access  Private (Admin only)
+const updateReceptionistStatus = async (req, res) => {
+  try {
+    const { status } = req.body;
+    if (!['active', 'suspended'].includes(status)) {
+      return res.status(400).json({ message: 'Status must be active or suspended' });
+    }
+
+    const receptionist = await User.findOne({ _id: req.params.id, role: 'receptionist' });
+    if (!receptionist) {
+      return res.status(404).json({ message: 'Receptionist not found' });
+    }
+
+    receptionist.status = status;
+    await receptionist.save();
+
+    res.json({ message: `Receptionist status updated to ${status}`, receptionistId: receptionist._id, status });
+  } catch (error) {
+    console.error('Admin Update Receptionist Status Error:', error.message);
+    res.status(500).json({ message: 'Server error updating receptionist status' });
+  }
+};
+
+// @desc    Reset receptionist password securely
+// @route   PUT /admin/receptionists/:id/reset-password
+// @access  Private (Admin only)
+const resetReceptionistPassword = async (req, res) => {
+  try {
+    const { newPassword } = req.body;
+    if (!newPassword || String(newPassword).length < 6) {
+      return res.status(400).json({ message: 'New password must be at least 6 characters' });
+    }
+
+    const receptionist = await User.findOne({ _id: req.params.id, role: 'receptionist' });
+    if (!receptionist) {
+      return res.status(404).json({ message: 'Receptionist not found' });
+    }
+
+    const salt = await bcrypt.genSalt(10);
+    receptionist.password = await bcrypt.hash(String(newPassword), salt);
+    await receptionist.save();
+
+    res.json({ message: 'Receptionist password reset successfully' });
+  } catch (error) {
+    console.error('Admin Reset Receptionist Password Error:', error.message);
+    res.status(500).json({ message: 'Server error resetting password' });
+  }
+};
+
 module.exports = {
   getDoctors,
   updateDoctorStatus,
@@ -384,5 +532,10 @@ module.exports = {
   getEmailStatus,
   getAdminEmailLogs,
   sendTestEmail,
-  retryFailedEmail
+  retryFailedEmail,
+  getReceptionists,
+  createReceptionist,
+  updateReceptionist,
+  updateReceptionistStatus,
+  resetReceptionistPassword
 };
