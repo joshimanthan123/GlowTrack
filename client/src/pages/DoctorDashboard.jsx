@@ -43,14 +43,14 @@ export default function DoctorDashboard() {
 
         // 2. Filter today's active/upcoming appointments (exclude cancelled and rejected)
         const todayStr = new Date().toISOString().split('T')[0];
-        const todayAppts = appts.filter(a => a.date === todayStr && a.status !== 'cancelled' && a.status !== 'rejected');
+        const todayAppts = appts.filter(a => a.date === todayStr && !['CANCELLED', 'REJECTED'].includes((a.status || '').toUpperCase()));
         setTodayList(todayAppts);
 
         // 3. Compile stats
         setStats({
           totalPatients: patientList.length || 3, // fallback mockup if db empty
           todayAppts: todayAppts.length,
-          pendingConsults: appts.filter(a => a.status === 'pending').length,
+          pendingConsults: appts.filter(a => (a.status || '').toUpperCase() === 'PENDING').length,
           unreadMessages: 2
         });
 

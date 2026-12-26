@@ -67,6 +67,10 @@ export default defineConfig({
         target: 'http://localhost:5000',
         changeOrigin: true
       },
+      '/clinic-settings': {
+        target: 'http://localhost:5000',
+        changeOrigin: true
+      },
       '/notifications': {
         target: 'http://localhost:5000',
         changeOrigin: true

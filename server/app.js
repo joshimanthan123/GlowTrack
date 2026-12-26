@@ -29,6 +29,11 @@ app.use('/addresses', require('./routes/addressRoutes'));       // Delivery addr
 app.use('/orders', require('./routes/orderRoutes'));           // Checkout, Orders, Tracking, Returns, Refunds, Invoice
 app.use('/delivery-partners', require('./routes/deliveryPartnerRoutes')); // Delivery partner management
 
+// Authenticated single-clinic settings read endpoint
+const { protect } = require('./middleware/authMiddleware');
+const { getClinicSettings } = require('./controllers/adminController');
+app.get('/clinic-settings', protect, getClinicSettings);
+
 // Base route for status check
 app.get('/health', (req, res) => {
   res.json({ status: 'healthy', app: 'GlowTrack Full-Stack Clinic Portal' });

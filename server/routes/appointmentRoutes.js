@@ -1,11 +1,50 @@
 const express = require('express');
 const router = express.Router();
-const { bookAppointment, getAppointments, updateAppointment, cancelAppointment } = require('../controllers/appointmentController');
+const {
+  getDoctorAvailability,
+  updateDoctorAvailability,
+  getBookedSlots,
+  bookAppointment,
+  getAppointments,
+  reviewAppointment,
+  updateAppointment,
+  createAppointmentPaymentOrder,
+  authorizeAppointmentSandbox,
+  verifyAppointmentPayment,
+  recordAppointmentPaymentFailure,
+  handlePaymentWebhook,
+  getAppointmentReceipt,
+  cancelAppointment,
+  selectPayAtClinic,
+  collectClinicPayment,
+  getAdminAppointmentsAndPayments,
+  processAppointmentRefund
+} = require('../controllers/appointmentController');
 const { protect } = require('../middleware/authMiddleware');
+const { authorize } = require('../middleware/roleMiddleware');
 
+// Webhook uses HMAC signature verification instead of JWT
+router.post('/payment/webhook', handlePaymentWebhook);
+
+// Admin overview & reception payment collection
+router.get('/admin/overview', protect, authorize('admin'), getAdminAppointmentsAndPayments);
+
+router.get('/availability', protect, getDoctorAvailability);
+router.put('/availability', protect, updateDoctorAvailability);
+router.get('/slots', protect, getBookedSlots);
 router.post('/', protect, bookAppointment);
 router.get('/', protect, getAppointments);
+router.put('/:id/review', protect, reviewAppointment);
 router.put('/:id', protect, updateAppointment);
 router.patch('/:id/cancel', protect, cancelAppointment);
+
+router.post('/:id/payment/create-order', protect, createAppointmentPaymentOrder);
+router.post('/:id/payment/authorize-sandbox', protect, authorizeAppointmentSandbox);
+router.post('/:id/payment/verify', protect, verifyAppointmentPayment);
+router.post('/:id/payment/fail', protect, recordAppointmentPaymentFailure);
+router.post('/:id/payment/pay-at-clinic', protect, selectPayAtClinic);
+router.post('/:id/payment/collect-clinic', protect, authorize('admin'), collectClinicPayment);
+router.post('/:id/payment/refund', protect, authorize('admin'), processAppointmentRefund);
+router.get('/:id/receipt', protect, getAppointmentReceipt);
 
 module.exports = router;

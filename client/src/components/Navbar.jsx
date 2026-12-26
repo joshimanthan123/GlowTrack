@@ -122,6 +122,7 @@ export const Navbar = () => {
     if (currentUser.role === 'admin') {
       return [
         { path: '/', label: 'Admin Desk', icon: LayoutDashboard },
+        { path: '/admin/appointments', label: 'Clinic Payments', icon: Calendar },
         { path: '/admin/orders', label: 'Orders & Delivery', icon: Truck },
         { path: '/admin/doctors', label: 'Doctors', icon: Users },
         { path: '/admin/users', label: 'Users', icon: ShieldAlert },
@@ -145,8 +146,8 @@ export const Navbar = () => {
 
   const navItems = getNavItems();
 
-  if (!currentUser || location.pathname === '/login' || location.pathname === '/register') {
-    return null; // Don't show navbar for unauthenticated pages
+  if (!currentUser || currentUser.role === 'patient' || location.pathname === '/login' || location.pathname === '/register') {
+    return null; // Patient uses PatientLayout sidebar/bottom nav; unauthenticated pages have no navbar
   }
 
   const toggleTheme = () => {

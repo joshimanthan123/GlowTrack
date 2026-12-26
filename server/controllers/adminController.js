@@ -2,6 +2,15 @@ const User = require('../models/User');
 const Appointment = require('../models/Appointment');
 const Product = require('../models/Product');
 const Notification = require('../models/Notification');
+const ClinicSettings = require('../models/ClinicSettings');
+const {
+  isEmailConfigured,
+  verifySmtpConnection,
+  sendEmail,
+  retryEmailLog,
+  getEmailLogs
+} = require('../services/emailService');
+const emailTemplates = require('../utils/emailTemplates');
 
 // @desc    Get doctors list (all or filtered by status)
 // @route   GET /admin/doctors
@@ -215,6 +224,151 @@ const getAllAppointments = async (req, res) => {
   }
 };
 
+// @desc    Get single-clinic settings
+// @route   GET /admin/clinic-settings (also GET /clinic-settings)
+// @access  Private
+const getClinicSettings = async (req, res) => {
+  try {
+    const settings = await ClinicSettings.getSingleton();
+    res.json(settings);
+  } catch (error) {
+    console.error('Get Clinic Settings Error:', error.message);
+    res.status(500).json({ message: 'Server error retrieving clinic settings' });
+  }
+};
+
+// @desc    Update single-clinic settings
+// @route   PUT /admin/clinic-settings
+// @access  Private (Admin only)
+const updateClinicSettings = async (req, res) => {
+  try {
+    const settings = await ClinicSettings.getSingleton();
+    const stringFields = [
+      'clinicName',
+      'tagline',
+      'address',
+      'phone',
+      'email',
+      'gstin',
+      'workingHours',
+      'cancellationPolicyText'
+    ];
+    stringFields.forEach((f) => {
+      if (req.body[f] !== undefined) {
+        settings[f] = String(req.body[f]).trim();
+      }
+    });
+
+    if (req.body.paymentDeadlineHours !== undefined) {
+      settings.paymentDeadlineHours = Math.max(1, Math.min(168, Number(req.body.paymentDeadlineHours) || 24));
+    }
+    if (req.body.cancellationWindowHours !== undefined) {
+      settings.cancellationWindowHours = Math.max(0, Math.min(72, Number(req.body.cancellationWindowHours) || 12));
+    }
+    if (req.body.emailNotificationsEnabled !== undefined) {
+      settings.emailNotificationsEnabled = Boolean(req.body.emailNotificationsEnabled);
+    }
+    if (req.body.whatsappNotificationsEnabled !== undefined) {
+      settings.whatsappNotificationsEnabled = Boolean(req.body.whatsappNotificationsEnabled);
+    }
+
+    await settings.save();
+    res.json({ message: 'Clinic settings updated successfully', settings });
+  } catch (error) {
+    console.error('Update Clinic Settings Error:', error.message);
+    res.status(500).json({ message: 'Server error updating clinic settings' });
+  }
+};
+
+// @desc    Get Gmail SMTP email configuration status (no secrets)
+// @route   GET /admin/email/status
+// @access  Private (Admin only)
+const getEmailStatus = async (req, res) => {
+  try {
+    const configured = isEmailConfigured();
+    const verification = configured ? await verifySmtpConnection() : { ok: false, reason: 'email_not_configured' };
+    const settings = await ClinicSettings.getSingleton().catch(() => null);
+    res.json({
+      configured,
+      smtpVerified: verification.ok,
+      smtpUser: process.env.EMAIL_USER || process.env.SMTP_USER || '',
+      emailNotificationsEnabled: settings ? settings.emailNotificationsEnabled : true,
+      error: verification.ok ? null : verification.reason
+    });
+  } catch (error) {
+    console.error('Get Email Status Error:', error.message);
+    res.status(500).json({ message: 'Server error checking email status' });
+  }
+};
+
+// @desc    Get recent email delivery logs
+// @route   GET /admin/email/logs
+// @access  Private (Admin only)
+const getAdminEmailLogs = async (req, res) => {
+  try {
+    const { status = 'all', limit = 50 } = req.query;
+    const logs = await getEmailLogs({ status, limit });
+    res.json(logs);
+  } catch (error) {
+    console.error('Get Email Logs Error:', error.message);
+    res.status(500).json({ message: 'Server error retrieving email logs' });
+  }
+};
+
+// @desc    Send a test email (Development & Testing only)
+// @route   POST /admin/email/test
+// @access  Private (Admin only, disabled in production)
+const sendTestEmail = async (req, res) => {
+  try {
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(403).json({ message: 'Test email endpoint is disabled in production' });
+    }
+    const recipient = (req.body?.to || req.user?.email || process.env.EMAIL_USER || '').trim();
+    if (!recipient) {
+      return res.status(400).json({ message: 'Recipient email address is required' });
+    }
+
+    const tpl = emailTemplates.testEmail({ recipient });
+    const result = await sendEmail({
+      to: recipient,
+      subject: tpl.subject,
+      html: tpl.html,
+      text: tpl.text,
+      template: tpl.template,
+      bypassSettings: true,
+      metadata: { triggeredBy: req.user.id }
+    });
+
+    if (!result.sent) {
+      return res.status(502).json({
+        message: 'Failed to send test email',
+        result
+      });
+    }
+
+    res.json({
+      message: `Test email sent to ${recipient}`,
+      result
+    });
+  } catch (error) {
+    console.error('Send Test Email Error:', error.message);
+    res.status(500).json({ message: error.message || 'Server error sending test email' });
+  }
+};
+
+// @desc    Safely retry a failed email log entry
+// @route   POST /admin/email/retry/:logId
+// @access  Private (Admin only)
+const retryFailedEmail = async (req, res) => {
+  try {
+    const result = await retryEmailLog(req.params.logId);
+    res.json({ message: result.sent ? 'Email resent successfully' : 'Retry processed', result });
+  } catch (error) {
+    console.error('Retry Failed Email Error:', error.message);
+    res.status(400).json({ message: error.message || 'Unable to retry email' });
+  }
+};
+
 module.exports = {
   getDoctors,
   updateDoctorStatus,
@@ -224,5 +378,11 @@ module.exports = {
   getAdminStats,
   deleteUser,
   editUserProfile,
-  getAllAppointments
+  getAllAppointments,
+  getClinicSettings,
+  updateClinicSettings,
+  getEmailStatus,
+  getAdminEmailLogs,
+  sendTestEmail,
+  retryFailedEmail
 };

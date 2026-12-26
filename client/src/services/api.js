@@ -305,6 +305,35 @@ export const analyticsService = {
 };
 
 export const appointmentService = {
+  getAvailability: async (doctorId = '') => {
+    const q = doctorId ? `?doctorId=${encodeURIComponent(doctorId)}` : '';
+    const res = await fetch(`/appointment/availability${q}`, {
+      method: 'GET',
+      headers: { ...getAuthHeaders() }
+    });
+    return handleResponse(res);
+  },
+
+  updateAvailability: async (payload) => {
+    const res = await fetch('/appointment/availability', {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getAuthHeaders()
+      },
+      body: JSON.stringify(payload)
+    });
+    return handleResponse(res);
+  },
+
+  getBookedSlots: async (doctorId, date) => {
+    const res = await fetch(`/appointment/slots?doctorId=${encodeURIComponent(doctorId)}&date=${encodeURIComponent(date)}`, {
+      method: 'GET',
+      headers: { ...getAuthHeaders() }
+    });
+    return handleResponse(res);
+  },
+
   bookAppointment: async (appointmentData) => {
     const res = await fetch('/appointment', {
       method: 'POST',
@@ -325,6 +354,18 @@ export const appointmentService = {
     return handleResponse(res);
   },
 
+  reviewAppointment: async (id, action, rejectionReason = '') => {
+    const res = await fetch(`/appointment/${id}/review`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getAuthHeaders()
+      },
+      body: JSON.stringify({ action, rejectionReason })
+    });
+    return handleResponse(res);
+  },
+
   updateAppointment: async (id, data) => {
     const res = await fetch(`/appointment/${id}`, {
       method: 'PUT',
@@ -337,10 +378,110 @@ export const appointmentService = {
     return handleResponse(res);
   },
 
-  cancelAppointment: async (id) => {
+  cancelAppointment: async (id, reason = '') => {
     const res = await fetch(`/appointment/${id}/cancel`, {
       method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getAuthHeaders()
+      },
+      body: JSON.stringify({ reason })
+    });
+    return handleResponse(res);
+  },
+
+  createPaymentOrder: async (id) => {
+    const res = await fetch(`/appointment/${id}/payment/create-order`, {
+      method: 'POST',
       headers: { ...getAuthHeaders() }
+    });
+    return handleResponse(res);
+  },
+
+  authorizeSandboxPayment: async (id, gatewayOrderId) => {
+    const res = await fetch(`/appointment/${id}/payment/authorize-sandbox`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getAuthHeaders()
+      },
+      body: JSON.stringify({ gatewayOrderId })
+    });
+    return handleResponse(res);
+  },
+
+  verifyPayment: async (id, payload) => {
+    const res = await fetch(`/appointment/${id}/payment/verify`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getAuthHeaders()
+      },
+      body: JSON.stringify(payload)
+    });
+    return handleResponse(res);
+  },
+
+  recordPaymentFailure: async (id, gatewayOrderId, reason) => {
+    const res = await fetch(`/appointment/${id}/payment/fail`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getAuthHeaders()
+      },
+      body: JSON.stringify({ gatewayOrderId, reason })
+    });
+    return handleResponse(res);
+  },
+
+  getReceipt: async (id) => {
+    const res = await fetch(`/appointment/${id}/receipt`, {
+      method: 'GET',
+      headers: { ...getAuthHeaders() }
+    });
+    return handleResponse(res);
+  },
+
+  selectPayAtClinic: async (id) => {
+    const res = await fetch(`/appointment/${id}/payment/pay-at-clinic`, {
+      method: 'POST',
+      headers: { ...getAuthHeaders() }
+    });
+    return handleResponse(res);
+  },
+
+  collectClinicPayment: async (id, payload) => {
+    const res = await fetch(`/appointment/${id}/payment/collect-clinic`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getAuthHeaders()
+      },
+      body: JSON.stringify(payload)
+    });
+    return handleResponse(res);
+  },
+
+  getAdminOverview: async (filters = {}) => {
+    const params = new URLSearchParams();
+    Object.entries(filters).forEach(([k, v]) => {
+      if (v) params.append(k, v);
+    });
+    const res = await fetch(`/appointment/admin/overview?${params.toString()}`, {
+      method: 'GET',
+      headers: { ...getAuthHeaders() }
+    });
+    return handleResponse(res);
+  },
+
+  processRefund: async (id, payload) => {
+    const res = await fetch(`/appointment/${id}/payment/refund`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getAuthHeaders()
+      },
+      body: JSON.stringify(payload)
     });
     return handleResponse(res);
   }
@@ -475,6 +616,62 @@ export const adminService = {
   getAllAppointments: async () => {
     const res = await fetch('/admin/appointments', {
       method: 'GET',
+      headers: { ...getAuthHeaders() }
+    });
+    return handleResponse(res);
+  },
+
+  getClinicSettings: async () => {
+    const res = await fetch('/clinic-settings', {
+      method: 'GET',
+      headers: { ...getAuthHeaders() }
+    });
+    return handleResponse(res);
+  },
+
+  updateClinicSettings: async (settingsData) => {
+    const res = await fetch('/admin/clinic-settings', {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getAuthHeaders()
+      },
+      body: JSON.stringify(settingsData)
+    });
+    return handleResponse(res);
+  },
+
+  getEmailStatus: async () => {
+    const res = await fetch('/admin/email/status', {
+      method: 'GET',
+      headers: { ...getAuthHeaders() }
+    });
+    return handleResponse(res);
+  },
+
+  getEmailLogs: async (status = 'all', limit = 30) => {
+    const res = await fetch(`/admin/email/logs?status=${encodeURIComponent(status)}&limit=${limit}`, {
+      method: 'GET',
+      headers: { ...getAuthHeaders() }
+    });
+    return handleResponse(res);
+  },
+
+  sendTestEmail: async (to) => {
+    const res = await fetch('/admin/email/test', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getAuthHeaders()
+      },
+      body: JSON.stringify({ to })
+    });
+    return handleResponse(res);
+  },
+
+  retryEmailLog: async (logId) => {
+    const res = await fetch(`/admin/email/retry/${logId}`, {
+      method: 'POST',
       headers: { ...getAuthHeaders() }
     });
     return handleResponse(res);

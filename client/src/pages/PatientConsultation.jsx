@@ -53,7 +53,19 @@ export default function PatientConsultation() {
   
   // Selection & Tabs
   const [selectedPeer, setSelectedPeer] = useState(null);
-  const [activeTab, setActiveTab] = useState('chat'); // chat, book (patient), appointments, prescriptions
+  const [activeTab, setActiveTab] = useState(() => {
+    const params = new URLSearchParams(location.search);
+    const t = params.get('tab');
+    return ['chat', 'book', 'appointments', 'prescriptions'].includes(t) ? t : 'chat';
+  });
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const t = params.get('tab');
+    if (['chat', 'book', 'appointments', 'prescriptions'].includes(t)) {
+      setActiveTab(t);
+    }
+  }, [location.search]);
 
   // Filter & Search State (FR-2)
   const [searchQuery, setSearchQuery] = useState('');
@@ -63,8 +75,20 @@ export default function PatientConsultation() {
   // Booking Form State
   const [bookDate, setBookDate] = useState('');
   const [bookTime, setBookTime] = useState(timeSlots[0]);
+  const [consultationType, setConsultationType] = useState('Video Consultation');
   const [bookNotes, setBookNotes] = useState('');
   const [bookingStatus, setBookingStatus] = useState('');
+  const [bookingError, setBookingError] = useState('');
+  const [bookedSlots, setBookedSlots] = useState([]);
+  const [doctorSlots, setDoctorSlots] = useState(timeSlots);
+  const [isDoctorAvailableOnDate, setIsDoctorAvailableOnDate] = useState(true);
+  const [unavailableReason, setUnavailableReason] = useState('');
+  const [serverFee, setServerFee] = useState(null);
+
+  // Payment & Receipt State
+  const [payingApptId, setPayingApptId] = useState('');
+  const [paymentModal, setPaymentModal] = useState(null);
+  const [receiptModal, setReceiptModal] = useState(null);
 
   // Reschedule Form State (FR-6)
   const [reschedulingApptId, setReschedulingApptId] = useState(null);
@@ -262,36 +286,178 @@ export default function PatientConsultation() {
     }
   };
 
+  useEffect(() => {
+    if (!isDoctorRole && selectedPeer?._id && bookDate) {
+      appointmentService.getBookedSlots(selectedPeer._id, bookDate)
+        .then((res) => {
+          setBookedSlots(res.bookedSlots || []);
+          const slots = res.availableSlots?.length ? res.availableSlots : timeSlots;
+          setDoctorSlots(slots);
+          setIsDoctorAvailableOnDate(res.isAvailableOnDate !== false);
+          if (res.isAvailableOnDate === false) {
+            setUnavailableReason(`Dr. ${selectedPeer.name} is not available on ${res.weekday || 'this day'}.`);
+          } else {
+            setUnavailableReason('');
+            if (res.openSlots?.length && !res.openSlots.includes(bookTime)) {
+              setBookTime(res.openSlots[0]);
+            }
+          }
+          if (res.consultationFee !== undefined) setServerFee(res.consultationFee);
+        })
+        .catch(() => {
+          setBookedSlots([]);
+          setDoctorSlots(timeSlots);
+          setIsDoctorAvailableOnDate(true);
+          setUnavailableReason('');
+        });
+    } else {
+      setBookedSlots([]);
+      setDoctorSlots(timeSlots);
+      setIsDoctorAvailableOnDate(true);
+      setUnavailableReason('');
+    }
+  }, [selectedPeer?._id, bookDate, isDoctorRole]);
+
   const handleBookAppointment = async (e) => {
     e.preventDefault();
-    if (!selectedPeer || !bookDate || !bookTime) {
-      return setBookingStatus('Please configure all slots');
+    if (!selectedPeer || !bookDate || !bookTime || !bookNotes.trim()) {
+      setBookingError('Please select a date, time slot, and enter your consultation reason.');
+      return setBookingStatus('error');
     }
 
     setBookingStatus('submitting');
+    setBookingError('');
     try {
       await appointmentService.bookAppointment({
         doctorId: selectedPeer._id,
         date: bookDate,
         time: bookTime,
-        notes: bookNotes
+        consultationType,
+        reason: bookNotes.trim(),
+        notes: bookNotes.trim()
       });
       setBookingStatus('success');
       setBookNotes('');
-      
-      // Send notification context
-      await notificationService.getNotifications(); // Reload list
-      
+      window.dispatchEvent(new Event('glowtrack_notifications_updated'));
+
       const apptList = await appointmentService.getAppointments();
       setAppointments(apptList);
       setTimeout(() => {
         setBookingStatus('');
         setActiveTab('appointments');
-      }, 1500);
+      }, 1400);
     } catch (error) {
       console.error('Booking error:', error);
+      setBookingError(error.message || 'Error scheduling slot. Please try another slot.');
       setBookingStatus('error');
-      setTimeout(() => setBookingStatus(''), 3000);
+      setTimeout(() => setBookingStatus(''), 4000);
+    }
+  };
+
+  const handlePayNow = async (appt) => {
+    setPayingApptId(appt._id);
+    setApptNotification(null);
+    try {
+      const gatewayOrder = await appointmentService.createPaymentOrder(appt._id);
+      if (gatewayOrder.gateway === 'razorpay' && window.Razorpay) {
+        const rzp = new window.Razorpay({
+          key: gatewayOrder.keyId,
+          amount: Math.round(gatewayOrder.amount * 100),
+          currency: gatewayOrder.currency || 'INR',
+          name: 'GlowTrack Dermatology',
+          description: `Consultation with Dr. ${gatewayOrder.doctorName}`,
+          order_id: gatewayOrder.gatewayOrderId,
+          handler: async (response) => {
+            await appointmentService.verifyPayment(appt._id, {
+              gatewayOrderId: response.razorpay_order_id,
+              gatewayPaymentId: response.razorpay_payment_id,
+              signature: response.razorpay_signature
+            });
+            const apptList = await appointmentService.getAppointments();
+            setAppointments(apptList);
+            window.dispatchEvent(new Event('glowtrack_notifications_updated'));
+            setApptNotification({ type: 'success', message: 'Payment verified! Appointment is now CONFIRMED.' });
+          },
+          theme: { color: '#2563EB' }
+        });
+        rzp.on('payment.failed', async (resp) => {
+          await appointmentService.recordPaymentFailure(appt._id, gatewayOrder.gatewayOrderId, resp.error?.description || 'Payment failed');
+          const apptList = await appointmentService.getAppointments();
+          setAppointments(apptList);
+          setApptNotification({ type: 'error', message: 'Payment failed. You can retry payment anytime.' });
+        });
+        rzp.open();
+      } else {
+        setPaymentModal({ appointment: appt, gatewayOrder });
+      }
+    } catch (err) {
+      setApptNotification({ type: 'error', message: err.message || 'Unable to initiate payment' });
+    } finally {
+      setPayingApptId('');
+    }
+  };
+
+  const handleAuthorizeSandboxPayment = async () => {
+    if (!paymentModal) return;
+    const { appointment, gatewayOrder } = paymentModal;
+    setPayingApptId(appointment._id);
+    try {
+      const signed = await appointmentService.authorizeSandboxPayment(appointment._id, gatewayOrder.gatewayOrderId);
+      await appointmentService.verifyPayment(appointment._id, signed);
+      setPaymentModal(null);
+      const apptList = await appointmentService.getAppointments();
+      setAppointments(apptList);
+      window.dispatchEvent(new Event('glowtrack_notifications_updated'));
+      setApptNotification({ type: 'success', message: 'Payment verified! Appointment is now CONFIRMED.' });
+    } catch (err) {
+      setApptNotification({ type: 'error', message: err.message || 'Payment verification failed' });
+    } finally {
+      setPayingApptId('');
+    }
+  };
+
+  const handleSimulatePaymentFailure = async () => {
+    if (!paymentModal) return;
+    const { appointment, gatewayOrder } = paymentModal;
+    setPayingApptId(appointment._id);
+    try {
+      await appointmentService.recordPaymentFailure(appointment._id, gatewayOrder.gatewayOrderId, 'Payment declined in sandbox');
+      setPaymentModal(null);
+      const apptList = await appointmentService.getAppointments();
+      setAppointments(apptList);
+      setApptNotification({ type: 'error', message: 'Payment failed. Your slot remains APPROVED — click Retry Payment to try again.' });
+    } catch (err) {
+      setApptNotification({ type: 'error', message: err.message || 'Failed to record payment failure' });
+    } finally {
+      setPayingApptId('');
+    }
+  };
+
+  const handleViewReceipt = async (apptId) => {
+    try {
+      const receipt = await appointmentService.getReceipt(apptId);
+      setReceiptModal(receipt);
+    } catch (err) {
+      setApptNotification({ type: 'error', message: err.message || 'Receipt unavailable' });
+    }
+  };
+
+  const handlePayAtClinic = async (appt) => {
+    setPayingApptId(appt._id);
+    setApptNotification(null);
+    try {
+      await appointmentService.selectPayAtClinic(appt._id);
+      const apptList = await appointmentService.getAppointments();
+      setAppointments(apptList);
+      window.dispatchEvent(new Event('glowtrack_notifications_updated'));
+      setApptNotification({
+        type: 'success',
+        message: `Appointment CONFIRMED with Pay at Clinic! Please pay $${(appt.consultationFee ?? 50).toFixed(2)} at the reception desk during your visit.`
+      });
+    } catch (err) {
+      setApptNotification({ type: 'error', message: err.message || 'Unable to select Pay at Clinic' });
+    } finally {
+      setPayingApptId('');
     }
   };
 
@@ -761,14 +927,37 @@ export default function PatientConsultation() {
                     <form onSubmit={handleBookAppointment} className="space-y-4 max-w-md mx-auto w-full pt-4">
                       {bookingStatus === 'success' && (
                         <div className="p-3.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-sm font-bold">
-                          Appointment requested successfully! Redirecting...
+                          Appointment request submitted (PENDING doctor approval). No payment is collected now.
                         </div>
                       )}
                       {bookingStatus === 'error' && (
                         <div className="p-3.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-sm font-bold">
-                          Error scheduling slot. Please try another slot.
+                          {bookingError || 'Error scheduling slot. Please try another slot.'}
                         </div>
                       )}
+
+                      <div className="p-3.5 rounded-xl bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/20 text-xs font-semibold text-blue-800 dark:text-blue-200">
+                        Consultation Fee: <strong>${Number(serverFee ?? getDoctorDetails(selectedPeer).consultationFeeVal).toFixed(2)}</strong> — Payable only after Dr. {selectedPeer.name} approves your request.
+                      </div>
+
+                      {unavailableReason && (
+                        <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 text-xs font-bold text-amber-800 dark:text-amber-300">
+                          {unavailableReason}
+                        </div>
+                      )}
+
+                      <div className="space-y-1.5">
+                        <label className="gt-label">Consultation Type</label>
+                        <select
+                          value={consultationType}
+                          onChange={(e) => setConsultationType(e.target.value)}
+                          className="gt-input py-2.5 text-[15px]"
+                        >
+                          <option value="Video Consultation">Video Consultation</option>
+                          <option value="In-Clinic Visit">In-Clinic Visit</option>
+                          <option value="Audio / Chat Consultation">Audio / Chat Consultation</option>
+                        </select>
+                      </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         {/* Select Date */}
@@ -789,20 +978,27 @@ export default function PatientConsultation() {
                           <label className="gt-label">Select Slot</label>
                           <select
                             value={bookTime}
+                            disabled={!isDoctorAvailableOnDate}
                             onChange={(e) => setBookTime(e.target.value)}
                             className="gt-input py-2.5 text-[15px]"
                           >
-                            {timeSlots.map(slot => (
-                              <option key={slot} value={slot}>{slot}</option>
-                            ))}
+                            {doctorSlots.map(slot => {
+                              const isTaken = bookedSlots.includes(slot);
+                              return (
+                                <option key={slot} value={slot} disabled={isTaken}>
+                                  {slot}{isTaken ? ' (Booked)' : ''}
+                                </option>
+                              );
+                            })}
                           </select>
                         </div>
                       </div>
 
                       {/* Reason Notes */}
                       <div className="space-y-1.5">
-                        <label className="gt-label">Reason / Notes</label>
+                        <label className="gt-label">Reason for Consultation *</label>
                         <textarea
+                          required
                           value={bookNotes}
                           onChange={(e) => setBookNotes(e.target.value)}
                           placeholder="Discuss breakouts, ingredient reactions..."
@@ -814,11 +1010,11 @@ export default function PatientConsultation() {
                       {/* Submit */}
                       <button
                         type="submit"
-                        disabled={bookingStatus === 'submitting'}
-                        className="w-full py-3.5 rounded-xl bg-day-hover hover:bg-violet-700 dark:bg-night-primary text-white dark:text-slate-900 text-base font-bold shadow flex items-center justify-center gap-2 disabled:opacity-50"
+                        disabled={bookingStatus === 'submitting' || !isDoctorAvailableOnDate || bookedSlots.includes(bookTime)}
+                        className="w-full py-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-base font-bold shadow flex items-center justify-center gap-2 disabled:opacity-50"
                       >
                         {bookingStatus === 'submitting' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Calendar className="w-4 h-4" />}
-                        Confirm Appointment Request
+                        Request Appointment (Pay Later)
                       </button>
                     </form>
                   )}
@@ -869,37 +1065,95 @@ export default function PatientConsultation() {
                       {appointments.filter(a => isDoctorRole ? a.patientId?._id === selectedPeer._id : a.doctorId?._id === selectedPeer._id).length > 0 ? (
                         appointments
                           .filter(a => isDoctorRole ? a.patientId?._id === selectedPeer._id : a.doctorId?._id === selectedPeer._id)
-                          .map(appt => (
+                          .map(appt => {
+                            const statusUpper = (appt.status || 'PENDING').toUpperCase();
+                            const payUpper = (appt.paymentStatus || 'NOT_INITIATED').toUpperCase();
+                            const payMethod = (appt.paymentMethod || 'NONE').toUpperCase();
+                            const canSelectPayment = !isDoctorRole && statusUpper === 'APPROVED' && !['PAID', 'PAID_AT_CLINIC'].includes(payUpper);
+                            const isClinicDue = statusUpper === 'CONFIRMED' && payMethod === 'PAY_AT_CLINIC' && payUpper === 'PENDING';
+
+                            return (
                             <div
                               key={appt._id}
                               className="p-4 rounded-2xl bg-day-bg/60 dark:bg-night-bg/30 border border-black/10 dark:border-white/10 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 text-sm"
                             >
-                              <div>
-                                <div className="font-bold text-base text-day-text dark:text-night-text flex items-center gap-2">
-                                  <span>Slot: {new Date(appt.date).toLocaleDateString()} at {appt.time}</span>
+                              <div className="space-y-1">
+                                <div className="font-bold text-base text-day-text dark:text-night-text flex flex-wrap items-center gap-2">
+                                  <span>{new Date(appt.date).toLocaleDateString()} at {appt.time}</span>
                                   <span className={`px-2.5 py-0.5 rounded-full text-xs uppercase font-bold ${
-                                    appt.status === 'completed' ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300' :
-                                    appt.status === 'accepted' ? 'bg-indigo-500/15 text-indigo-800 dark:text-indigo-300' :
-                                    appt.status === 'cancelled' ? 'bg-rose-500/15 text-rose-800 dark:text-rose-300' : 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                                    statusUpper === 'CONFIRMED' || statusUpper === 'COMPLETED' ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300' :
+                                    statusUpper === 'APPROVED' ? 'bg-blue-500/15 text-blue-800 dark:text-blue-300' :
+                                    statusUpper === 'CANCELLED' || statusUpper === 'REJECTED' ? 'bg-rose-500/15 text-rose-800 dark:text-rose-300' :
+                                    'bg-amber-500/15 text-amber-800 dark:text-amber-300'
                                   }`}>
-                                    {appt.status}
+                                    {statusUpper}
+                                  </span>
+                                  <span className={`px-2.5 py-0.5 rounded-full text-[11px] uppercase font-bold ${
+                                    payUpper === 'PAID' || payUpper === 'PAID_AT_CLINIC' ? 'bg-emerald-600 text-white' :
+                                    payUpper === 'FAILED' ? 'bg-rose-600 text-white' :
+                                    payUpper === 'REFUND_PENDING' || payUpper === 'REFUNDED' ? 'bg-amber-600 text-white' :
+                                    'bg-slate-200 dark:bg-white/10 text-gray-700 dark:text-slate-300'
+                                  }`}>
+                                    Payment: {payUpper.replace(/_/g, ' ')}
                                   </span>
                                 </div>
-                                <p className="text-day-text dark:text-night-text mt-1">Reason: "{appt.notes || 'None'}"</p>
-                                <p className="text-xs font-semibold text-gray-600 dark:text-slate-300 mt-0.5">Mode: Secure Digital Video Consultation</p>
+                                <p className="text-day-text dark:text-night-text">Reason: "{appt.reason || appt.notes || 'None'}"</p>
+                                <p className="text-xs font-semibold text-gray-600 dark:text-slate-300">
+                                  {appt.consultationType || 'Video Consultation'} · Fee: ${(appt.consultationFee ?? 50).toFixed(2)}
+                                  {payMethod !== 'NONE' ? ` · Method: ${payMethod.replace(/_/g, ' ')}` : ''}
+                                </p>
+                                {isClinicDue && (
+                                  <p className="text-xs font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 px-2.5 py-1.5 rounded-lg border border-amber-200 dark:border-amber-500/20 mt-1">
+                                    Payment Pending at Clinic: Please pay ${(appt.consultationFee ?? 50).toFixed(2)} (Cash, UPI, or Card) at reception 15 mins before your visit.
+                                  </p>
+                                )}
+                                {statusUpper === 'REJECTED' && appt.rejectionReason && (
+                                  <p className="text-xs font-bold text-rose-600 dark:text-rose-400">
+                                    Rejection Reason: {appt.rejectionReason}
+                                  </p>
+                                )}
                               </div>
 
                               <div className="flex flex-wrap gap-2">
+                                {canSelectPayment && (
+                                  <>
+                                    <button
+                                      onClick={() => handlePayNow(appt)}
+                                      disabled={payingApptId === appt._id}
+                                      className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shadow flex items-center gap-1.5"
+                                    >
+                                      {payingApptId === appt._id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <DollarSign className="w-3.5 h-3.5" />}
+                                      {payUpper === 'FAILED' ? 'Retry Pay Online' : `Pay Online ($${(appt.consultationFee ?? 50).toFixed(2)})`}
+                                    </button>
+                                    <button
+                                      onClick={() => handlePayAtClinic(appt)}
+                                      disabled={payingApptId === appt._id}
+                                      className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold shadow"
+                                    >
+                                      Pay at Clinic
+                                    </button>
+                                  </>
+                                )}
+
+                                {(payUpper === 'PAID' || payUpper === 'PAID_AT_CLINIC') && (
+                                  <button
+                                    onClick={() => handleViewReceipt(appt._id)}
+                                    className="px-3.5 py-2 bg-blue-50 hover:bg-blue-100 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 rounded-lg text-xs font-bold"
+                                  >
+                                    View Receipt
+                                  </button>
+                                )}
+
                                 {/* Doctor Approval Actions */}
-                                {isDoctorRole && appt.status === 'pending' && (
+                                {isDoctorRole && statusUpper === 'PENDING' && (
                                   <button
                                     onClick={() => handleAcceptAppointment(appt._id)}
                                     className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold shadow"
                                   >
-                                    Accept Booking
+                                    Approve
                                   </button>
                                 )}
-                                {isDoctorRole && appt.status === 'accepted' && (
+                                {isDoctorRole && statusUpper === 'CONFIRMED' && (
                                   <button
                                     onClick={() => handleCompleteAppointment(appt._id)}
                                     className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shadow"
@@ -909,7 +1163,7 @@ export default function PatientConsultation() {
                                 )}
 
                                 {/* Reschedule Slots */}
-                                {appt.status !== 'cancelled' && appt.status !== 'completed' && appt.status !== 'rejected' && (
+                                {statusUpper !== 'CANCELLED' && statusUpper !== 'COMPLETED' && statusUpper !== 'REJECTED' && (
                                   <button
                                     onClick={() => { setReschedulingApptId(appt._id); setRescheduleDate(appt.date.split('T')[0]); }}
                                     className="px-3.5 py-2 bg-amber-500/15 border border-amber-500/30 text-amber-800 dark:text-amber-300 rounded-lg text-xs font-bold"
@@ -919,18 +1173,19 @@ export default function PatientConsultation() {
                                 )}
 
                                 {/* Cancellation */}
-                                {appt.status !== 'cancelled' && appt.status !== 'completed' && appt.status !== 'rejected' && (
+                                {statusUpper !== 'CANCELLED' && statusUpper !== 'COMPLETED' && statusUpper !== 'REJECTED' && (
                                   <button
                                     onClick={() => handleCancelAppointment(appt)}
                                     disabled={cancellingAppt}
                                     className="px-3.5 py-2 bg-rose-500/15 border border-rose-500/30 text-rose-700 dark:text-rose-300 rounded-lg text-xs font-bold hover:bg-rose-500/20 disabled:opacity-50 cursor-pointer"
                                   >
-                                    Cancel Appointment
+                                    Cancel
                                   </button>
                                 )}
                               </div>
                             </div>
-                          ))
+                            );
+                          })
                       ) : (
                         <div className="text-center py-20 text-base text-gray-600 dark:text-slate-300">
                           No appointments booked yet.
@@ -1210,6 +1465,86 @@ export default function PatientConsultation() {
         onConfirm={confirmCancelAppointment}
         onClose={() => !cancellingAppt && setCancelTargetAppt(null)}
       />
+
+      {/* Appointment Payment Gateway Modal */}
+      {paymentModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-night-card rounded-3xl max-w-md w-full p-6 border border-slate-200 dark:border-white/10 shadow-2xl space-y-5">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 pb-3">
+              <div>
+                <p className="text-xs font-extrabold uppercase text-blue-600">Consultation Payment</p>
+                <h3 className="text-lg font-extrabold text-gray-900 dark:text-white">
+                  Dr. {paymentModal.gatewayOrder.doctorName}
+                </h3>
+              </div>
+              <span className="text-xl font-black text-emerald-600">
+                ${Number(paymentModal.gatewayOrder.amount).toFixed(2)}
+              </span>
+            </div>
+            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-night-bg text-xs text-gray-700 dark:text-slate-300 space-y-1">
+              <p><strong>Order ID:</strong> {paymentModal.gatewayOrder.gatewayOrderId}</p>
+              <p><strong>Slot:</strong> {paymentModal.appointment.date} at {paymentModal.appointment.time}</p>
+              <p><strong>Verification:</strong> HMAC-SHA256 Server Signature Verification</p>
+            </div>
+            <div className="flex flex-col gap-2.5">
+              <button
+                type="button"
+                disabled={payingApptId === paymentModal.appointment._id}
+                onClick={handleAuthorizeSandboxPayment}
+                className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm"
+              >
+                Authorize & Pay ${Number(paymentModal.gatewayOrder.amount).toFixed(2)}
+              </button>
+              <button
+                type="button"
+                disabled={payingApptId === paymentModal.appointment._id}
+                onClick={handleSimulatePaymentFailure}
+                className="w-full py-2.5 rounded-xl bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 font-bold text-xs"
+              >
+                Simulate Payment Failure (Test Retry)
+              </button>
+              <button
+                type="button"
+                onClick={() => setPaymentModal(null)}
+                className="w-full py-2 rounded-xl text-gray-500 font-bold text-xs"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Payment Receipt Modal */}
+      {receiptModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-night-card rounded-3xl max-w-md w-full p-6 border border-slate-200 dark:border-white/10 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 pb-3">
+              <div>
+                <p className="text-xs font-extrabold uppercase text-emerald-600">Verified Payment Receipt</p>
+                <h3 className="text-lg font-extrabold text-gray-900 dark:text-white">{receiptModal.receiptNumber}</h3>
+              </div>
+              <button onClick={() => setReceiptModal(null)} className="p-1.5 rounded-lg hover:bg-slate-100">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="space-y-2 text-sm text-gray-700 dark:text-slate-300">
+              <p><strong>Patient:</strong> {receiptModal.patient?.name}</p>
+              <p><strong>Doctor:</strong> Dr. {receiptModal.doctor?.name}</p>
+              <p><strong>Slot:</strong> {receiptModal.date} at {receiptModal.time} ({receiptModal.consultationType})</p>
+              <p><strong>Amount Paid:</strong> ${Number(receiptModal.amount).toFixed(2)} ({receiptModal.paymentStatus})</p>
+              <p><strong>Payment ID:</strong> {receiptModal.gatewayPaymentId}</p>
+              <p><strong>Paid At:</strong> {receiptModal.paidAt ? new Date(receiptModal.paidAt).toLocaleString() : 'N/A'}</p>
+            </div>
+            <button
+              onClick={() => window.print()}
+              className="w-full py-2.5 rounded-xl bg-blue-600 text-white font-bold text-sm"
+            >
+              Print Receipt
+            </button>
+          </div>
+        </div>
+      )}
 
     </div>
   );

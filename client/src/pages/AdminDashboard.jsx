@@ -51,6 +51,33 @@ export default function AdminDashboard({ activeTab: initialTab = 'stats' }) {
   const [broadcastType, setBroadcastType] = useState('Announcement');
   const [broadcastStatus, setBroadcastStatus] = useState('');
 
+  // Clinic Settings State
+  const [clinicSettings, setClinicSettings] = useState({
+    clinicName: '',
+    tagline: '',
+    address: '',
+    phone: '',
+    email: '',
+    gstin: '',
+    workingHours: '',
+    paymentDeadlineHours: 24,
+    cancellationWindowHours: 12,
+    cancellationPolicyText: '',
+    emailNotificationsEnabled: true,
+    whatsappNotificationsEnabled: true
+  });
+  const [savingClinicSettings, setSavingClinicSettings] = useState(false);
+  const [clinicSettingsStatus, setClinicSettingsStatus] = useState('');
+
+  // Email Diagnostics & Logs State
+  const [emailStatus, setEmailStatus] = useState(null);
+  const [emailLogs, setEmailLogs] = useState([]);
+  const [emailLogFilter, setEmailLogFilter] = useState('all');
+  const [testEmailRecipient, setTestEmailRecipient] = useState('');
+  const [emailActionMessage, setEmailActionMessage] = useState('');
+  const [sendingTestEmail, setSendingTestEmail] = useState(false);
+  const [retryingLogId, setRetryingLogId] = useState('');
+
   // Edit User Modal State
   const [showEditModal, setShowEditModal] = useState(false);
   const [editingUserId, setEditingUserId] = useState('');
@@ -84,15 +111,21 @@ export default function AdminDashboard({ activeTab: initialTab = 'stats' }) {
       await loadStats();
 
       // Fetch lists
-      const [docsList, patientsList, apptsList] = await Promise.all([
+      const [docsList, patientsList, apptsList, clinicData, emailStat, logsList] = await Promise.all([
         adminService.getDoctors().catch(() => []),
         adminService.getPatients().catch(() => []),
-        adminService.getAllAppointments().catch(() => [])
+        adminService.getAllAppointments().catch(() => []),
+        adminService.getClinicSettings().catch(() => null),
+        adminService.getEmailStatus().catch(() => null),
+        adminService.getEmailLogs(emailLogFilter, 30).catch(() => [])
       ]);
 
       setDoctors(docsList);
       setPatients(patientsList);
       setAllAppointments(apptsList);
+      if (clinicData) setClinicSettings(clinicData);
+      if (emailStat) setEmailStatus(emailStat);
+      if (Array.isArray(logsList)) setEmailLogs(logsList);
     } catch (err) {
       console.error('Error loading administrator databases:', err);
     } finally {
@@ -103,6 +136,47 @@ export default function AdminDashboard({ activeTab: initialTab = 'stats' }) {
   useEffect(() => {
     loadAllData();
   }, [activeTab]);
+
+  const refreshEmailDiagnostics = async (filter = emailLogFilter) => {
+    try {
+      const [stat, logs] = await Promise.all([
+        adminService.getEmailStatus().catch(() => null),
+        adminService.getEmailLogs(filter, 30).catch(() => [])
+      ]);
+      if (stat) setEmailStatus(stat);
+      if (Array.isArray(logs)) setEmailLogs(logs);
+    } catch (err) {
+      console.error('Error refreshing email diagnostics:', err);
+    }
+  };
+
+  const handleSendTestEmail = async () => {
+    setSendingTestEmail(true);
+    setEmailActionMessage('');
+    try {
+      const res = await adminService.sendTestEmail(testEmailRecipient.trim() || undefined);
+      setEmailActionMessage(res.message || 'Test email sent.');
+      await refreshEmailDiagnostics();
+    } catch (err) {
+      setEmailActionMessage(`Test email failed: ${err.message}`);
+    } finally {
+      setSendingTestEmail(false);
+    }
+  };
+
+  const handleRetryEmail = async (logId) => {
+    setRetryingLogId(logId);
+    setEmailActionMessage('');
+    try {
+      const res = await adminService.retryEmailLog(logId);
+      setEmailActionMessage(res.message || 'Retry completed.');
+      await refreshEmailDiagnostics();
+    } catch (err) {
+      setEmailActionMessage(`Retry failed: ${err.message}`);
+    } finally {
+      setRetryingLogId('');
+    }
+  };
 
   const handleUpdateDoctorStatus = async (id, status) => {
     try {
@@ -325,6 +399,12 @@ export default function AdminDashboard({ activeTab: initialTab = 'stats' }) {
           className={`px-4 py-3 rounded-xl transition-all whitespace-nowrap ${activeTab === 'broadcast' ? 'bg-day-primary/15 text-violet-700 dark:bg-night-primary/20 dark:text-night-primary shadow-sm' : 'text-gray-600 dark:text-slate-300 hover:text-day-text dark:hover:text-night-text'}`}
         >
           Broadcast
+        </button>
+        <button
+          onClick={() => { setActiveTab('clinic'); setSearchQuery(''); }}
+          className={`px-4 py-3 rounded-xl transition-all whitespace-nowrap ${activeTab === 'clinic' ? 'bg-day-primary/15 text-violet-700 dark:bg-night-primary/20 dark:text-night-primary shadow-sm' : 'text-gray-600 dark:text-slate-300 hover:text-day-text dark:hover:text-night-text'}`}
+        >
+          Clinic Settings
         </button>
       </div>
 
@@ -731,6 +811,301 @@ export default function AdminDashboard({ activeTab: initialTab = 'stats' }) {
                   Broadcast to Everyone
                 </button>
               </form>
+            </div>
+          )}
+
+          {/* Tab 6: Single-Clinic Settings */}
+          {activeTab === 'clinic' && (
+            <div className="max-w-3xl mx-auto p-6 sm:p-8 rounded-3xl bg-white dark:bg-night-card border border-black/5 shadow-soft space-y-6">
+              <div>
+                <h2 className="text-xl font-bold font-poppins text-day-text dark:text-night-text">Single-Clinic Settings</h2>
+                <p className="text-sm text-gray-600 dark:text-slate-300 mt-1">
+                  Configure clinic branding, invoice details, working hours, payment deadlines, and notification channels.
+                </p>
+              </div>
+
+              {clinicSettingsStatus && (
+                <div className="p-3.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-sm font-bold">
+                  {clinicSettingsStatus}
+                </div>
+              )}
+
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setSavingClinicSettings(true);
+                  setClinicSettingsStatus('');
+                  try {
+                    const res = await adminService.updateClinicSettings(clinicSettings);
+                    if (res.settings) setClinicSettings(res.settings);
+                    setClinicSettingsStatus('Clinic settings saved successfully!');
+                  } catch (err) {
+                    setClinicSettingsStatus(err.message || 'Failed to save clinic settings');
+                  } finally {
+                    setSavingClinicSettings(false);
+                  }
+                }}
+                className="space-y-4"
+              >
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1">
+                    <label className="gt-label">Clinic Name</label>
+                    <input
+                      value={clinicSettings.clinicName || ''}
+                      onChange={(e) => setClinicSettings({ ...clinicSettings, clinicName: e.target.value })}
+                      className="gt-input py-2.5 text-sm"
+                      required
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="gt-label">Tagline</label>
+                    <input
+                      value={clinicSettings.tagline || ''}
+                      onChange={(e) => setClinicSettings({ ...clinicSettings, tagline: e.target.value })}
+                      className="gt-input py-2.5 text-sm"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="gt-label">Clinic Email</label>
+                    <input
+                      type="email"
+                      value={clinicSettings.email || ''}
+                      onChange={(e) => setClinicSettings({ ...clinicSettings, email: e.target.value })}
+                      className="gt-input py-2.5 text-sm"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="gt-label">Contact Phone</label>
+                    <input
+                      value={clinicSettings.phone || ''}
+                      onChange={(e) => setClinicSettings({ ...clinicSettings, phone: e.target.value })}
+                      className="gt-input py-2.5 text-sm"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="gt-label">GSTIN / Tax ID</label>
+                    <input
+                      value={clinicSettings.gstin || ''}
+                      onChange={(e) => setClinicSettings({ ...clinicSettings, gstin: e.target.value })}
+                      className="gt-input py-2.5 text-sm"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="gt-label">Working Hours</label>
+                    <input
+                      value={clinicSettings.workingHours || ''}
+                      onChange={(e) => setClinicSettings({ ...clinicSettings, workingHours: e.target.value })}
+                      className="gt-input py-2.5 text-sm"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="gt-label">Payment Deadline (Hours after approval)</label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="168"
+                      value={clinicSettings.paymentDeadlineHours ?? 24}
+                      onChange={(e) => setClinicSettings({ ...clinicSettings, paymentDeadlineHours: Number(e.target.value) })}
+                      className="gt-input py-2.5 text-sm"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="gt-label">Cancellation Window (Hours before slot)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      max="72"
+                      value={clinicSettings.cancellationWindowHours ?? 12}
+                      onChange={(e) => setClinicSettings({ ...clinicSettings, cancellationWindowHours: Number(e.target.value) })}
+                      className="gt-input py-2.5 text-sm"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="gt-label">Clinic Address</label>
+                  <input
+                    value={clinicSettings.address || ''}
+                    onChange={(e) => setClinicSettings({ ...clinicSettings, address: e.target.value })}
+                    className="gt-input py-2.5 text-sm"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="gt-label">Cancellation Policy</label>
+                  <textarea
+                    rows={2}
+                    value={clinicSettings.cancellationPolicyText || ''}
+                    onChange={(e) => setClinicSettings({ ...clinicSettings, cancellationPolicyText: e.target.value })}
+                    className="gt-input py-2.5 text-sm"
+                  />
+                </div>
+
+                <div className="flex flex-wrap gap-6 pt-1 text-sm font-semibold">
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={clinicSettings.emailNotificationsEnabled !== false}
+                      onChange={(e) => setClinicSettings({ ...clinicSettings, emailNotificationsEnabled: e.target.checked })}
+                      className="w-4 h-4 accent-blue-600"
+                    />
+                    <span>Enable SMTP Email Notifications (when configured)</span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={clinicSettings.whatsappNotificationsEnabled !== false}
+                      onChange={(e) => setClinicSettings({ ...clinicSettings, whatsappNotificationsEnabled: e.target.checked })}
+                      className="w-4 h-4 accent-emerald-600"
+                    />
+                    <span>Enable WhatsApp Notifications (when configured)</span>
+                  </label>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={savingClinicSettings}
+                  className="w-full py-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-base font-bold shadow disabled:opacity-50"
+                >
+                  {savingClinicSettings ? 'Saving Clinic Settings...' : 'Save Clinic Settings'}
+                </button>
+              </form>
+
+              {/* Email Delivery & SMTP Diagnostics */}
+              <div className="pt-6 border-t border-black/10 dark:border-white/10 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-lg font-bold font-poppins text-day-text dark:text-night-text">
+                      Email Delivery &amp; SMTP Diagnostics
+                    </h3>
+                    <p className="text-xs text-gray-500 dark:text-slate-400">
+                      Local Gmail SMTP status, test dispatch, and delivery logs (credentials are never exposed).
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`px-3 py-1 rounded-full text-xs font-bold ${
+                        emailStatus?.smtpVerified
+                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                          : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                      }`}
+                    >
+                      {emailStatus?.smtpVerified
+                        ? `SMTP Connected (${emailStatus.smtpUser || 'configured'})`
+                        : emailStatus?.configured
+                        ? 'SMTP Verification Failed'
+                        : 'SMTP Not Configured'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => refreshEmailDiagnostics()}
+                      className="px-3 py-1.5 rounded-lg text-xs font-bold border border-black/10 dark:border-white/10 hover:bg-black/5 dark:hover:bg-white/5"
+                    >
+                      Refresh
+                    </button>
+                  </div>
+                </div>
+
+                {emailActionMessage && (
+                  <div className="p-3 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-800 dark:text-blue-200 text-xs font-semibold">
+                    {emailActionMessage}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="email"
+                    placeholder="Test recipient email (optional, defaults to EMAIL_USER)"
+                    value={testEmailRecipient}
+                    onChange={(e) => setTestEmailRecipient(e.target.value)}
+                    className="gt-input py-2 text-xs flex-1 min-w-[220px]"
+                  />
+                  <button
+                    type="button"
+                    disabled={sendingTestEmail}
+                    onClick={handleSendTestEmail}
+                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold disabled:opacity-50"
+                  >
+                    {sendingTestEmail ? 'Sending...' : 'Send Test Email'}
+                  </button>
+                  <select
+                    value={emailLogFilter}
+                    onChange={(e) => {
+                      setEmailLogFilter(e.target.value);
+                      refreshEmailDiagnostics(e.target.value);
+                    }}
+                    className="gt-input py-2 text-xs w-auto"
+                  >
+                    <option value="all">All Logs</option>
+                    <option value="sent">Sent</option>
+                    <option value="failed">Failed</option>
+                    <option value="skipped">Skipped</option>
+                  </select>
+                </div>
+
+                <div className="overflow-x-auto rounded-2xl border border-black/10 dark:border-white/10">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-50 dark:bg-night-bg/60 text-gray-600 dark:text-slate-300">
+                      <tr>
+                        <th className="p-3 font-bold">Recipient</th>
+                        <th className="p-3 font-bold">Subject / Template</th>
+                        <th className="p-3 font-bold">Status</th>
+                        <th className="p-3 font-bold">Details / Error</th>
+                        <th className="p-3 font-bold text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-black/5 dark:divide-white/5">
+                      {emailLogs.length === 0 ? (
+                        <tr>
+                          <td colSpan={5} className="p-4 text-center text-gray-500 dark:text-slate-400">
+                            No email logs recorded yet.
+                          </td>
+                        </tr>
+                      ) : (
+                        emailLogs.map((log) => (
+                          <tr key={log._id} className="hover:bg-black/[0.02] dark:hover:bg-white/[0.02]">
+                            <td className="p-3 font-medium text-gray-800 dark:text-slate-200">{log.to}</td>
+                            <td className="p-3">
+                              <div className="font-semibold text-gray-800 dark:text-slate-200">{log.subject}</div>
+                              <div className="text-[11px] text-gray-500 dark:text-slate-400">{log.template}</div>
+                            </td>
+                            <td className="p-3">
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[11px] font-bold uppercase ${
+                                  log.status === 'sent'
+                                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                    : log.status === 'failed'
+                                    ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                                    : 'bg-slate-500/15 text-slate-600 dark:text-slate-300'
+                                }`}
+                              >
+                                {log.status}
+                              </span>
+                            </td>
+                            <td className="p-3 max-w-[240px] truncate text-gray-600 dark:text-slate-300" title={log.error || log.messageId || ''}>
+                              {log.error || log.messageId || '—'}
+                            </td>
+                            <td className="p-3 text-right">
+                              {log.status === 'failed' ? (
+                                <button
+                                  type="button"
+                                  disabled={retryingLogId === log._id}
+                                  onClick={() => handleRetryEmail(log._id)}
+                                  className="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px] disabled:opacity-50"
+                                >
+                                  {retryingLogId === log._id ? 'Retrying...' : 'Retry'}
+                                </button>
+                              ) : (
+                                <span className="text-gray-400">—</span>
+                              )}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </div>
           )}
         </>

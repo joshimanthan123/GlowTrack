@@ -2,6 +2,8 @@ const User = require('../models/User');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { verifyGoogleToken } = require('../config/googleAuth');
+const { sendEmail } = require('../services/emailService');
+const emailTemplates = require('../utils/emailTemplates');
 
 // Helper function to generate JWT
 const generateToken = (id) => {
@@ -52,6 +54,19 @@ const registerUser = async (req, res) => {
     });
 
     if (user) {
+      if (user.email) {
+        const tpl = emailTemplates.welcomePatient({ patientName: user.name, email: user.email });
+        sendEmail({
+          to: user.email,
+          subject: tpl.subject,
+          html: tpl.html,
+          text: tpl.text,
+          template: tpl.template,
+          eventKey: `welcome_${user._id}`,
+          metadata: { userId: user._id.toString(), role: user.role }
+        }).catch((err) => console.error('Welcome email error:', err.message));
+      }
+
       res.status(201).json({
         _id: user.id,
         name: user.name,
@@ -137,7 +152,35 @@ const forgotPassword = async (req, res) => {
       return res.status(404).json({ message: 'No account found with this email' });
     }
 
-    res.json({ message: 'Simulated: Password reset link has been sent to your email.' });
+    const resetToken = jwt.sign(
+      { id: user._id, purpose: 'password_reset' },
+      process.env.JWT_SECRET || 'supersecretglowtracktokenkey123!',
+      { expiresIn: '30m' }
+    );
+    const clientUrl = process.env.CLIENT_URL || 'http://localhost:5173';
+    const resetUrl = `${clientUrl}/reset-password?token=${resetToken}`;
+    const tpl = emailTemplates.passwordReset({
+      name: user.name,
+      resetUrl,
+      expiresInMinutes: 30
+    });
+
+    const emailResult = await sendEmail({
+      to: user.email,
+      subject: tpl.subject,
+      html: tpl.html,
+      text: tpl.text,
+      template: tpl.template,
+      bypassSettings: true,
+      metadata: { userId: user._id.toString() }
+    });
+
+    res.json({
+      message: emailResult.sent
+        ? 'Password reset instructions have been sent to your email.'
+        : 'Simulated: Password reset link has been sent to your email.',
+      emailSent: Boolean(emailResult.sent)
+    });
   } catch (error) {
     console.error('Forgot Password Error:', error.message);
     res.status(500).json({ message: 'Server error during password reset request' });
@@ -179,6 +222,16 @@ const updateUserProfile = async (req, res) => {
     user.skinConcerns = req.body.skinConcerns || user.skinConcerns;
     user.allergies = req.body.allergies || user.allergies;
 
+    if (req.body.emailPreferences && typeof req.body.emailPreferences === 'object') {
+      const currentPrefs = user.emailPreferences || {};
+      user.emailPreferences = {
+        enabled: req.body.emailPreferences.enabled !== undefined ? Boolean(req.body.emailPreferences.enabled) : currentPrefs.enabled !== false,
+        appointments: req.body.emailPreferences.appointments !== undefined ? Boolean(req.body.emailPreferences.appointments) : currentPrefs.appointments !== false,
+        orders: req.body.emailPreferences.orders !== undefined ? Boolean(req.body.emailPreferences.orders) : currentPrefs.orders !== false,
+        prescriptions: req.body.emailPreferences.prescriptions !== undefined ? Boolean(req.body.emailPreferences.prescriptions) : currentPrefs.prescriptions !== false
+      };
+    }
+
     if (req.body.password) {
       const salt = await bcrypt.genSalt(10);
       user.password = await bcrypt.hash(req.body.password, salt);
@@ -198,7 +251,8 @@ const updateUserProfile = async (req, res) => {
       skinGoals: updatedUser.skinGoals,
       skinConcerns: updatedUser.skinConcerns,
       allergies: updatedUser.allergies,
-      walletBalance: updatedUser.walletBalance
+      walletBalance: updatedUser.walletBalance,
+      emailPreferences: updatedUser.emailPreferences
     });
   } catch (error) {
     console.error('Update Profile Error:', error.message);
@@ -273,6 +327,19 @@ const googleAuth = async (req, res) => {
     });
 
     if (user) {
+      if (user.email) {
+        const tpl = emailTemplates.welcomePatient({ patientName: user.name, email: user.email });
+        sendEmail({
+          to: user.email,
+          subject: tpl.subject,
+          html: tpl.html,
+          text: tpl.text,
+          template: tpl.template,
+          eventKey: `welcome_${user._id}`,
+          metadata: { userId: user._id.toString(), role: user.role }
+        }).catch((err) => console.error('Welcome email error:', err.message));
+      }
+
       res.status(201).json({
         _id: user.id,
         name: user.name,

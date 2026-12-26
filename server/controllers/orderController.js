@@ -8,6 +8,9 @@ const User = require('../models/User');
 const DeliveryPartner = require('../models/DeliveryPartner');
 const ReturnRequest = require('../models/ReturnRequest');
 const Refund = require('../models/Refund');
+const ClinicSettings = require('../models/ClinicSettings');
+const emailTemplates = require('../utils/emailTemplates');
+const { sendEmail } = require('../services/emailService');
 const {
   NON_CANCELLABLE_STATUSES,
   LIFECYCLE_MILESTONES,
@@ -332,11 +335,44 @@ const placeOrder = async (req, res) => {
       await Cart.findOneAndUpdate({ userId: req.user.id }, { $set: { items: [] } });
     }
 
+    const placedTpl = emailTemplates.orderPlaced({
+      customerName: req.user.name || address.fullName,
+      orderId: order.orderId,
+      items: order.items,
+      pricing: order.pricing,
+      paymentMethod: order.paymentMethod,
+      paymentStatus: order.paymentStatus,
+      shippingAddress: order.shippingAddress
+    });
+
     await createOrderNotification({
       userId: req.user.id,
       orderId: order.orderId,
-      status: 'Order Placed'
+      status: 'Order Placed',
+      emailTemplate: {
+        ...placedTpl,
+        eventKey: `order_placed_${order.orderId}`
+      }
     });
+
+    if (order.paymentStatus === 'Paid' && req.user.email) {
+      const payTpl = emailTemplates.onlinePaymentSuccess({
+        customerName: req.user.name || address.fullName,
+        referenceId: order.paymentDetails?.gatewayPaymentId || order.orderId,
+        description: `GlowTrack Product Order (${order.orderId})`,
+        amount: order.pricing.totalAmount,
+        paymentMethod: order.paymentMethod === 'WALLET' ? 'GlowTrack Wallet' : 'Online Payment'
+      });
+      sendEmail({
+        to: req.user.email,
+        subject: payTpl.subject,
+        html: payTpl.html,
+        text: payTpl.text,
+        template: payTpl.template,
+        eventKey: `order_payment_${order.orderId}`,
+        metadata: { orderId: order.orderId }
+      }).catch(() => {});
+    }
 
     await notifyAdmins({
       orderId: order.orderId,
@@ -596,17 +632,39 @@ const cancelOrder = async (req, res) => {
         updatedByRole: 'system'
       });
 
+      const refundInitTpl = emailTemplates.orderStatusUpdate({
+        customerName: order.userId?.name || order.shippingAddress?.fullName || 'Customer',
+        orderId: order.orderId,
+        status: 'Refund Initiated',
+        description: `Refund of $${order.pricing.totalAmount.toFixed(2)} has been initiated to ${refundDoc.refundMethod}.`
+      });
+
       await createOrderNotification({
         userId: ownerId,
         orderId: order.orderId,
-        status: 'Refund Initiated'
+        status: 'Refund Initiated',
+        emailTemplate: {
+          ...refundInitTpl,
+          eventKey: `order_status_${order.orderId}_Refund Initiated`
+        }
       });
     }
+
+    const cancelOrderTpl = emailTemplates.orderStatusUpdate({
+      customerName: order.userId?.name || order.shippingAddress?.fullName || 'Customer',
+      orderId: order.orderId,
+      status: 'Cancelled',
+      description: `Your GlowTrack order (${order.orderId}) has been cancelled. Reason: ${reason.trim()}`
+    });
 
     await createOrderNotification({
       userId: ownerId,
       orderId: order.orderId,
-      status: 'Cancelled'
+      status: 'Cancelled',
+      emailTemplate: {
+        ...cancelOrderTpl,
+        eventKey: `order_status_${order.orderId}_Cancelled`
+      }
     });
 
     await notifyAdmins({
@@ -732,13 +790,16 @@ const getInvoice = async (req, res) => {
       return res.status(403).json({ message: 'Not authorized to access this invoice' });
     }
 
+    const clinic = await ClinicSettings.getSingleton();
+
     res.json({
       company: {
-        name: 'GlowTrack Clinical Skincare',
-        tagline: 'Dermatologist-Curated Skincare & Delivery',
-        gstin: '27AABCG1234F1Z5',
-        supportEmail: 'support@glowtrack.clinic',
-        address: 'GlowTrack Wellness Center, Suite 402, Mumbai, MH 400001'
+        name: clinic.clinicName,
+        tagline: clinic.tagline,
+        gstin: clinic.gstin,
+        supportEmail: clinic.email,
+        phone: clinic.phone,
+        address: clinic.address
       },
       invoiceNumber: order.invoiceNumber,
       orderId: order.orderId,
@@ -883,10 +944,24 @@ const updateOrderStatus = async (req, res) => {
     });
 
     const patientId = order.userId?._id || order.userId;
+    const statusTpl = emailTemplates.orderStatusUpdate({
+      customerName: order.userId?.name || order.shippingAddress?.fullName || 'Customer',
+      orderId: order.orderId,
+      status: nextStatus,
+      description: description || `Your GlowTrack order (${order.orderId}) status is now ${nextStatus}.`,
+      courierName: order.courierName || '',
+      trackingNumber: order.trackingNumber || '',
+      trackingUrl: order.trackingUrl || ''
+    });
+
     await createOrderNotification({
       userId: patientId,
       orderId: order.orderId,
-      status: nextStatus
+      status: nextStatus,
+      emailTemplate: {
+        ...statusTpl,
+        eventKey: `order_status_${order.orderId}_${nextStatus}`
+      }
     });
 
     const updatedOrder = await findOrderByIdOrCode(order._id.toString());
@@ -1017,10 +1092,21 @@ const processReturnRequest = async (req, res) => {
         updatedByRole: req.user.role
       });
 
+      const retTpl = emailTemplates.orderStatusUpdate({
+        customerName: order.shippingAddress?.fullName || 'Customer',
+        orderId: order.orderId,
+        status: order.currentStatus,
+        description: `${returnReq.type} request ${status.toLowerCase()}. ${adminNotes}`.trim()
+      });
+
       await createOrderNotification({
         userId: order.userId,
         orderId: order.orderId,
-        status: order.currentStatus
+        status: order.currentStatus,
+        emailTemplate: {
+          ...retTpl,
+          eventKey: `order_status_${order.orderId}_${order.currentStatus}`
+        }
       });
     } else if (status === 'Rejected') {
       await createOrderNotification({
@@ -1105,10 +1191,21 @@ const updateRefundStatus = async (req, res) => {
           updatedByRole: req.user.role
         });
 
+        const refundedTpl = emailTemplates.orderStatusUpdate({
+          customerName: order.shippingAddress?.fullName || 'Customer',
+          orderId: order.orderId,
+          status: 'Refunded',
+          description: `Refund of $${refund.amount.toFixed(2)} completed via ${refund.refundMethod}${gatewayRefundId ? ` (Ref: ${gatewayRefundId})` : ''}.`
+        });
+
         await createOrderNotification({
           userId: order.userId,
           orderId: order.orderId,
-          status: 'Refunded'
+          status: 'Refunded',
+          emailTemplate: {
+            ...refundedTpl,
+            eventKey: `order_status_${order.orderId}_Refunded`
+          }
         });
       }
     }

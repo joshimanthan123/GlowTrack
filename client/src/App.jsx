@@ -4,6 +4,7 @@ import { GoogleOAuthProvider } from '@react-oauth/google';
 import { ThemeProvider } from './components/ThemeProvider';
 import { SplashScreen } from './components/SplashScreen';
 import { Navbar } from './components/Navbar';
+import { PatientLayout } from './components/PatientLayout';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { authService } from './services/api';
 
@@ -29,6 +30,7 @@ import DoctorAppointments from './pages/DoctorAppointments';
 // Admin Pages
 import AdminDashboard from './pages/AdminDashboard';
 import AdminOrders from './pages/AdminOrders';
+import AdminAppointments from './pages/AdminAppointments';
 import ProductDatabase from './pages/ProductDatabase';
 import ProductShop from './pages/ProductShop';
 import CartPage from './pages/CartPage';
@@ -112,6 +114,23 @@ const RootRouter = () => {
   return <LandingPage />;
 };
 
+const AppShell = ({ children }) => {
+  const { user } = useAuth();
+  const location = useLocation();
+  const isAuthPage = ['/login', '/doctor/login', '/admin/login', '/register'].includes(location.pathname);
+
+  if (user?.role === 'patient' && !isAuthPage) {
+    return <PatientLayout>{children}</PatientLayout>;
+  }
+
+  return (
+    <div className="min-h-screen pb-16 md:pb-0 bg-day-bg text-day-text dark:bg-night-bg dark:text-night-text theme-transition">
+      <Navbar />
+      <main className="transition-all duration-300">{children}</main>
+    </div>
+  );
+};
+
 function AppContent() {
   const [showSplash, setShowSplash] = React.useState(() => {
     return !sessionStorage.getItem('glowtrack_splash_viewed');
@@ -128,10 +147,8 @@ function AppContent() {
 
   return (
     <Router>
-      <div className="min-h-screen pb-16 md:pb-0 bg-day-bg text-day-text dark:bg-night-bg dark:text-night-text theme-transition">
-        <Navbar />
-        <main className="transition-all duration-300">
-          <Routes>
+      <AppShell>
+        <Routes>
             {/* Public Auth Routes */}
             <Route path="/login" element={<PatientLogin />} />
             <Route path="/doctor/login" element={<DoctorLogin />} />
@@ -298,6 +315,14 @@ function AppContent() {
                 </ProtectedRoute>
               } 
             />
+            <Route 
+              path="/admin/appointments" 
+              element={
+                <ProtectedRoute allowedRoles={['admin']}>
+                  <AdminAppointments />
+                </ProtectedRoute>
+              } 
+            />
 
             {/* Profile & Settings (Shared) */}
             <Route 
@@ -312,8 +337,7 @@ function AppContent() {
             {/* Catch-all Redirect */}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
-        </main>
-      </div>
+      </AppShell>
     </Router>
   );
 }

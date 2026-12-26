@@ -9,7 +9,13 @@ const {
   getAdminStats,
   deleteUser,
   editUserProfile,
-  getAllAppointments
+  getAllAppointments,
+  getClinicSettings,
+  updateClinicSettings,
+  getEmailStatus,
+  getAdminEmailLogs,
+  sendTestEmail,
+  retryFailedEmail
 } = require('../controllers/adminController');
 const { protect, isAdmin } = require('../middleware/authMiddleware');
 
@@ -23,7 +29,15 @@ router.put('/users/:id', updatePatientStatus);
 router.delete('/users/:id', deleteUser);
 router.put('/users/:id/edit', editUserProfile);
 router.get('/appointments', getAllAppointments);
+router.get('/clinic-settings', getClinicSettings);
+router.put('/clinic-settings', updateClinicSettings);
 router.post('/broadcast', broadcastNotice);
 router.get('/stats', getAdminStats);
+
+// Email diagnostics & testing (Admin only)
+router.get('/email/status', getEmailStatus);
+router.get('/email/logs', getAdminEmailLogs);
+router.post('/email/test', sendTestEmail);
+router.post('/email/retry/:logId', retryFailedEmail);
 
 module.exports = router;

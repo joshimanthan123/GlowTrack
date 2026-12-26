@@ -9,6 +9,7 @@
     "client": "npm run dev --prefix client",
     "dev": "npm run install:all && node -e \"const { spawn } = require('child_process'); spawn('npm', ['run', 'server'], { stdio: 'inherit', shell: true }); spawn('npm', ['run', 'client'], { stdio: 'inherit', shell: true });\""
   },
-  "dependencies": {},
-  "devDependencies": {}
+  "dependencies": {
+    "nodemailer": "^11.3.0"
+  }
 }

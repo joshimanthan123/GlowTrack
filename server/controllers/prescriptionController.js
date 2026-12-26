@@ -1,6 +1,8 @@
 const Prescription = require('../models/Prescription');
 const Product = require('../models/Product');
 const User = require('../models/User');
+const { sendEmail } = require('../services/emailService');
+const emailTemplates = require('../utils/emailTemplates');
 
 // Helper to guess category from product name
 const guessCategory = (name) => {
@@ -74,6 +76,25 @@ const createPrescription = async (req, res) => {
           });
         }
       }
+    }
+
+    if (patient.email) {
+      const doctor = await User.findById(req.user.id).select('name').lean();
+      const tpl = emailTemplates.prescriptionAvailable({
+        patientName: patient.name,
+        doctorName: doctor?.name || 'Your Dermatologist',
+        diagnosis,
+        generalAdvice: generalAdvice || ''
+      });
+      sendEmail({
+        to: patient.email,
+        subject: tpl.subject,
+        html: tpl.html,
+        text: tpl.text,
+        template: tpl.template,
+        eventKey: `prescription_${prescription._id}`,
+        metadata: { prescriptionId: prescription._id.toString(), patientId: patient._id.toString() }
+      }).catch((err) => console.error('Prescription email error:', err.message));
     }
 
     res.status(201).json(prescription);

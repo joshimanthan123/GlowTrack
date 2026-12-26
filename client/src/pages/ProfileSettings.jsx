@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useTheme } from '../components/ThemeProvider';
 import { authService } from '../services/api';
-import { User, Shield, Sparkles, LogOut, Moon, Sun, Monitor, Loader2 } from 'lucide-react';
+import { User, Shield, Sparkles, LogOut, Moon, Sun, Monitor, Loader2, Bell } from 'lucide-react';
 
 const skinTypeOptions = ['Oily', 'Dry', 'Combination', 'Normal', 'Sensitive'];
 const goalOptions = [
@@ -17,12 +17,44 @@ const goalOptions = [
 export default function ProfileSettings() {
   const { themeMode, setThemeMode, resolvedTheme } = useTheme();
   const navigate = useNavigate();
+  const location = useLocation();
+
+  const [notifPrefs, setNotifPrefs] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('gt_notif_prefs') || '{"orders":true,"routines":true,"appointments":true}');
+    } catch {
+      return { orders: true, routines: true, appointments: true };
+    }
+  });
+
+  const toggleNotifPref = (key) => {
+    const next = { ...notifPrefs, [key]: !notifPrefs[key] };
+    setNotifPrefs(next);
+    localStorage.setItem('gt_notif_prefs', JSON.stringify(next));
+  };
+
+  useEffect(() => {
+    const section = new URLSearchParams(location.search).get('section');
+    if (section) {
+      const el = document.getElementById(`settings-${section}`);
+      if (el) {
+        setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
+      }
+    }
+  }, [location.search]);
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [skinType, setSkinType] = useState('Normal');
   const [skinGoals, setSkinGoals] = useState([]);
   const [password, setPassword] = useState('');
+  const [emailPrefs, setEmailPrefs] = useState({
+    enabled: true,
+    appointments: true,
+    orders: true,
+    prescriptions: true
+  });
+  const [savingEmailPrefs, setSavingEmailPrefs] = useState(false);
   
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
@@ -38,6 +70,14 @@ export default function ProfileSettings() {
         setEmail(data.email);
         setSkinType(data.skinType || 'Normal');
         setSkinGoals(data.skinGoals || []);
+        if (data.emailPreferences) {
+          setEmailPrefs({
+            enabled: data.emailPreferences.enabled !== false,
+            appointments: data.emailPreferences.appointments !== false,
+            orders: data.emailPreferences.orders !== false,
+            prescriptions: data.emailPreferences.prescriptions !== false
+          });
+        }
       } catch (err) {
         console.error('Error fetching profile:', err);
         setError('Could not load profile settings');
@@ -85,6 +125,22 @@ export default function ProfileSettings() {
     }
   };
 
+  const handleToggleEmailPref = async (key) => {
+    const next = { ...emailPrefs, [key]: !emailPrefs[key] };
+    setEmailPrefs(next);
+    setSavingEmailPrefs(true);
+    try {
+      await authService.updateProfile({ emailPreferences: next });
+      setSuccess('Email notification preferences saved ✓');
+      setTimeout(() => setSuccess(''), 2500);
+    } catch (err) {
+      setEmailPrefs(emailPrefs);
+      setError(err.message || 'Could not update email preferences');
+    } finally {
+      setSavingEmailPrefs(false);
+    }
+  };
+
   const handleLogout = () => {
     authService.logout();
     navigate('/login');
@@ -105,7 +161,7 @@ export default function ProfileSettings() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         
         {/* Settings Form Card (Left/Mid) */}
-        <div className="lg:col-span-2 p-6 sm:p-8 rounded-3xl bg-white dark:bg-night-card shadow-soft border border-black/5 dark:border-white/5 space-y-6">
+        <div id="settings-profile" className="lg:col-span-2 p-6 sm:p-8 rounded-3xl bg-white dark:bg-night-card shadow-soft border border-black/5 dark:border-white/5 space-y-6">
           <div className="flex items-center gap-3 pb-3 border-b border-black/5 dark:border-white/5">
             <User className="w-5 h-5 text-violet-700 dark:text-night-primary" />
             <h2 className="text-lg sm:text-xl font-bold font-poppins text-day-text dark:text-night-text">Skincare Profile</h2>
@@ -149,9 +205,9 @@ export default function ProfileSettings() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+            <div id="settings-security" className="grid grid-cols-1 sm:grid-cols-2 gap-6">
               {/* Skin Type */}
-              <div className="space-y-1.5">
+              <div id="settings-skin" className="space-y-1.5">
                 <label className="gt-label">Skin Type</label>
                 <select
                   value={skinType}
@@ -221,8 +277,59 @@ export default function ProfileSettings() {
         {/* Theme Settings Override & Session Options (Right Column) */}
         <div className="space-y-6">
           
+          {/* Notification Settings card */}
+          <div id="settings-notifications" className="p-6 rounded-3xl bg-white dark:bg-night-card shadow-soft border border-black/5 dark:border-white/5 space-y-4">
+            <div className="flex items-center gap-2">
+              <Bell className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+              <h2 className="text-lg sm:text-xl font-bold font-poppins text-day-text dark:text-night-text">Notification Settings</h2>
+            </div>
+            <div className="space-y-2.5 text-sm">
+              {[
+                { key: 'orders', label: 'Order & Delivery Updates' },
+                { key: 'routines', label: 'Daily Routine Reminders' },
+                { key: 'appointments', label: 'Doctor Appointment Alerts' }
+              ].map((item) => (
+                <label key={item.key} className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-night-bg cursor-pointer">
+                  <span className="font-semibold text-gray-800 dark:text-slate-200">{item.label}</span>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(notifPrefs[item.key])}
+                    onChange={() => toggleNotifPref(item.key)}
+                    className="w-4 h-4 accent-blue-600"
+                  />
+                </label>
+              ))}
+            </div>
+
+            <div className="pt-3 border-t border-black/5 dark:border-white/5 space-y-2.5 text-sm">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-slate-400">
+                  Email Notifications
+                </span>
+                {savingEmailPrefs && <span className="text-xs text-blue-600 dark:text-blue-400">Saving...</span>}
+              </div>
+              {[
+                { key: 'enabled', label: 'Receive Email Notifications' },
+                { key: 'appointments', label: 'Appointment & Payment Emails' },
+                { key: 'orders', label: 'Order & Shipping Emails' },
+                { key: 'prescriptions', label: 'Prescription Ready Emails' }
+              ].map((item) => (
+                <label key={item.key} className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-night-bg cursor-pointer">
+                  <span className="font-semibold text-gray-800 dark:text-slate-200">{item.label}</span>
+                  <input
+                    type="checkbox"
+                    disabled={savingEmailPrefs}
+                    checked={Boolean(emailPrefs[item.key])}
+                    onChange={() => handleToggleEmailPref(item.key)}
+                    className="w-4 h-4 accent-emerald-600"
+                  />
+                </label>
+              ))}
+            </div>
+          </div>
+
           {/* Theme card */}
-          <div className="p-6 rounded-3xl bg-white dark:bg-night-card shadow-soft border border-black/5 dark:border-white/5 space-y-4">
+          <div id="settings-theme" className="p-6 rounded-3xl bg-white dark:bg-night-card shadow-soft border border-black/5 dark:border-white/5 space-y-4">
             <h2 className="text-lg sm:text-xl font-bold font-poppins text-day-text dark:text-night-text">App Theme</h2>
             <p className="text-sm text-gray-600 dark:text-slate-300">
               By default, GlowTrack automatically shifts modes depending on your local time. Select an option to override.

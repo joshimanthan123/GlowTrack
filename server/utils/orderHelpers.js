@@ -1,5 +1,6 @@
 const Notification = require('../models/Notification');
 const User = require('../models/User');
+const { sendWhatsAppNotification, sendEmailNotification } = require('./clinicNotifier');
 
 const NON_CANCELLABLE_STATUSES = [
   'Shipped',
@@ -149,7 +150,7 @@ const NOTIFICATION_TEMPLATES = {
 /**
  * Creates a persistent in-app notification for an order event.
  */
-const createOrderNotification = async ({ userId, orderId, status, customTitle, customMessage, link }) => {
+const createOrderNotification = async ({ userId, orderId, status, customTitle, customMessage, link, emailTemplate = null, skipEmail = false }) => {
   try {
     const templateFn = NOTIFICATION_TEMPLATES[status];
     const template = templateFn ? templateFn(orderId) : {
@@ -166,6 +167,27 @@ const createOrderNotification = async ({ userId, orderId, status, customTitle, c
       orderId,
       link: link || `/orders/${orderId}/track`
     });
+
+    const recipient = await User.findById(userId).select('email mobileNumber').lean();
+    if (recipient) {
+      if (!skipEmail && recipient.email) {
+        sendEmailNotification({
+          to: recipient.email,
+          subject: emailTemplate?.subject || `GlowTrack: ${customTitle || template.title}`,
+          html: emailTemplate?.html || '',
+          text: emailTemplate?.text || customMessage || template.message,
+          template: emailTemplate?.template || 'order_notification',
+          eventKey: emailTemplate?.eventKey || `order_${orderId}_${status}`,
+          metadata: { orderId, status, userId: String(userId) }
+        }).catch(() => {});
+      }
+      if (recipient.mobileNumber) {
+        sendWhatsAppNotification({
+          to: recipient.mobileNumber,
+          message: `GlowTrack: ${customTitle || template.title}\n${customMessage || template.message}`
+        }).catch(() => {});
+      }
+    }
   } catch (err) {
     console.error('Order Notification Error:', err.message);
   }
