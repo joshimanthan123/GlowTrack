@@ -9,6 +9,7 @@ import {
   StatusBadge
 } from '../components/doctor/DoctorUI';
 import { PrescriptionForm } from '../components/doctor/PrescriptionForm';
+import { PatientSkinJournalPanel } from '../components/doctor/PatientSkinJournalPanel';
 import { Users, AlertTriangle, Calendar, FileText, MessageSquare, Sparkles } from 'lucide-react';
 
 export default function PatientProgress() {
@@ -201,6 +202,7 @@ export default function PatientProgress() {
                 <div className="flex flex-wrap gap-2 text-xs font-bold">
                   {[
                     { id: 'overview', label: 'Skin Profile' },
+                    { id: 'journal', label: 'Skin Journal' },
                     { id: 'consultations', label: `Consultations (${patientAppointments.length})` },
                     { id: 'prescriptions', label: `Prescriptions (${patientPrescriptions.length})` },
                     { id: 'prescribe', label: '+ Issue Prescription' }
@@ -251,6 +253,10 @@ export default function PatientProgress() {
                       </div>
                     </div>
                   </div>
+                )}
+
+                {profileTab === 'journal' && (
+                  <PatientSkinJournalPanel patientId={selectedPatient._id} />
                 )}
 
                 {profileTab === 'consultations' && (

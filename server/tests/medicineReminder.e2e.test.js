@@ -189,7 +189,33 @@ const run = async () => {
     assert.strictEqual(snoozeRes.status, 200);
     assert.strictEqual(snoozeRes.data.reminder.status, 'SNOOZED');
     assert.ok(snoozeRes.data.reminder.snoozedUntil);
-    console.log('PASS 5 & 6: Patient marked medicine Taken, Skipped, and Snoozed');
+
+    const dismissRes = await req('POST', `/medicine-reminders/${rems[3]._id}/action`, {
+      action: 'DISMISSED'
+    }, pat1Token);
+    assert.strictEqual(dismissRes.status, 200);
+    assert.strictEqual(dismissRes.data.reminder.status, 'DISMISSED');
+    console.log('PASS 5 & 6: Patient marked medicine Taken, Skipped, Snoozed, and Dismissed');
+
+    // Sound preferences persistence check
+    const soundPrefRes = await req('PUT', '/medicine-reminders/preferences', {
+      soundEnabled: true,
+      soundVolume: 0.85,
+      defaultSound: 'gentle_piano',
+      periodSounds: {
+        morning: 'morning_birds',
+        afternoon: 'soft_bell',
+        evening: 'gentle_piano',
+        night: 'nature_sound'
+      }
+    }, pat1Token);
+    assert.strictEqual(soundPrefRes.status, 200);
+    assert.strictEqual(soundPrefRes.data.soundEnabled, true);
+    assert.strictEqual(soundPrefRes.data.soundVolume, 0.85);
+    assert.strictEqual(soundPrefRes.data.defaultSound, 'gentle_piano');
+    assert.strictEqual(soundPrefRes.data.periodSounds.morning, 'morning_birds');
+    assert.strictEqual(soundPrefRes.data.periodSounds.night, 'nature_sound');
+    console.log('PASS Sound Preferences: Per-period alarm tones & volume persisted in MongoDB');
 
     // 7. Missed dose & duration completion when time advances 5 days into the future
     const fiveDaysLater = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString();

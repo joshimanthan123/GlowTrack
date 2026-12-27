@@ -45,7 +45,7 @@ const medicationIntakeSchema = new mongoose.Schema({
   },
   action: {
     type: String,
-    enum: ['TAKEN', 'SKIPPED', 'SNOOZED', 'MISSED'],
+    enum: ['TAKEN', 'SKIPPED', 'SNOOZED', 'MISSED', 'DISMISSED'],
     required: true
   },
   recordedAt: {

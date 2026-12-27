@@ -21,7 +21,6 @@ import RoutineTracker from './pages/RoutineTracker';
 import SkinJournal from './pages/SkinJournal';
 import ProductShelf from './pages/ProductShelf';
 import ProgressPhotos from './pages/ProgressPhotos';
-import Analytics from './pages/Analytics';
 import ProfileSettings from './pages/ProfileSettings';
 import PatientConsultation from './pages/PatientConsultation';
 
@@ -291,11 +290,7 @@ function AppContent() {
             />
             <Route 
               path="/analytics" 
-              element={
-                <ProtectedRoute allowedRoles={['patient']}>
-                  <Analytics />
-                </ProtectedRoute>
-              } 
+              element={<Navigate to="/journal#progress" replace />} 
             />
             <Route 
               path="/consultation" 

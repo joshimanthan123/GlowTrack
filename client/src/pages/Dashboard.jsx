@@ -9,6 +9,7 @@ import {
   notificationService,
   orderService
 } from '../services/api';
+import { ReminderSoundSettings } from '../components/ReminderSoundSettings';
 import {
   Sun,
   Moon,
@@ -318,8 +319,8 @@ export default function Dashboard() {
         <section className="bg-white dark:bg-night-card rounded-3xl p-6 border border-slate-200 dark:border-white/10 shadow-sm flex flex-col justify-between space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-extrabold text-gray-900 dark:text-white">Skin Progress</h2>
-            <Link to="/analytics" className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline">
-              Analytics →
+            <Link to="/journal#progress" className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline">
+              Skin Progress →
             </Link>
           </div>
 
@@ -486,7 +487,10 @@ export default function Dashboard() {
         </section>
       </div>
 
-      {/* 4. Compact Notifications Panel */}
+      {/* 4. Reminder Sound Settings */}
+      <ReminderSoundSettings />
+
+      {/* 5. Compact Notifications Panel */}
       <section
         id="notifications"
         className="bg-white dark:bg-night-card rounded-3xl p-6 border border-slate-200 dark:border-white/10 shadow-sm space-y-4"

@@ -80,4 +80,24 @@ const uploadToCloudOrLocal = async (file, req) => {
   };
 };
 
-module.exports = { upload, uploadToCloudOrLocal };
+const deleteFromCloudOrLocal = async (publicId) => {
+  if (!publicId) return;
+  if (isCloudinaryConfigured && !publicId.startsWith('image-') && !publicId.startsWith('images-')) {
+    try {
+      await cloudinary.uploader.destroy(publicId);
+      return;
+    } catch (err) {
+      console.error('Cloudinary delete error:', err.message);
+    }
+  }
+  const localPath = path.join(__dirname, '../uploads', path.basename(publicId));
+  if (fs.existsSync(localPath)) {
+    try {
+      fs.unlinkSync(localPath);
+    } catch (err) {
+      console.error('Local file delete error:', err.message);
+    }
+  }
+};
+
+module.exports = { upload, uploadToCloudOrLocal, deleteFromCloudOrLocal };

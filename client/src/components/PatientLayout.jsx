@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTheme } from './ThemeProvider';
 import { useAuth } from '../context/AuthContext';
 import { authService, cartService, notificationService, medicineReminderService } from '../services/api';
+import { startAlarmLoop, stopAlarm } from '../utils/reminderSoundPlayer';
 import {
   LayoutDashboard,
   Sparkles,
@@ -60,7 +61,7 @@ const PATIENT_NAV_CATEGORIES = [
     items: [
       { label: 'Daily Journal', to: '/journal' },
       { label: 'Progress Photos', to: '/photos' },
-      { label: 'Skin Progress', to: '/analytics' }
+      { label: 'Skin Progress', to: '/journal#progress' }
     ]
   },
   {
@@ -87,15 +88,6 @@ const PATIENT_NAV_CATEGORIES = [
     ]
   },
   {
-    id: 'insights',
-    label: 'Insights',
-    icon: BarChart3,
-    items: [
-      { label: 'Skin Analytics', to: '/analytics' },
-      { label: 'Progress Reports', to: '/analytics?view=reports' }
-    ]
-  },
-  {
     id: 'settings',
     label: 'Settings',
     icon: Settings,
@@ -116,13 +108,15 @@ export const PatientLayout = ({ children }) => {
 
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('gt_sidebar_collapsed') === 'true');
   const notifiedBrowserIdsRef = useRef(new Set());
+  const [activeAlarm, setActiveAlarm] = useState(null);
+  const [alarmAutoplayBlocked, setAlarmAutoplayBlocked] = useState(false);
+  const [alarmActing, setAlarmActing] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState({
     dashboard: true,
     skincare: false,
     journal: false,
     shop: true,
     doctor: false,
-    insights: false,
     settings: false
   });
   const [moreOpen, setMoreOpen] = useState(false);
@@ -163,28 +157,73 @@ export const PatientLayout = ({ children }) => {
       try {
         const res = await medicineReminderService.getMyReminders({ dueOnly: true });
         const dueList = res?.reminders || [];
+        const prefs = res?.preferences || {};
         const pushAllowed =
-          res?.preferences?.browserPushEnabled !== false &&
+          prefs.browserPushEnabled !== false &&
           typeof Notification !== 'undefined' &&
           Notification.permission === 'granted';
 
-        if (pushAllowed) {
-          for (const rem of dueList) {
-            if (notifiedBrowserIdsRef.current.has(rem._id)) continue;
-            notifiedBrowserIdsRef.current.add(rem._id);
-            new Notification(`Medicine Reminder: ${rem.medicineName}`, {
-              body: `${rem.dosage ? `${rem.dosage} — ` : ''}${rem.period} dose (${rem.scheduledTimeLabel}). ${rem.instructions || ''}`.trim()
-            });
+        for (const rem of dueList) {
+          if (notifiedBrowserIdsRef.current.has(rem._id)) continue;
+          notifiedBrowserIdsRef.current.add(rem._id);
+
+          const toneId = prefs.periodSounds?.[rem.period] || prefs.defaultSound || 'soft_bell';
+          const volume = typeof prefs.soundVolume === 'number' ? prefs.soundVolume : 0.7;
+
+          setActiveAlarm({ reminder: rem, toneId, volume, snoozeMinutes: prefs.snoozeDefaultMinutes || 15 });
+
+          if (prefs.soundEnabled !== false) {
+            const playRes = await startAlarmLoop(toneId, volume);
+            setAlarmAutoplayBlocked(Boolean(playRes.autoplayBlocked));
           }
+
+          if (pushAllowed) {
+            const title = `Medicine Reminder: ${rem.medicineName}`;
+            const options = {
+              body: `${rem.dosage ? `${rem.dosage} — ` : ''}${rem.period} dose (${rem.scheduledTimeLabel}). ${rem.instructions || ''}`.trim(),
+              tag: `glowtrack-rem-${rem._id}`,
+              data: { url: '/medicine-reminders' }
+            };
+            if ('serviceWorker' in navigator) {
+              navigator.serviceWorker.ready
+                .then((reg) => reg.showNotification(title, options))
+                .catch(() => new Notification(title, options));
+            } else {
+              new Notification(title, options);
+            }
+          }
+          break; // Show one active alarm modal at a time
         }
       } catch {
         // ignore polling errors
       }
     };
     pollDue();
-    const interval = setInterval(pollDue, 30000);
-    return () => clearInterval(interval);
+    const interval = setInterval(pollDue, 20000);
+    return () => {
+      clearInterval(interval);
+      stopAlarm();
+    };
   }, [currentUser?._id, currentUser?.role]);
+
+  const handleAlarmAction = async (action) => {
+    if (!activeAlarm?.reminder?._id) return;
+    setAlarmActing(true);
+    stopAlarm();
+    try {
+      await medicineReminderService.recordAction(activeAlarm.reminder._id, {
+        action,
+        snoozeMinutes: activeAlarm.snoozeMinutes || 15
+      });
+      setActiveAlarm(null);
+      setAlarmAutoplayBlocked(false);
+      window.dispatchEvent(new Event('glowtrack_notifications_updated'));
+    } catch {
+      setActiveAlarm(null);
+    } finally {
+      setAlarmActing(false);
+    }
+  };
 
   useEffect(() => {
     const handleOutside = (e) => {
@@ -579,6 +618,78 @@ export const PatientLayout = ({ children }) => {
             >
               <LogOut className="w-4 h-4" /> Logout
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Active Medicine Reminder Alarm Modal */}
+      {activeAlarm?.reminder && (
+        <div className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-night-card rounded-3xl max-w-md w-full p-6 border-2 border-violet-500 shadow-2xl space-y-4 animate-fade-in-up">
+            <div className="flex items-center justify-between">
+              <span className="px-3 py-1 rounded-full text-xs font-extrabold uppercase bg-violet-500/15 text-violet-700 dark:text-night-primary">
+                Medicine Reminder Due
+              </span>
+              <span className="text-xs font-bold text-gray-500 capitalize">
+                {activeAlarm.reminder.period} · {activeAlarm.reminder.scheduledTimeLabel}
+              </span>
+            </div>
+
+            <div>
+              <h3 className="text-xl font-extrabold text-gray-900 dark:text-white">
+                {activeAlarm.reminder.medicineName}
+              </h3>
+              {activeAlarm.reminder.dosage && (
+                <p className="text-sm font-bold text-violet-700 dark:text-night-primary mt-0.5">
+                  Dosage: {activeAlarm.reminder.dosage}
+                </p>
+              )}
+              {activeAlarm.reminder.instructions && (
+                <p className="text-xs text-gray-600 dark:text-slate-300 mt-1.5 bg-slate-50 dark:bg-night-bg p-3 rounded-xl">
+                  {activeAlarm.reminder.instructions}
+                </p>
+              )}
+            </div>
+
+            {alarmAutoplayBlocked && (
+              <button
+                type="button"
+                onClick={async () => {
+                  const res = await startAlarmLoop(activeAlarm.toneId, activeAlarm.volume);
+                  setAlarmAutoplayBlocked(Boolean(res.autoplayBlocked));
+                }}
+                className="w-full py-2 rounded-xl bg-amber-500/15 text-amber-800 dark:text-amber-300 text-xs font-bold"
+              >
+                Browser blocked autoplay — Click here to play alarm sound
+              </button>
+            )}
+
+            <div className="grid grid-cols-3 gap-2 pt-1">
+              <button
+                type="button"
+                disabled={alarmActing}
+                onClick={() => handleAlarmAction('TAKEN')}
+                className="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
+              >
+                Taken
+              </button>
+              <button
+                type="button"
+                disabled={alarmActing}
+                onClick={() => handleAlarmAction('SNOOZED')}
+                className="py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold"
+              >
+                Snooze ({activeAlarm.snoozeMinutes}m)
+              </button>
+              <button
+                type="button"
+                disabled={alarmActing}
+                onClick={() => handleAlarmAction('DISMISSED')}
+                className="py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-white/10 text-gray-800 dark:text-white text-xs font-bold"
+              >
+                Dismiss
+              </button>
+            </div>
           </div>
         </div>
       )}

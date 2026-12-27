@@ -62,7 +62,7 @@ const medicineReminderSchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: ['PENDING', 'NOTIFIED', 'TAKEN', 'SKIPPED', 'SNOOZED', 'MISSED', 'CANCELLED'],
+    enum: ['PENDING', 'NOTIFIED', 'TAKEN', 'SKIPPED', 'SNOOZED', 'MISSED', 'DISMISSED', 'CANCELLED'],
     default: 'PENDING',
     index: true
   },

@@ -26,8 +26,13 @@ export default function ProgressPhotos() {
       const data = await skinService.getLogs();
       setLogs(data);
       
-      // Filter out entries with images
-      const imagesOnly = data.filter(log => log.imageUrl && log.imageUrl.trim() !== '');
+      // Filter out entries with images (support both imageUrl and photos[])
+      const imagesOnly = (data || [])
+        .map((log) => ({
+          ...log,
+          imageUrl: log.imageUrl || log.photos?.[0]?.url || ''
+        }))
+        .filter((log) => log.imageUrl && log.imageUrl.trim() !== '');
       setPhotoLogs(imagesOnly);
 
       // Auto-set defaults: Before is the oldest photo, After is the newest photo
@@ -162,8 +167,27 @@ export default function ProgressPhotos() {
                           className="w-full h-full object-cover"
                         />
                       )}
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent flex items-end p-2.5 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <span className="text-xs text-white font-bold">{log.date}</span>
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex items-end justify-between gap-1 p-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setBeforeIdx(idx);
+                          }}
+                          className="px-2 py-1 rounded bg-day-hover text-white text-[10px] font-bold"
+                        >
+                          Before
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setAfterIdx(idx);
+                          }}
+                          className="px-2 py-1 rounded bg-pink-600 text-white text-[10px] font-bold"
+                        >
+                          After
+                        </button>
                       </div>
                       {/* Selected Badges */}
                       {beforeIdx === idx && (

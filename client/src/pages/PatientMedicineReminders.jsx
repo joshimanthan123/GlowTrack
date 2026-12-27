@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { medicineReminderService } from '../services/api';
+import { ReminderSoundSettings } from '../components/ReminderSoundSettings';
 import {
   BellRing,
   Clock,
@@ -369,6 +370,9 @@ export default function PatientMedicineReminders() {
           </div>
         </form>
       )}
+
+      {/* Reminder Sound Settings */}
+      <ReminderSoundSettings />
 
       {/* Step 1: Pending Timing Selection Requests */}
       {pendingByPrescription.length > 0 && (

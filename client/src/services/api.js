@@ -8,7 +8,7 @@ const getAuthHeaders = () => {
 
 const handleResponse = async (response) => {
   if (!response.ok) {
-    let errorMessage = 'An error occurred';
+    let errorMessage = `Request failed (${response.status})`;
     try {
       const errData = await response.json();
       errorMessage = errData.message || errorMessage;
@@ -320,8 +320,23 @@ export const routineService = {
 };
 
 export const skinService = {
-  getLogs: async () => {
-    const res = await fetch('/skinlog', {
+  getLogs: async (params = {}) => {
+    const query = new URLSearchParams();
+    if (params.search) query.set('search', params.search);
+    if (params.severity && params.severity !== 'ALL') query.set('severity', params.severity);
+    if (params.condition && params.condition !== 'ALL') query.set('condition', params.condition);
+    if (params.startDate) query.set('startDate', params.startDate);
+    if (params.endDate) query.set('endDate', params.endDate);
+    const qs = query.toString();
+    const res = await fetch(`/skinlog${qs ? `?${qs}` : ''}`, {
+      method: 'GET',
+      headers: { ...getAuthHeaders() }
+    });
+    return handleResponse(res);
+  },
+
+  getLogById: async (id) => {
+    const res = await fetch(`/skinlog/${id}`, {
       method: 'GET',
       headers: { ...getAuthHeaders() }
     });
@@ -341,6 +356,19 @@ export const skinService = {
     return handleResponse(res);
   },
 
+  updateLog: async (id, formData) => {
+    const isMultipart = formData instanceof FormData;
+    const headers = isMultipart ? getAuthHeaders() : { 'Content-Type': 'application/json', ...getAuthHeaders() };
+    const body = isMultipart ? formData : JSON.stringify(formData);
+
+    const res = await fetch(`/skinlog/${id}`, {
+      method: 'PUT',
+      headers,
+      body
+    });
+    return handleResponse(res);
+  },
+
   uploadPhoto: async (formData) => {
     const res = await fetch('/photo', {
       method: 'POST',
@@ -350,10 +378,38 @@ export const skinService = {
     return handleResponse(res);
   },
 
+  deletePhoto: async (logId, photoId) => {
+    const res = await fetch(`/skinlog/${logId}/photos/${photoId}`, {
+      method: 'DELETE',
+      headers: { ...getAuthHeaders() }
+    });
+    return handleResponse(res);
+  },
+
   deleteLog: async (id) => {
     const res = await fetch(`/skinlog/${id}`, {
       method: 'DELETE',
       headers: { ...getAuthHeaders() }
+    });
+    return handleResponse(res);
+  },
+
+  getPatientLogs: async (patientId) => {
+    const res = await fetch(`/skinlog/patient/${patientId}`, {
+      method: 'GET',
+      headers: { ...getAuthHeaders() }
+    });
+    return handleResponse(res);
+  },
+
+  addDoctorObservation: async (logId, note) => {
+    const res = await fetch(`/skinlog/${logId}/observation`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getAuthHeaders()
+      },
+      body: JSON.stringify({ note })
     });
     return handleResponse(res);
   }

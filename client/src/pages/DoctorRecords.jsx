@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { appointmentService, prescriptionService } from '../services/api';
 import { SearchBar, LoadingSpinner, EmptyState, StatusBadge } from '../components/doctor/DoctorUI';
-import { FolderHeart, AlertTriangle, Calendar, FileText, Info } from 'lucide-react';
+import { PatientSkinJournalPanel } from '../components/doctor/PatientSkinJournalPanel';
+import { FolderHeart, AlertTriangle, Calendar, FileText } from 'lucide-react';
 
 export default function DoctorRecords() {
   const [loading, setLoading] = useState(true);
@@ -128,12 +129,12 @@ export default function DoctorRecords() {
                     </div>
                   </div>
 
-                  <div className="p-3.5 rounded-2xl bg-blue-500/5 border border-blue-500/15 text-xs text-blue-800 dark:text-blue-200 flex items-start gap-2">
-                    <Info className="w-4 h-4 shrink-0 mt-0.5" />
-                    <span>
-                      Daily self-logged skin journal photos are currently patient-private on the backend (<code>GET /skinlog</code> returns only the authenticated user&apos;s logs).
-                    </span>
-                  </div>
+                </div>
+
+                {/* Patient Skin Journal & Photos */}
+                <div className="p-6 rounded-3xl bg-white dark:bg-night-card shadow-soft border border-black/5 dark:border-white/5 space-y-4">
+                  <h3 className="gt-card-title">Patient Skin Journal &amp; Photos</h3>
+                  <PatientSkinJournalPanel patientId={activePatient._id} />
                 </div>
 
                 {/* Consultations & Doctor Notes */}

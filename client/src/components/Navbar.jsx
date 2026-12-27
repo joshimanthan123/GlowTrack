@@ -139,7 +139,6 @@ export const Navbar = () => {
       { path: '/journal', label: 'Journal', icon: BookOpen },
       { path: '/products', label: 'Shelf', icon: FlaskConical },
       { path: '/photos', label: 'Photos', icon: Image },
-      { path: '/analytics', label: 'Analytics', icon: BarChart3 },
       { path: '/consultation', label: 'Consult', icon: MessageSquare }
     ];
   };

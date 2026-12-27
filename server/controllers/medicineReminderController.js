@@ -44,8 +44,20 @@ const updatePreferences = async (req, res) => {
       timezone,
       quietHoursEnabled,
       quietHoursStart,
-      quietHoursEnd
+      quietHoursEnd,
+      soundEnabled,
+      soundVolume,
+      defaultSound,
+      periodSounds
     } = req.body;
+
+    const VALID_TONES = NotificationPreferences.VALID_ALARM_TONES || [
+      'gentle_piano',
+      'soft_bell',
+      'nature_sound',
+      'morning_birds',
+      'digital_alarm'
+    ];
 
     const update = {};
     if (typeof inAppEnabled === 'boolean') update.inAppEnabled = inAppEnabled;
@@ -62,6 +74,29 @@ const updatePreferences = async (req, res) => {
     if (typeof quietHoursEnabled === 'boolean') update.quietHoursEnabled = quietHoursEnabled;
     if (quietHoursStart && HHMM_REGEX.test(quietHoursStart)) update.quietHoursStart = quietHoursStart;
     if (quietHoursEnd && HHMM_REGEX.test(quietHoursEnd)) update.quietHoursEnd = quietHoursEnd;
+
+    if (typeof soundEnabled === 'boolean') update.soundEnabled = soundEnabled;
+    if (soundVolume !== undefined && Number.isFinite(Number(soundVolume))) {
+      update.soundVolume = Math.min(1, Math.max(0, Number(soundVolume)));
+    }
+    if (defaultSound && VALID_TONES.includes(defaultSound)) {
+      update.defaultSound = defaultSound;
+    }
+    if (periodSounds && typeof periodSounds === 'object') {
+      const existing = await NotificationPreferences.findOne({ userId: req.user.id }).lean();
+      const merged = {
+        morning: existing?.periodSounds?.morning || 'morning_birds',
+        afternoon: existing?.periodSounds?.afternoon || 'soft_bell',
+        evening: existing?.periodSounds?.evening || 'gentle_piano',
+        night: existing?.periodSounds?.night || 'nature_sound'
+      };
+      for (const period of ['morning', 'afternoon', 'evening', 'night']) {
+        if (periodSounds[period] && VALID_TONES.includes(periodSounds[period])) {
+          merged[period] = periodSounds[period];
+        }
+      }
+      update.periodSounds = merged;
+    }
 
     const prefs = await NotificationPreferences.findOneAndUpdate(
       { userId: req.user.id },
@@ -403,8 +438,8 @@ const recordReminderAction = async (req, res) => {
   try {
     const { action, snoozeMinutes, notes = '' } = req.body;
     const upperAction = String(action || '').toUpperCase();
-    if (!['TAKEN', 'SKIPPED', 'SNOOZED'].includes(upperAction)) {
-      return res.status(400).json({ message: 'Action must be TAKEN, SKIPPED, or SNOOZED' });
+    if (!['TAKEN', 'SKIPPED', 'SNOOZED', 'DISMISSED'].includes(upperAction)) {
+      return res.status(400).json({ message: 'Action must be TAKEN, SKIPPED, SNOOZED, or DISMISSED' });
     }
 
     const reminder = await MedicineReminder.findById(req.params.reminderId);
