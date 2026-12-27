@@ -146,8 +146,8 @@ export const Navbar = () => {
 
   const navItems = getNavItems();
 
-  if (!currentUser || currentUser.role === 'patient' || location.pathname === '/login' || location.pathname === '/register') {
-    return null; // Patient uses PatientLayout sidebar/bottom nav; unauthenticated pages have no navbar
+  if (!currentUser || currentUser.role === 'patient' || ['/login', '/register', '/doctor/login', '/admin/login', '/pharmacy/login'].includes(location.pathname)) {
+    return null; // Patient/Doctor/Admin use their respective layouts; auth pages have no navbar
   }
 
   const toggleTheme = () => {

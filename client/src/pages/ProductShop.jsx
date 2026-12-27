@@ -68,9 +68,9 @@ export default function ProductShop() {
     setTimeout(() => setToast(null), 3000);
   };
 
-  const loadShopData = async () => {
+  const loadShopData = async ({ silent = false } = {}) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const [catalogData, wishlistData, cartData] = await Promise.all([
         productService.getCatalog(),
         productService.getWishlist().catch(() => []),
@@ -79,15 +79,32 @@ export default function ProductShop() {
       setCatalog(catalogData);
       setWishlistIds((wishlistData || []).map((p) => (typeof p === 'string' ? p : p._id)));
       setCart(cartData);
+      setDetailProduct((prev) =>
+        prev ? catalogData.find((p) => p._id === prev._id) || prev : null
+      );
     } catch (err) {
       console.error('Error loading shop:', err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
     loadShopData();
+
+    const handleRefresh = () => {
+      if (document.visibilityState === 'visible') {
+        loadShopData({ silent: true });
+      }
+    };
+    const handleFocus = () => loadShopData({ silent: true });
+
+    window.addEventListener('focus', handleFocus);
+    document.addEventListener('visibilitychange', handleRefresh);
+    return () => {
+      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleRefresh);
+    };
   }, []);
 
   const brands = useMemo(() => {
@@ -358,12 +375,15 @@ export default function ProductShop() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
           {filteredCatalog.map((item) => {
             const isWishlisted = wishlistIds.includes(item._id);
-            const stock = item.stock !== undefined ? item.stock : 50;
-            const outOfStock = stock <= 0;
+            const hasStockQty = typeof item.stockQuantity === 'number' && !item.inventorySetupRequired;
+            const stock = hasStockQty ? item.stockQuantity : 0;
+            const outOfStock = !hasStockQty || stock <= 0;
+            const statusLabel = item.stockStatus === 'Inventory Setup Required' ? 'Out of Stock' : (item.stockStatus || (outOfStock ? 'Out of Stock' : 'In Stock'));
+            const isLowStock = statusLabel === 'Low Stock';
             const price = Number(item.price || 0);
             const mrp = Number(item.mrp && item.mrp > price ? item.mrp : price);
             const discountPct = item.discountPercent || (mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0);
-            const qty = getQty(item._id);
+            const qty = Math.min(getQty(item._id), Math.max(1, stock));
 
             return (
               <div
@@ -430,9 +450,22 @@ export default function ProductShop() {
                         </span>
                       )}
                     </div>
-                    <span className={`text-xs font-bold ${outOfStock ? 'text-rose-600' : 'text-emerald-600 dark:text-emerald-400'}`}>
-                      {outOfStock ? 'Out of Stock' : `${stock} in stock`}
-                    </span>
+                    <div className="flex flex-col items-end gap-0.5">
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                          outOfStock
+                            ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                            : isLowStock
+                            ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                            : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                        }`}
+                      >
+                        {statusLabel}
+                      </span>
+                      <span className="text-[11px] font-semibold text-gray-500 dark:text-slate-400">
+                        {outOfStock ? 'Currently unavailable' : `${stock} available`}
+                      </span>
+                    </div>
                   </div>
                 </div>
 
@@ -531,7 +564,12 @@ export default function ProductShop() {
                   </p>
                   <div className="text-xs text-gray-600 dark:text-slate-400 space-y-1">
                     <p><strong>PAO:</strong> {detailProduct.pao || 12} months after opening</p>
-                    <p><strong>Availability:</strong> {(detailProduct.stock ?? 50) > 0 ? `${detailProduct.stock ?? 50} units in stock` : 'Out of Stock'}</p>
+                    <p>
+                      <strong>Availability:</strong>{' '}
+                      {typeof detailProduct.stockQuantity === 'number' && detailProduct.stockQuantity > 0
+                        ? `${detailProduct.stockStatus || 'In Stock'} (${detailProduct.stockQuantity} units available)`
+                        : 'Out of Stock'}
+                    </p>
                     <p><strong>Delivery:</strong> Free shipping on orders over $50</p>
                   </div>
                 </div>
@@ -542,8 +580,8 @@ export default function ProductShop() {
                       handleAddToCart(detailProduct, false);
                       setDetailProduct(null);
                     }}
-                    disabled={(detailProduct.stock ?? 50) <= 0}
-                    className="flex-1 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 text-white font-bold text-sm"
+                    disabled={typeof detailProduct.stockQuantity !== 'number' || detailProduct.stockQuantity <= 0}
+                    className="flex-1 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 dark:disabled:bg-slate-700 text-white font-bold text-sm"
                   >
                     Add to Cart
                   </button>
@@ -552,8 +590,8 @@ export default function ProductShop() {
                       handleAddToCart(detailProduct, true);
                       setDetailProduct(null);
                     }}
-                    disabled={(detailProduct.stock ?? 50) <= 0}
-                    className="flex-1 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white font-bold text-sm"
+                    disabled={typeof detailProduct.stockQuantity !== 'number' || detailProduct.stockQuantity <= 0}
+                    className="flex-1 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 dark:disabled:bg-slate-700 text-white font-bold text-sm"
                   >
                     Buy Now
                   </button>

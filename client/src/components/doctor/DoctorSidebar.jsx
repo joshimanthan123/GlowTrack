@@ -14,6 +14,7 @@ import {
   PanelLeftOpen,
   Sparkles,
   MessageSquare,
+  BellRing,
   X
 } from 'lucide-react';
 
@@ -23,6 +24,7 @@ export const DOCTOR_NAV_ITEMS = [
   { id: 'patients', label: 'My Patients', to: '/doctor/patients', icon: Users },
   { id: 'records', label: 'Patient Records', to: '/doctor/records', icon: FolderHeart },
   { id: 'prescriptions', label: 'Prescriptions', to: '/doctor/prescriptions', icon: FileText },
+  { id: 'medicine-reminders', label: 'Medicine Reminders', to: '/doctor/medicine-reminders', icon: BellRing },
   { id: 'treatments', label: 'Treatment History', to: '/doctor/treatments', icon: History },
   { id: 'recommendations', label: 'Product Recommendations', to: '/doctor/recommendations', icon: ShoppingBag },
   { id: 'chat', label: 'Consultation Chat', to: '/doctor/chat', icon: MessageSquare },

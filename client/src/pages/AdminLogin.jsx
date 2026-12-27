@@ -14,6 +14,7 @@ import {
   User, 
   Stethoscope, 
   ShieldAlert,
+  Pill,
   CheckCircle,
   AlertCircle
 } from 'lucide-react';
@@ -230,6 +231,13 @@ export default function AdminLogin() {
               className="flex items-center gap-1 text-pink-700 dark:text-night-secondary hover:underline"
             >
               <Stethoscope className="w-4 h-4" /> Doctor
+            </Link>
+            <span className="opacity-50">|</span>
+            <Link 
+              to="/pharmacy/login" 
+              className="flex items-center gap-1 text-emerald-700 dark:text-emerald-400 hover:underline"
+            >
+              <Pill className="w-4 h-4" /> Pharmacy
             </Link>
           </div>
         </div>

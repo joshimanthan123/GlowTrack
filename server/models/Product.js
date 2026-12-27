@@ -60,8 +60,24 @@ const productSchema = new mongoose.Schema({
   },
   stock: {
     type: Number,
-    default: 50,
     min: 0
+  },
+  stockQuantity: {
+    type: Number,
+    min: 0
+  },
+  lowStockThreshold: {
+    type: Number,
+    default: 5,
+    min: 0
+  },
+  isActive: {
+    type: Boolean,
+    default: true
+  },
+  stockUpdatedAt: {
+    type: Date,
+    default: null
   },
   description: {
     type: String,

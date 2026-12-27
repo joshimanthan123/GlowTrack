@@ -3,6 +3,8 @@ const Appointment = require('../models/Appointment');
 const Product = require('../models/Product');
 const Notification = require('../models/Notification');
 const ClinicSettings = require('../models/ClinicSettings');
+const ProductInventoryHistory = require('../models/ProductInventoryHistory');
+const { computeProductStockInfo } = require('../utils/inventoryHelpers');
 const bcrypt = require('bcryptjs');
 const {
   isEmailConfigured,
@@ -517,6 +519,203 @@ const resetReceptionistPassword = async (req, res) => {
   }
 };
 
+// ==================== PHARMACIST MANAGEMENT (ADMIN ONLY) ====================
+
+const getPharmacists = async (req, res) => {
+  try {
+    const list = await User.find({ role: 'pharmacist' }).select('-password').sort({ createdAt: -1 });
+    res.json(list);
+  } catch (error) {
+    console.error('Admin Get Pharmacists Error:', error.message);
+    res.status(500).json({ message: 'Server error retrieving pharmacists' });
+  }
+};
+
+const createPharmacist = async (req, res) => {
+  try {
+    const { name, email, mobileNumber = '', password, profileImage = '', status = 'active' } = req.body;
+    if (!name || !email || !password) {
+      return res.status(400).json({ message: 'Name, email, and password are required' });
+    }
+    if (String(password).length < 6) {
+      return res.status(400).json({ message: 'Password must be at least 6 characters' });
+    }
+    const normalizedEmail = String(email).trim().toLowerCase();
+    const exists = await User.findOne({ email: normalizedEmail });
+    if (exists) {
+      return res.status(400).json({ message: 'An account with this email already exists' });
+    }
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash(password, salt);
+    const pharmacist = await User.create({
+      name: String(name).trim(),
+      email: normalizedEmail,
+      mobileNumber: String(mobileNumber).trim(),
+      password: hashedPassword,
+      profileImage: String(profileImage).trim(),
+      role: 'pharmacist',
+      status: ['active', 'suspended'].includes(status) ? status : 'active',
+      isApproved: true,
+      mustChangePassword: true
+    });
+    const out = pharmacist.toObject();
+    delete out.password;
+    res.status(201).json(out);
+  } catch (error) {
+    console.error('Admin Create Pharmacist Error:', error.message);
+    res.status(500).json({ message: error.message || 'Server error creating pharmacist' });
+  }
+};
+
+const updatePharmacist = async (req, res) => {
+  try {
+    const pharmacist = await User.findOne({ _id: req.params.id, role: 'pharmacist' });
+    if (!pharmacist) {
+      return res.status(404).json({ message: 'Pharmacist not found' });
+    }
+    const { name, email, mobileNumber, profileImage, status } = req.body;
+    if (name !== undefined) pharmacist.name = String(name).trim();
+    if (mobileNumber !== undefined) pharmacist.mobileNumber = String(mobileNumber).trim();
+    if (profileImage !== undefined) pharmacist.profileImage = String(profileImage).trim();
+    if (status !== undefined && ['active', 'suspended'].includes(status)) pharmacist.status = status;
+    if (email !== undefined) {
+      const normalizedEmail = String(email).trim().toLowerCase();
+      if (normalizedEmail !== pharmacist.email) {
+        const dup = await User.findOne({ email: normalizedEmail, _id: { $ne: pharmacist._id } });
+        if (dup) return res.status(400).json({ message: 'Email is already in use' });
+        pharmacist.email = normalizedEmail;
+      }
+    }
+    await pharmacist.save();
+    const out = pharmacist.toObject();
+    delete out.password;
+    res.json(out);
+  } catch (error) {
+    console.error('Admin Update Pharmacist Error:', error.message);
+    res.status(500).json({ message: 'Server error updating pharmacist' });
+  }
+};
+
+const updatePharmacistStatus = async (req, res) => {
+  try {
+    const { status } = req.body;
+    if (!['active', 'suspended'].includes(status)) {
+      return res.status(400).json({ message: 'Status must be active or suspended' });
+    }
+    const pharmacist = await User.findOne({ _id: req.params.id, role: 'pharmacist' });
+    if (!pharmacist) {
+      return res.status(404).json({ message: 'Pharmacist not found' });
+    }
+    pharmacist.status = status;
+    await pharmacist.save();
+    res.json({ message: `Pharmacist status updated to ${status}`, pharmacistId: pharmacist._id, status });
+  } catch (error) {
+    console.error('Admin Update Pharmacist Status Error:', error.message);
+    res.status(500).json({ message: 'Server error updating pharmacist status' });
+  }
+};
+
+const resetPharmacistPassword = async (req, res) => {
+  try {
+    const { newPassword } = req.body;
+    if (!newPassword || String(newPassword).length < 6) {
+      return res.status(400).json({ message: 'New password must be at least 6 characters' });
+    }
+    const pharmacist = await User.findOne({ _id: req.params.id, role: 'pharmacist' });
+    if (!pharmacist) {
+      return res.status(404).json({ message: 'Pharmacist not found' });
+    }
+    const salt = await bcrypt.genSalt(10);
+    pharmacist.password = await bcrypt.hash(String(newPassword), salt);
+    pharmacist.mustChangePassword = true;
+    await pharmacist.save();
+    res.json({ message: 'Pharmacist password reset successfully' });
+  } catch (error) {
+    console.error('Admin Reset Pharmacist Password Error:', error.message);
+    res.status(500).json({ message: 'Server error resetting password' });
+  }
+};
+
+// @desc    Get admin product inventory dashboard & filtered list
+// @route   GET /admin/inventory  |  GET /api/admin/inventory
+// @access  Private (Admin only)
+const getAdminInventory = async (req, res) => {
+  try {
+    const { filter, search } = req.query;
+    const catalogUsers = await User.find({ role: { $in: ['admin', 'doctor'] } }).select('_id');
+    const catalogUserIds = catalogUsers.map(u => u._id);
+
+    const products = await Product.find({
+      userId: { $in: catalogUserIds },
+      status: { $ne: 'Cancelled' }
+    }).sort({ name: 1 });
+
+    const enriched = products.map(computeProductStockInfo);
+
+    const summary = {
+      totalProducts: enriched.length,
+      inStockCount: enriched.filter(p => p.stockStatus === 'In Stock').length,
+      lowStockCount: enriched.filter(p => p.stockStatus === 'Low Stock').length,
+      outOfStockCount: enriched.filter(p => p.stockStatus === 'Out of Stock').length,
+      setupRequiredCount: enriched.filter(p => p.inventorySetupRequired).length,
+      inactiveCount: enriched.filter(p => !p.isActive).length
+    };
+
+    let filtered = enriched;
+    if (filter === 'low_stock') {
+      filtered = filtered.filter(p => p.stockStatus === 'Low Stock');
+    } else if (filter === 'out_of_stock') {
+      filtered = filtered.filter(p => p.stockStatus === 'Out of Stock');
+    } else if (filter === 'setup_required') {
+      filtered = filtered.filter(p => p.inventorySetupRequired);
+    } else if (filter === 'in_stock') {
+      filtered = filtered.filter(p => p.stockStatus === 'In Stock');
+    } else if (filter === 'inactive') {
+      filtered = filtered.filter(p => !p.isActive);
+    }
+
+    if (search && search.trim()) {
+      const q = search.trim().toLowerCase();
+      filtered = filtered.filter(p =>
+        (p.name || '').toLowerCase().includes(q) ||
+        (p.brand || '').toLowerCase().includes(q) ||
+        (p.category || '').toLowerCase().includes(q)
+      );
+    }
+
+    res.json({
+      summary,
+      products: filtered
+    });
+  } catch (error) {
+    console.error('Admin Get Inventory Error:', error.message);
+    res.status(500).json({ message: 'Server error retrieving inventory' });
+  }
+};
+
+// @desc    Get product inventory update history
+// @route   GET /admin/inventory/history  |  GET /api/admin/inventory/history
+// @access  Private (Admin only)
+const getInventoryHistory = async (req, res) => {
+  try {
+    const { productId, actionType, limit = 100 } = req.query;
+    const query = {};
+    if (productId) query.productId = productId;
+    if (actionType && actionType !== 'ALL') query.actionType = actionType;
+
+    const history = await ProductInventoryHistory.find(query)
+      .populate('productId', 'name brand category')
+      .populate('updatedBy', 'name email role')
+      .sort({ createdAt: -1 })
+      .limit(Math.min(500, Math.max(1, parseInt(limit, 10) || 100)));
+
+    res.json(history);
+  } catch (error) {
+    console.error('Admin Get Inventory History Error:', error.message);
+    res.status(500).json({ message: 'Server error retrieving inventory history' });
+  }
+};
+
 module.exports = {
   getDoctors,
   updateDoctorStatus,
@@ -537,5 +736,12 @@ module.exports = {
   createReceptionist,
   updateReceptionist,
   updateReceptionistStatus,
-  resetReceptionistPassword
+  resetReceptionistPassword,
+  getPharmacists,
+  createPharmacist,
+  updatePharmacist,
+  updatePharmacistStatus,
+  resetPharmacistPassword,
+  getAdminInventory,
+  getInventoryHistory
 };

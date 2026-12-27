@@ -27,7 +27,7 @@ const userSchema = new mongoose.Schema({
   },
   role: {
     type: String,
-    enum: ['patient', 'doctor', 'admin', 'receptionist'],
+    enum: ['patient', 'doctor', 'admin', 'receptionist', 'pharmacist'],
     default: 'patient'
   },
   provider: {
@@ -44,6 +44,10 @@ const userSchema = new mongoose.Schema({
     default: function() { return this.role !== 'doctor'; }
   },
   isVerified: {
+    type: Boolean,
+    default: false
+  },
+  mustChangePassword: {
     type: Boolean,
     default: false
   },

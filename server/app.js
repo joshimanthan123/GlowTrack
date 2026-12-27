@@ -28,9 +28,25 @@ app.use('/cart', require('./routes/cartRoutes'));             // Cart management
 app.use('/addresses', require('./routes/addressRoutes'));       // Delivery addresses
 app.use('/orders', require('./routes/orderRoutes'));           // Checkout, Orders, Tracking, Returns, Refunds, Invoice
 app.use('/delivery-partners', require('./routes/deliveryPartnerRoutes')); // Delivery partner management
+app.use('/pharmacy', require('./routes/pharmacyRoutes'));       // Integrated Clinic Pharmacy Management
+app.use('/medicine-reminders', require('./routes/medicineReminderRoutes')); // Smart Medicine Reminder System
+app.use('/api/medicine-reminders', require('./routes/medicineReminderRoutes'));
+
+// RESTful /api aliases reusing the exact same controllers (no duplicate logic)
+const { protect } = require('./middleware/authMiddleware');
+const { authorize } = require('./middleware/roleMiddleware');
+const { upload } = require('./middleware/uploadMiddleware');
+const productController = require('./controllers/productController');
+
+app.get('/api/products', protect, productController.getGlobalCatalog);
+app.get('/api/products/:id', protect, productController.getCatalogProductById);
+app.post('/api/products', protect, authorize('admin', 'doctor'), upload.single('image'), productController.addProduct);
+app.put('/api/products/:id', protect, authorize('admin', 'doctor'), upload.single('image'), productController.updateProduct);
+app.patch('/api/products/:id/stock', protect, authorize('admin', 'doctor'), productController.updateProductStock);
+app.delete('/api/products/:id', protect, authorize('admin', 'doctor'), productController.deleteProduct);
+app.use('/api/admin', require('./routes/adminRoutes'));
 
 // Authenticated single-clinic settings read endpoint
-const { protect } = require('./middleware/authMiddleware');
 const { getClinicSettings } = require('./controllers/adminController');
 app.get('/clinic-settings', protect, getClinicSettings);
 

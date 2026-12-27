@@ -16,6 +16,7 @@ import {
   User, 
   Stethoscope, 
   ShieldAlert,
+  Pill,
   CheckCircle,
   AlertCircle
 } from 'lucide-react';
@@ -32,7 +33,7 @@ export default function PatientLogin() {
   const [isForgotPassword, setIsForgotPassword] = useState(false);
   const [resetEmail, setResetEmail] = useState('');
 
-  const { login, googleLogin } = useAuth();
+  const { login, googleLogin, setUser } = useAuth();
   const { resolvedTheme } = useTheme();
   const navigate = useNavigate();
 
@@ -47,7 +48,12 @@ export default function PatientLogin() {
     setSuccess('');
     
     try {
-      await login({ email, password });
+      const data = await login({ email, password });
+      if (data.role !== 'patient') {
+        authService.logout();
+        setUser(null);
+        return setError('This account is not a Patient account. Please use the Doctor, Admin, or Pharmacy portal below.');
+      }
       navigate('/');
     } catch (err) {
       setError(err.message || 'Invalid credentials');
@@ -82,7 +88,12 @@ export default function PatientLogin() {
 
     try {
       const idToken = credentialResponse.credential;
-      await googleLogin(idToken, 'patient');
+      const data = await googleLogin(idToken, 'patient');
+      if (data.role !== 'patient') {
+        authService.logout();
+        setUser(null);
+        return setError('This account is not a Patient account. Please use the Doctor, Admin, or Pharmacy portal below.');
+      }
       navigate('/');
     } catch (err) {
       setError(err.message || 'Google Authentication failed');
@@ -333,6 +344,13 @@ export default function PatientLogin() {
                 className="flex items-center gap-1 text-rose-600 dark:text-rose-400 hover:underline"
               >
                 <ShieldAlert className="w-4 h-4" /> Admin
+              </Link>
+              <span className="opacity-50">|</span>
+              <Link 
+                to="/pharmacy/login" 
+                className="flex items-center gap-1 text-emerald-700 dark:text-emerald-400 hover:underline"
+              >
+                <Pill className="w-4 h-4" /> Pharmacy
               </Link>
             </div>
           </div>

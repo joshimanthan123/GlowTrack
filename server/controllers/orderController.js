@@ -11,6 +11,7 @@ const Refund = require('../models/Refund');
 const ClinicSettings = require('../models/ClinicSettings');
 const emailTemplates = require('../utils/emailTemplates');
 const { sendEmail } = require('../services/emailService');
+const { recordInventoryHistory } = require('../utils/inventoryHelpers');
 const {
   NON_CANCELLABLE_STATUSES,
   LIFECYCLE_MILESTONES,
@@ -78,14 +79,19 @@ const resolveAndValidateItems = async (userId, directItems = null) => {
     const product = await Product.findOne({
       _id: raw.productId,
       userId: { $in: catalogUserIds },
-      status: { $ne: 'Cancelled' }
+      status: { $ne: 'Cancelled' },
+      isActive: { $ne: false }
     });
 
     if (!product) {
       throw new Error('One or more products in your order are no longer available');
     }
 
-    const availableStock = product.stock !== undefined ? product.stock : 50;
+    if (typeof product.stockQuantity !== 'number') {
+      throw new Error(`${product.name} is currently unavailable (inventory setup required)`);
+    }
+
+    const availableStock = product.stockQuantity;
     if (availableStock < raw.quantity) {
       throw new Error(`Insufficient stock for ${product.name}. Available: ${availableStock}`);
     }
@@ -276,48 +282,95 @@ const placeOrder = async (req, res) => {
     const decremented = [];
     for (const item of validatedItems) {
       const updatedProd = await Product.findOneAndUpdate(
-        { _id: item.productId, stock: { $gte: item.quantity } },
-        { $inc: { stock: -item.quantity } },
+        {
+          _id: item.productId,
+          isActive: { $ne: false },
+          stockQuantity: { $gte: item.quantity }
+        },
+        {
+          $inc: { stockQuantity: -item.quantity, stock: -item.quantity },
+          $set: { stockUpdatedAt: new Date() }
+        },
         { new: true }
       );
       if (!updatedProd) {
         // Rollback previous decrements
         for (const prev of decremented) {
-          await Product.findByIdAndUpdate(prev.productId, { $inc: { stock: prev.quantity } });
+          await Product.findByIdAndUpdate(prev.productId, {
+            $inc: { stockQuantity: prev.quantity, stock: prev.quantity },
+            $set: { stockUpdatedAt: new Date() }
+          });
         }
-        return res.status(400).json({ message: `${item.name} just went out of stock` });
+        if (paymentMethod === 'WALLET') {
+          await User.findByIdAndUpdate(req.user.id, { $inc: { walletBalance: pricing.totalAmount } });
+        }
+        return res.status(400).json({ message: `${item.name} just went out of stock or has insufficient stock` });
       }
-      decremented.push(item);
+      decremented.push({
+        ...item,
+        updatedQuantity: updatedProd.stockQuantity,
+        previousQuantity: updatedProd.stockQuantity + item.quantity
+      });
     }
 
     const { orderId, invoiceNumber } = generateOrderIdentifiers();
     const expectedDeliveryDate = new Date(Date.now() + 4 * 24 * 60 * 60 * 1000);
 
-    const order = await Order.create({
-      orderId,
-      invoiceNumber,
-      userId: req.user.id,
-      items: validatedItems,
-      shippingAddress: {
-        fullName: address.fullName,
-        mobileNumber: address.mobileNumber,
-        houseFlat: address.houseFlat,
-        streetArea: address.streetArea,
-        landmark: address.landmark,
-        city: address.city,
-        state: address.state,
-        pinCode: address.pinCode,
-        deliveryInstructions: address.deliveryInstructions,
-        addressType: address.addressType
-      },
-      pricing,
-      paymentMethod,
-      paymentStatus,
-      paymentDetails: verifiedPaymentDetails,
-      currentStatus: 'Order Placed',
-      expectedDeliveryDate,
-      ...(idempotencyKey ? { idempotencyKey } : {})
-    });
+    let order;
+    try {
+      order = await Order.create({
+        orderId,
+        invoiceNumber,
+        userId: req.user.id,
+        items: validatedItems,
+        shippingAddress: {
+          fullName: address.fullName,
+          mobileNumber: address.mobileNumber,
+          houseFlat: address.houseFlat,
+          streetArea: address.streetArea,
+          landmark: address.landmark,
+          city: address.city,
+          state: address.state,
+          pinCode: address.pinCode,
+          deliveryInstructions: address.deliveryInstructions,
+          addressType: address.addressType
+        },
+        pricing,
+        paymentMethod,
+        paymentStatus,
+        paymentDetails: verifiedPaymentDetails,
+        currentStatus: 'Order Placed',
+        expectedDeliveryDate,
+        ...(idempotencyKey ? { idempotencyKey } : {})
+      });
+    } catch (createErr) {
+      // Rollback stock and wallet if order creation fails
+      for (const prev of decremented) {
+        await Product.findByIdAndUpdate(prev.productId, {
+          $inc: { stockQuantity: prev.quantity, stock: prev.quantity },
+          $set: { stockUpdatedAt: new Date() }
+        });
+      }
+      if (paymentMethod === 'WALLET') {
+        await User.findByIdAndUpdate(req.user.id, { $inc: { walletBalance: pricing.totalAmount } });
+      }
+      throw createErr;
+    }
+
+    // Record inventory history after successful order creation
+    for (const dec of decremented) {
+      await recordInventoryHistory({
+        productId: dec.productId,
+        productName: dec.name,
+        previousQuantity: dec.previousQuantity,
+        updatedQuantity: dec.updatedQuantity,
+        reason: `Order ${order.orderId} placed (${dec.quantity} unit${dec.quantity > 1 ? 's' : ''})`,
+        actionType: 'ORDER_PURCHASE',
+        updatedBy: req.user.id,
+        updatedByRole: req.user.role || 'patient',
+        referenceId: order.orderId
+      });
+    }
 
     await OrderStatusHistory.create({
       order: order._id,
@@ -575,39 +628,68 @@ const cancelOrder = async (req, res) => {
       return res.status(403).json({ message: 'Not authorized to cancel this order' });
     }
 
-    if (NON_CANCELLABLE_STATUSES.includes(order.currentStatus)) {
+    const now = new Date();
+    const cancelledOrder = await Order.findOneAndUpdate(
+      { _id: order._id, currentStatus: { $nin: NON_CANCELLABLE_STATUSES } },
+      {
+        $set: {
+          currentStatus: 'Cancelled',
+          cancellationReason: reason.trim(),
+          cancelledAt: now
+        }
+      },
+      { new: true }
+    );
+
+    if (!cancelledOrder) {
       return res.status(400).json({
         message: `Order cannot be cancelled once it reaches "${order.currentStatus}" stage`
       });
     }
 
-    // Restore stock
-    for (const item of order.items) {
-      await Product.findByIdAndUpdate(item.productId, { $inc: { stock: item.quantity } });
+    // Restore stock exactly once (protected by atomic status transition above)
+    for (const item of cancelledOrder.items) {
+      const restored = await Product.findByIdAndUpdate(
+        item.productId,
+        {
+          $inc: { stockQuantity: item.quantity, stock: item.quantity },
+          $set: { stockUpdatedAt: new Date() }
+        },
+        { new: true }
+      );
+      if (restored) {
+        await recordInventoryHistory({
+          productId: restored._id,
+          productName: restored.name || item.name,
+          previousQuantity: (restored.stockQuantity ?? 0) - item.quantity,
+          updatedQuantity: restored.stockQuantity ?? item.quantity,
+          reason: `Order ${cancelledOrder.orderId} cancelled`,
+          actionType: 'ORDER_CANCEL_RESTORE',
+          updatedBy: req.user.id,
+          updatedByRole: req.user.role || 'patient',
+          referenceId: cancelledOrder.orderId
+        });
+      }
     }
-
-    const now = new Date();
-    order.currentStatus = 'Cancelled';
-    order.cancellationReason = reason.trim();
-    order.cancelledAt = now;
 
     // Handle refund if paid online or via wallet
     let refundDoc = null;
-    if (order.paymentStatus === 'Paid') {
-      order.paymentStatus = 'Refund Initiated';
+    if (cancelledOrder.paymentStatus === 'Paid') {
+      cancelledOrder.paymentStatus = 'Refund Initiated';
+      await cancelledOrder.save();
       refundDoc = await Refund.create({
-        order: order._id,
-        orderId: order.orderId,
+        order: cancelledOrder._id,
+        orderId: cancelledOrder.orderId,
         userId: order.userId._id || order.userId,
-        amount: order.pricing.totalAmount,
-        paymentMethod: order.paymentMethod,
-        refundMethod: order.paymentMethod === 'WALLET' ? 'GlowTrack Wallet' : 'Original Payment Method',
+        amount: cancelledOrder.pricing.totalAmount,
+        paymentMethod: cancelledOrder.paymentMethod,
+        refundMethod: cancelledOrder.paymentMethod === 'WALLET' ? 'GlowTrack Wallet' : 'Original Payment Method',
         status: 'Initiated',
         notes: `Auto-initiated on order cancellation: ${reason.trim()}`
       });
     }
 
-    await order.save();
+    const savedCancelledOrder = await findOrderByIdOrCode(cancelledOrder._id.toString());
 
     await OrderStatusHistory.create({
       order: order._id,
@@ -674,7 +756,7 @@ const cancelOrder = async (req, res) => {
       type: 'Order'
     });
 
-    res.json({ message: 'Order cancelled successfully', order, refund: refundDoc });
+    res.json({ message: 'Order cancelled successfully', order: savedCancelledOrder || cancelledOrder, refund: refundDoc });
   } catch (error) {
     console.error('Cancel Order Error:', error.message);
     res.status(500).json({ message: 'Server error cancelling order' });
@@ -756,7 +838,7 @@ const reorder = async (req, res) => {
     let addedCount = 0;
     for (const item of order.items) {
       const prod = await Product.findById(item.productId);
-      if (prod && prod.status !== 'Cancelled' && (prod.stock === undefined || prod.stock > 0)) {
+      if (prod && prod.status !== 'Cancelled' && prod.isActive !== false && typeof prod.stockQuantity === 'number' && prod.stockQuantity > 0) {
         const existingIdx = cart.items.findIndex((c) => c.productId.toString() === item.productId.toString());
         if (existingIdx > -1) {
           cart.items[existingIdx].quantity += item.quantity;

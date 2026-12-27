@@ -257,6 +257,43 @@ export const productService = {
       body: JSON.stringify({ productId })
     });
     return handleResponse(res);
+  },
+
+  updateStock: async (id, stockData) => {
+    const res = await fetch(`/api/products/${id}/stock`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getAuthHeaders()
+      },
+      body: JSON.stringify(stockData)
+    });
+    return handleResponse(res);
+  },
+
+  getAdminInventory: async (params = {}) => {
+    const query = new URLSearchParams();
+    if (params.filter && params.filter !== 'all') query.set('filter', params.filter);
+    if (params.search) query.set('search', params.search);
+    const qs = query.toString();
+    const res = await fetch(`/api/admin/inventory${qs ? `?${qs}` : ''}`, {
+      method: 'GET',
+      headers: { ...getAuthHeaders() }
+    });
+    return handleResponse(res);
+  },
+
+  getInventoryHistory: async (params = {}) => {
+    const query = new URLSearchParams();
+    if (params.productId) query.set('productId', params.productId);
+    if (params.actionType && params.actionType !== 'ALL') query.set('actionType', params.actionType);
+    if (params.limit) query.set('limit', String(params.limit));
+    const qs = query.toString();
+    const res = await fetch(`/api/admin/inventory/history${qs ? `?${qs}` : ''}`, {
+      method: 'GET',
+      headers: { ...getAuthHeaders() }
+    });
+    return handleResponse(res);
   }
 };
 
@@ -534,6 +571,42 @@ export const prescriptionService = {
       headers: { ...getAuthHeaders() }
     });
     return handleResponse(res);
+  },
+
+  updatePrescription: async (id, data) => {
+    const res = await fetch(`/prescription/${id}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getAuthHeaders()
+      },
+      body: JSON.stringify(data)
+    });
+    return handleResponse(res);
+  },
+
+  cancelPrescription: async (id, reason) => {
+    const res = await fetch(`/prescription/${id}/cancel`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getAuthHeaders()
+      },
+      body: JSON.stringify({ reason })
+    });
+    return handleResponse(res);
+  },
+
+  reviewSubstitution: async (id, decision) => {
+    const res = await fetch(`/prescription/${id}/substitution-review`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getAuthHeaders()
+      },
+      body: JSON.stringify({ decision })
+    });
+    return handleResponse(res);
   }
 };
 
@@ -758,6 +831,173 @@ export const adminService = {
       },
       body: JSON.stringify({ newPassword })
     });
+    return handleResponse(res);
+  },
+
+  getPharmacists: async () => {
+    const res = await fetch('/admin/pharmacists', { method: 'GET', headers: { ...getAuthHeaders() } });
+    return handleResponse(res);
+  },
+  createPharmacist: async (data) => {
+    const res = await fetch('/admin/pharmacists', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+      body: JSON.stringify(data)
+    });
+    return handleResponse(res);
+  },
+  updatePharmacist: async (id, data) => {
+    const res = await fetch(`/admin/pharmacists/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+      body: JSON.stringify(data)
+    });
+    return handleResponse(res);
+  },
+  updatePharmacistStatus: async (id, status) => {
+    const res = await fetch(`/admin/pharmacists/${id}/status`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+      body: JSON.stringify({ status })
+    });
+    return handleResponse(res);
+  },
+  resetPharmacistPassword: async (id, newPassword) => {
+    const res = await fetch(`/admin/pharmacists/${id}/reset-password`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+      body: JSON.stringify({ newPassword })
+    });
+    return handleResponse(res);
+  }
+};
+
+export const pharmacyService = {
+  getMedicines: async (includeArchived = false) => {
+    const res = await fetch(`/pharmacy/medicines?includeArchived=${includeArchived}`, { headers: { ...getAuthHeaders() } });
+    return handleResponse(res);
+  },
+  createMedicine: async (data) => {
+    const res = await fetch('/pharmacy/medicines', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+      body: JSON.stringify(data)
+    });
+    return handleResponse(res);
+  },
+  updateMedicine: async (id, data) => {
+    const res = await fetch(`/pharmacy/medicines/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+      body: JSON.stringify(data)
+    });
+    return handleResponse(res);
+  },
+  archiveMedicine: async (id, isArchived) => {
+    const res = await fetch(`/pharmacy/medicines/${id}/archive`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+      body: JSON.stringify({ isArchived })
+    });
+    return handleResponse(res);
+  },
+  getBatches: async () => {
+    const res = await fetch('/pharmacy/batches', { headers: { ...getAuthHeaders() } });
+    return handleResponse(res);
+  },
+  addBatch: async (data) => {
+    const res = await fetch('/pharmacy/batches', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+      body: JSON.stringify(data)
+    });
+    return handleResponse(res);
+  },
+  adjustBatchStock: async (id, payload) => {
+    const res = await fetch(`/pharmacy/batches/${id}/adjust`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+      body: JSON.stringify(payload)
+    });
+    return handleResponse(res);
+  },
+  getStockMovements: async () => {
+    const res = await fetch('/pharmacy/stock-movements', { headers: { ...getAuthHeaders() } });
+    return handleResponse(res);
+  },
+  getIncomingPrescriptions: async () => {
+    const res = await fetch('/pharmacy/prescriptions', { headers: { ...getAuthHeaders() } });
+    return handleResponse(res);
+  },
+  getPrescriptionDetails: async (id) => {
+    const res = await fetch(`/pharmacy/prescriptions/${id}`, { headers: { ...getAuthHeaders() } });
+    return handleResponse(res);
+  },
+  dispensePrescription: async (id, payload) => {
+    const res = await fetch(`/pharmacy/prescriptions/${id}/dispense`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+      body: JSON.stringify(payload)
+    });
+    return handleResponse(res);
+  },
+  markUnavailable: async (id, payload) => {
+    const res = await fetch(`/pharmacy/prescriptions/${id}/unavailable`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+      body: JSON.stringify(payload)
+    });
+    return handleResponse(res);
+  },
+  requestSubstitution: async (id, payload) => {
+    const res = await fetch(`/pharmacy/prescriptions/${id}/request-substitution`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+      body: JSON.stringify(payload)
+    });
+    return handleResponse(res);
+  },
+  markCollected: async (id) => {
+    const res = await fetch(`/pharmacy/prescriptions/${id}/mark-collected`, {
+      method: 'PATCH',
+      headers: { ...getAuthHeaders() }
+    });
+    return handleResponse(res);
+  },
+  updatePrescriptionStatus: async (id, pharmacyStatus) => {
+    const res = await fetch(`/pharmacy/prescriptions/${id}/status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+      body: JSON.stringify({ pharmacyStatus })
+    });
+    return handleResponse(res);
+  },
+  getBills: async () => {
+    const res = await fetch('/pharmacy/bills', { headers: { ...getAuthHeaders() } });
+    return handleResponse(res);
+  },
+  payBill: async (id, payload) => {
+    const res = await fetch(`/pharmacy/bills/${id}/pay`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+      body: JSON.stringify(payload)
+    });
+    return handleResponse(res);
+  },
+  refundBill: async (id, reason = '') => {
+    const res = await fetch(`/pharmacy/bills/${id}/refund`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+      body: JSON.stringify({ reason })
+    });
+    return handleResponse(res);
+  },
+  getReports: async ({ from = '', to = '' } = {}) => {
+    const params = new URLSearchParams();
+    if (from) params.append('from', from);
+    if (to) params.append('to', to);
+    const qs = params.toString() ? `?${params.toString()}` : '';
+    const res = await fetch(`/pharmacy/reports${qs}`, { headers: { ...getAuthHeaders() } });
     return handleResponse(res);
   }
 };
@@ -1078,6 +1318,93 @@ export const deliveryPartnerService = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
       body: JSON.stringify(payload)
+    });
+    return handleResponse(res);
+  }
+};
+
+export const medicineReminderService = {
+  getPreferences: async () => {
+    const res = await fetch('/medicine-reminders/preferences', {
+      method: 'GET',
+      headers: { ...getAuthHeaders() }
+    });
+    return handleResponse(res);
+  },
+
+  updatePreferences: async (prefs) => {
+    const res = await fetch('/medicine-reminders/preferences', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+      body: JSON.stringify(prefs)
+    });
+    return handleResponse(res);
+  },
+
+  getSchedules: async (params = {}) => {
+    const query = new URLSearchParams();
+    if (params.prescriptionId) query.set('prescriptionId', params.prescriptionId);
+    if (params.status) query.set('status', params.status);
+    const qs = query.toString();
+    const res = await fetch(`/medicine-reminders/schedules${qs ? `?${qs}` : ''}`, {
+      method: 'GET',
+      headers: { ...getAuthHeaders() }
+    });
+    return handleResponse(res);
+  },
+
+  requestTiming: async (prescriptionId) => {
+    const res = await fetch(`/medicine-reminders/prescriptions/${prescriptionId}/request-timing`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...getAuthHeaders() }
+    });
+    return handleResponse(res);
+  },
+
+  submitPatientTimings: async (prescriptionId, payload) => {
+    const res = await fetch(`/medicine-reminders/prescriptions/${prescriptionId}/submit-timings`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+      body: JSON.stringify(payload)
+    });
+    return handleResponse(res);
+  },
+
+  reviewSchedule: async (scheduleId, payload) => {
+    const res = await fetch(`/medicine-reminders/schedules/${scheduleId}/review`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+      body: JSON.stringify(payload)
+    });
+    return handleResponse(res);
+  },
+
+  getMyReminders: async (params = {}) => {
+    const query = new URLSearchParams();
+    if (params.status) query.set('status', params.status);
+    if (params.prescriptionId) query.set('prescriptionId', params.prescriptionId);
+    if (params.dueOnly) query.set('dueOnly', 'true');
+    const qs = query.toString();
+    const res = await fetch(`/medicine-reminders/my${qs ? `?${qs}` : ''}`, {
+      method: 'GET',
+      headers: { ...getAuthHeaders() }
+    });
+    return handleResponse(res);
+  },
+
+  recordAction: async (reminderId, payload) => {
+    const res = await fetch(`/medicine-reminders/${reminderId}/action`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+      body: JSON.stringify(payload)
+    });
+    return handleResponse(res);
+  },
+
+  getDoctorMonitoring: async () => {
+    const res = await fetch('/medicine-reminders/doctor/monitoring', {
+      method: 'GET',
+      headers: { ...getAuthHeaders() }
     });
     return handleResponse(res);
   }

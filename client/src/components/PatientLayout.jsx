@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTheme } from './ThemeProvider';
 import { useAuth } from '../context/AuthContext';
-import { authService, cartService, notificationService } from '../services/api';
+import { authService, cartService, notificationService, medicineReminderService } from '../services/api';
 import {
   LayoutDashboard,
   Sparkles,
@@ -82,6 +82,7 @@ const PATIENT_NAV_CATEGORIES = [
       { label: 'Find Doctor', to: '/consultation?tab=book' },
       { label: 'Appointments', to: '/consultation?tab=appointments' },
       { label: 'Prescriptions', to: '/consultation?tab=prescriptions' },
+      { label: 'Medicine Reminders', to: '/medicine-reminders' },
       { label: 'Consultations Chat', to: '/consultation?tab=chat' }
     ]
   },
@@ -114,6 +115,7 @@ export const PatientLayout = ({ children }) => {
   const navigate = useNavigate();
 
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('gt_sidebar_collapsed') === 'true');
+  const notifiedBrowserIdsRef = useRef(new Set());
   const [expandedGroups, setExpandedGroups] = useState({
     dashboard: true,
     skincare: false,
@@ -154,6 +156,35 @@ export const PatientLayout = ({ children }) => {
       window.removeEventListener('glowtrack_notifications_updated', refresh);
     };
   }, [currentUser?._id, location.pathname]);
+
+  useEffect(() => {
+    if (!currentUser || currentUser.role !== 'patient' || !localStorage.getItem('glowtrack_token')) return;
+    const pollDue = async () => {
+      try {
+        const res = await medicineReminderService.getMyReminders({ dueOnly: true });
+        const dueList = res?.reminders || [];
+        const pushAllowed =
+          res?.preferences?.browserPushEnabled !== false &&
+          typeof Notification !== 'undefined' &&
+          Notification.permission === 'granted';
+
+        if (pushAllowed) {
+          for (const rem of dueList) {
+            if (notifiedBrowserIdsRef.current.has(rem._id)) continue;
+            notifiedBrowserIdsRef.current.add(rem._id);
+            new Notification(`Medicine Reminder: ${rem.medicineName}`, {
+              body: `${rem.dosage ? `${rem.dosage} — ` : ''}${rem.period} dose (${rem.scheduledTimeLabel}). ${rem.instructions || ''}`.trim()
+            });
+          }
+        }
+      } catch {
+        // ignore polling errors
+      }
+    };
+    pollDue();
+    const interval = setInterval(pollDue, 30000);
+    return () => clearInterval(interval);
+  }, [currentUser?._id, currentUser?.role]);
 
   useEffect(() => {
     const handleOutside = (e) => {

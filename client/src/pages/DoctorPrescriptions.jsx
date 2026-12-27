@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { appointmentService, prescriptionService, productService } from '../services/api';
+import { appointmentService, prescriptionService, productService, medicineReminderService } from '../services/api';
 import { PrescriptionForm } from '../components/doctor/PrescriptionForm';
-import { SearchBar, LoadingSpinner, EmptyState } from '../components/doctor/DoctorUI';
-import { FileText, Printer, X } from 'lucide-react';
+import { SearchBar, LoadingSpinner, EmptyState, StatusBadge } from '../components/doctor/DoctorUI';
+import { FileText, Printer, X, Check, Ban, BellRing } from 'lucide-react';
 
 export default function DoctorPrescriptions() {
   const [loading, setLoading] = useState(true);
@@ -106,11 +106,19 @@ export default function DoctorPrescriptions() {
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <div className="font-bold text-sm text-day-text dark:text-night-text">
-                          {rx.patientId?.name || 'Patient'}
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-bold text-sm text-day-text dark:text-night-text">
+                            {rx.patientId?.name || 'Patient'}
+                          </span>
+                          {rx.prescriptionCode && <span className="text-[11px] font-mono text-gray-500">{rx.prescriptionCode}</span>}
+                          <StatusBadge status={rx.status || 'FINALIZED'} />
+                          {rx.pharmacyStatus && <StatusBadge status={rx.pharmacyStatus} prefix="Rx: " />}
+                          {rx.timingStatus && rx.timingStatus !== 'NOT_REQUESTED' && (
+                            <StatusBadge status={rx.timingStatus} prefix="Timing: " />
+                          )}
                         </div>
-                        <div className="text-xs font-semibold text-day-primaryText dark:text-night-primary">
-                          {rx.diagnosis}
+                        <div className="text-xs font-semibold text-day-primaryText dark:text-night-primary mt-0.5">
+                          {rx.diagnosis} (v{rx.version || 1})
                         </div>
                       </div>
                       <span className="text-[11px] text-gray-500 dark:text-slate-400">
@@ -120,14 +128,88 @@ export default function DoctorPrescriptions() {
                     {rx.treatment && (
                       <p className="text-xs text-gray-600 dark:text-slate-300">Plan: {rx.treatment}</p>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => setSelectedRx(rx)}
-                      className="text-xs font-bold text-day-primaryText dark:text-night-primary hover:underline flex items-center gap-1 pt-1"
-                    >
-                      <Printer className="w-3.5 h-3.5" />
-                      View &amp; Print
-                    </button>
+                    {rx.substitutionRequest?.status === 'PENDING' && (
+                      <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs space-y-2">
+                        <div className="font-bold text-amber-800 dark:text-amber-300">
+                          Substitution Requested: {rx.substitutionRequest.suggestedMedicineName}
+                        </div>
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await prescriptionService.reviewSubstitution(rx._id, 'APPROVE');
+                              const fresh = await prescriptionService.getPrescriptions();
+                              setPrescriptions(fresh);
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold flex items-center gap-1"
+                          >
+                            <Check className="w-3 h-3" /> Approve
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await prescriptionService.reviewSubstitution(rx._id, 'REJECT');
+                              const fresh = await prescriptionService.getPrescriptions();
+                              setPrescriptions(fresh);
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-bold flex items-center gap-1"
+                          >
+                            <X className="w-3 h-3" /> Reject
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                    <div className="flex flex-wrap items-center gap-3 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedRx(rx)}
+                        className="text-xs font-bold text-day-primaryText dark:text-night-primary hover:underline flex items-center gap-1"
+                      >
+                        <Printer className="w-3.5 h-3.5" />
+                        View &amp; Print
+                      </button>
+                      {rx.status === 'DRAFT' && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await prescriptionService.updatePrescription(rx._id, { status: 'FINALIZED' });
+                            const fresh = await prescriptionService.getPrescriptions();
+                            setPrescriptions(fresh);
+                          }}
+                          className="text-xs font-bold text-emerald-600 hover:underline"
+                        >
+                          Finalize &amp; Send
+                        </button>
+                      )}
+                      {rx.status === 'FINALIZED' &&
+                        rx.timingStatus === 'NOT_REQUESTED' &&
+                        (rx.items || []).some((i) => i.administrationPeriods?.length > 0) && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await medicineReminderService.requestTiming(rx._id);
+                              const fresh = await prescriptionService.getPrescriptions();
+                              setPrescriptions(fresh);
+                            }}
+                            className="text-xs font-bold text-violet-600 hover:underline flex items-center gap-1"
+                          >
+                            <BellRing className="w-3 h-3" /> Send Timing Request
+                          </button>
+                        )}
+                      {rx.status !== 'CANCELLED' && rx.pharmacyStatus !== 'DISPENSED' && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await prescriptionService.cancelPrescription(rx._id, 'Cancelled by doctor');
+                            const fresh = await prescriptionService.getPrescriptions();
+                            setPrescriptions(fresh);
+                          }}
+                          className="text-xs font-bold text-rose-600 hover:underline flex items-center gap-1"
+                        >
+                          <Ban className="w-3 h-3" /> Cancel
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>

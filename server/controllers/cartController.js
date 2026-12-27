@@ -2,6 +2,7 @@ const Cart = require('../models/Cart');
 const Product = require('../models/Product');
 const User = require('../models/User');
 const { calculateOrderPricing } = require('../utils/orderHelpers');
+const { computeProductStockInfo } = require('../utils/inventoryHelpers');
 
 const buildCartResponse = async (cartDoc) => {
   if (!cartDoc) {
@@ -13,13 +14,15 @@ const buildCartResponse = async (cartDoc) => {
   }
 
   await cartDoc.populate('items.productId');
-  const validItems = cartDoc.items.filter((i) => i.productId && i.productId.status !== 'Cancelled');
+  const validItems = cartDoc.items.filter(
+    (i) => i.productId && i.productId.status !== 'Cancelled' && i.productId.isActive !== false
+  );
 
   const formattedItems = validItems.map((item) => {
-    const p = item.productId;
+    const p = computeProductStockInfo(item.productId);
     const unitPrice = Number(p.price || 0);
     const mrp = Number(p.mrp && p.mrp > unitPrice ? p.mrp : unitPrice);
-    const stock = p.stock !== undefined ? p.stock : 50;
+    const stock = typeof p.stockQuantity === 'number' ? p.stockQuantity : 0;
     return {
       _id: item._id,
       productId: p._id,
@@ -31,6 +34,9 @@ const buildCartResponse = async (cartDoc) => {
       mrp,
       discountPercent: p.discountPercent || (mrp > unitPrice ? Math.round(((mrp - unitPrice) / mrp) * 100) : 0),
       stock,
+      stockQuantity: stock,
+      stockStatus: p.stockStatus,
+      lowStockThreshold: p.lowStockThreshold,
       quantity: item.quantity,
       itemTotal: Math.round(unitPrice * item.quantity * 100) / 100
     };
@@ -78,14 +84,19 @@ const addToCart = async (req, res) => {
     const product = await Product.findOne({
       _id: productId,
       userId: { $in: catalogUserIds },
-      status: { $ne: 'Cancelled' }
+      status: { $ne: 'Cancelled' },
+      isActive: { $ne: false }
     });
 
     if (!product) {
       return res.status(404).json({ message: 'Catalog product not found' });
     }
 
-    const availableStock = product.stock !== undefined ? product.stock : 50;
+    if (typeof product.stockQuantity !== 'number') {
+      return res.status(400).json({ message: `${product.name} is currently unavailable` });
+    }
+
+    const availableStock = product.stockQuantity;
     if (availableStock <= 0) {
       return res.status(400).json({ message: `${product.name} is currently out of stock` });
     }
@@ -139,10 +150,13 @@ const updateCartItem = async (req, res) => {
       cart.items = cart.items.filter((i) => i.productId.toString() !== productId);
     } else {
       const product = await Product.findById(productId);
-      if (!product) {
+      if (!product || product.isActive === false || product.status === 'Cancelled') {
         return res.status(404).json({ message: 'Product not found' });
       }
-      const availableStock = product.stock !== undefined ? product.stock : 50;
+      if (typeof product.stockQuantity !== 'number') {
+        return res.status(400).json({ message: `${product.name} is currently unavailable` });
+      }
+      const availableStock = product.stockQuantity;
       if (qty > availableStock) {
         return res.status(400).json({ message: `Only ${availableStock} unit(s) available in stock` });
       }

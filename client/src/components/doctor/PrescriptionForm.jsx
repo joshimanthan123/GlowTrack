@@ -1,8 +1,24 @@
-import React, { useState } from 'react';
-import { prescriptionService } from '../../services/api';
-import { Plus, Trash2, FileText, Loader2, CheckCircle2 } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { prescriptionService, pharmacyService, appointmentService } from '../../services/api';
+import { Plus, Trash2, FileText, Loader2, CheckCircle2, Save } from 'lucide-react';
 
-const emptyMed = () => ({ name: '', dosage: '', frequency: '', duration: '', instructions: '' });
+const emptyMed = () => ({
+  medicineId: '',
+  medicineName: '',
+  dosage: '',
+  frequency: '',
+  duration: '',
+  quantity: 1,
+  instructions: '',
+  administrationPeriods: []
+});
+
+const PERIOD_OPTIONS = [
+  { id: 'morning', label: 'Morning' },
+  { id: 'afternoon', label: 'Afternoon' },
+  { id: 'evening', label: 'Evening' },
+  { id: 'night', label: 'Night' }
+];
 
 export const PrescriptionForm = ({
   patients = [],
@@ -11,6 +27,9 @@ export const PrescriptionForm = ({
   onCreated
 }) => {
   const [patientId, setPatientId] = useState(initialPatientId || patients[0]?._id || '');
+  const [appointmentId, setAppointmentId] = useState('');
+  const [patientAppts, setPatientAppts] = useState([]);
+  const [pharmacyMeds, setPharmacyMeds] = useState([]);
   const [diagnosis, setDiagnosis] = useState('');
   const [treatment, setTreatment] = useState('');
   const [medRows, setMedRows] = useState([emptyMed()]);
@@ -23,8 +42,42 @@ export const PrescriptionForm = ({
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
+  useEffect(() => {
+    pharmacyService.getMedicines().then((list) => setPharmacyMeds(Array.isArray(list) ? list : [])).catch(() => {});
+    appointmentService.getAppointments().then((appts) => setPatientAppts(Array.isArray(appts) ? appts : [])).catch(() => {});
+  }, []);
+
   const updateMed = (idx, field, val) => {
     setMedRows((prev) => prev.map((row, i) => (i === idx ? { ...row, [field]: val } : row)));
+  };
+
+  const togglePeriod = (idx, periodId) => {
+    setMedRows((prev) =>
+      prev.map((row, i) => {
+        if (i !== idx) return row;
+        const current = Array.isArray(row.administrationPeriods) ? row.administrationPeriods : [];
+        const next = current.includes(periodId)
+          ? current.filter((p) => p !== periodId)
+          : [...current, periodId];
+        return { ...row, administrationPeriods: next };
+      })
+    );
+  };
+
+  const selectCatalogueMed = (idx, medId) => {
+    const found = pharmacyMeds.find((m) => m._id === medId);
+    setMedRows((prev) =>
+      prev.map((row, i) =>
+        i === idx
+          ? {
+              ...row,
+              medicineId: medId,
+              medicineName: found ? found.name : row.medicineName,
+              dosage: found?.strength || row.dosage
+            }
+          : row
+      )
+    );
   };
 
   const addMedRow = () => setMedRows((prev) => [...prev, emptyMed()]);
@@ -39,8 +92,7 @@ export const PrescriptionForm = ({
     }
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const submitWithStatus = async (rxStatus) => {
     setError('');
     setSuccess('');
 
@@ -54,17 +106,18 @@ export const PrescriptionForm = ({
       return;
     }
 
-    const formattedMeds = medRows
-      .filter((m) => m.name.trim())
-      .map((m) => {
-        const parts = [m.name.trim()];
-        if (m.dosage.trim()) parts.push(m.dosage.trim());
-        if (m.frequency.trim()) parts.push(m.frequency.trim());
-        if (m.duration.trim()) parts.push(`for ${m.duration.trim()}`);
-        if (m.instructions.trim()) parts.push(`(${m.instructions.trim()})`);
-        return parts.join(' — ');
-      })
-      .join('\n');
+    const structuredItems = medRows
+      .filter((m) => (m.medicineName || '').trim())
+      .map((m) => ({
+        medicineId: m.medicineId || null,
+        medicineName: m.medicineName.trim(),
+        dosage: m.dosage.trim(),
+        frequency: m.frequency.trim(),
+        duration: m.duration.trim(),
+        quantity: Math.max(1, Number(m.quantity) || 1),
+        instructions: m.instructions.trim(),
+        administrationPeriods: Array.isArray(m.administrationPeriods) ? m.administrationPeriods : []
+      }));
 
     const parseList = (str) =>
       str
@@ -76,18 +129,21 @@ export const PrescriptionForm = ({
     try {
       const created = await prescriptionService.createPrescription({
         patientId: targetPatient,
+        appointmentId: appointmentId || null,
         diagnosis: diagnosis.trim(),
         treatment: treatment.trim(),
         notes: notes.trim(),
-        medicines: formattedMeds,
+        items: structuredItems,
         generalAdvice: generalAdvice.trim(),
         morningRoutine: parseList(morningRoutine),
-        eveningRoutine: parseList(eveningRoutine)
+        eveningRoutine: parseList(eveningRoutine),
+        status: rxStatus
       });
 
-      setSuccess('Prescription issued and saved to patient profile.');
+      setSuccess(rxStatus === 'DRAFT' ? 'Prescription saved as draft.' : 'Prescription finalized and sent to clinic pharmacy.');
       setDiagnosis('');
       setTreatment('');
+      setAppointmentId('');
       setMedRows([emptyMed()]);
       setMorningRoutine('');
       setEveningRoutine('');
@@ -99,6 +155,11 @@ export const PrescriptionForm = ({
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    submitWithStatus('FINALIZED');
   };
 
   return (
@@ -116,21 +177,40 @@ export const PrescriptionForm = ({
       )}
 
       {!initialPatientId && (
-        <div>
-          <label className="gt-label">Patient</label>
-          <select
-            value={patientId}
-            onChange={(e) => setPatientId(e.target.value)}
-            required
-            className="gt-input"
-          >
-            <option value="">Select patient...</option>
-            {patients.map((p) => (
-              <option key={p._id} value={p._id}>
-                {p.name} {p.skinType ? `(${p.skinType} Skin)` : ''}
-              </option>
-            ))}
-          </select>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="gt-label">Patient</label>
+            <select
+              value={patientId}
+              onChange={(e) => setPatientId(e.target.value)}
+              required
+              className="gt-input"
+            >
+              <option value="">Select patient...</option>
+              {patients.map((p) => (
+                <option key={p._id} value={p._id}>
+                  {p.name} {p.skinType ? `(${p.skinType} Skin)` : ''}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="gt-label">Linked Appointment (Optional)</label>
+            <select
+              value={appointmentId}
+              onChange={(e) => setAppointmentId(e.target.value)}
+              className="gt-input"
+            >
+              <option value="">None</option>
+              {patientAppts
+                .filter((a) => !patientId || a.patientId?._id === patientId)
+                .map((a) => (
+                  <option key={a._id} value={a._id}>
+                    {a.date} {a.time} ({a.status})
+                  </option>
+                ))}
+            </select>
+          </div>
         </div>
       )}
 
@@ -174,35 +254,58 @@ export const PrescriptionForm = ({
 
         <div className="space-y-2.5">
           {medRows.map((row, idx) => (
-            <div key={idx} className="p-3.5 rounded-2xl bg-slate-50 dark:bg-night-bg/40 border border-black/5 dark:border-white/5 grid grid-cols-1 sm:grid-cols-5 gap-2.5 items-center">
+            <div key={idx} className="p-3.5 rounded-2xl bg-slate-50 dark:bg-night-bg/40 border border-black/5 dark:border-white/5 grid grid-cols-1 sm:grid-cols-6 gap-2.5 items-center">
+              {pharmacyMeds.length > 0 && (
+                <select
+                  value={row.medicineId}
+                  onChange={(e) => selectCatalogueMed(idx, e.target.value)}
+                  className="gt-input py-2 text-xs sm:col-span-6"
+                >
+                  <option value="">Select from Clinic Pharmacy Catalogue (or type custom below)...</option>
+                  {pharmacyMeds.map((m) => (
+                    <option key={m._id} value={m._id}>
+                      {m.name} {m.strength} — Stock: {m.availableStock} (${Number(m.unitPrice || 0).toFixed(2)})
+                    </option>
+                  ))}
+                </select>
+              )}
               <input
                 type="text"
                 placeholder="Medicine name"
-                value={row.name}
-                onChange={(e) => updateMed(idx, 'name', e.target.value)}
+                value={row.medicineName}
+                onChange={(e) => updateMed(idx, 'medicineName', e.target.value)}
                 className="gt-input py-2 text-sm sm:col-span-2"
               />
               <input
                 type="text"
-                placeholder="Dosage (e.g. 0.025%)"
+                placeholder="Dosage (0.025%)"
                 value={row.dosage}
                 onChange={(e) => updateMed(idx, 'dosage', e.target.value)}
                 className="gt-input py-2 text-sm"
               />
               <input
                 type="text"
-                placeholder="Frequency (e.g. Nightly)"
+                placeholder="Frequency"
                 value={row.frequency}
                 onChange={(e) => updateMed(idx, 'frequency', e.target.value)}
                 className="gt-input py-2 text-sm"
               />
+              <input
+                type="text"
+                placeholder="Duration"
+                value={row.duration}
+                onChange={(e) => updateMed(idx, 'duration', e.target.value)}
+                className="gt-input py-2 text-sm"
+              />
               <div className="flex items-center gap-1.5">
                 <input
-                  type="text"
-                  placeholder="Duration (4 wks)"
-                  value={row.duration}
-                  onChange={(e) => updateMed(idx, 'duration', e.target.value)}
-                  className="gt-input py-2 text-sm"
+                  type="number"
+                  min="1"
+                  placeholder="Qty"
+                  title="Quantity"
+                  value={row.quantity}
+                  onChange={(e) => updateMed(idx, 'quantity', Number(e.target.value))}
+                  className="gt-input py-2 text-sm w-20"
                 />
                 {medRows.length > 1 && (
                   <button
@@ -220,8 +323,30 @@ export const PrescriptionForm = ({
                 placeholder="Instructions (e.g. Pea-sized amount on dry skin)"
                 value={row.instructions}
                 onChange={(e) => updateMed(idx, 'instructions', e.target.value)}
-                className="gt-input py-2 text-sm sm:col-span-5"
+                className="gt-input py-2 text-sm sm:col-span-6"
               />
+              <div className="sm:col-span-6 flex flex-wrap items-center gap-2 pt-1">
+                <span className="text-xs font-bold text-gray-500 dark:text-slate-400">
+                  Reminder Periods (sends timing request to patient):
+                </span>
+                {PERIOD_OPTIONS.map((p) => {
+                  const selected = (row.administrationPeriods || []).includes(p.id);
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => togglePeriod(idx, p.id)}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-colors ${
+                        selected
+                          ? 'bg-violet-600 text-white border-violet-600'
+                          : 'bg-white dark:bg-night-card text-gray-700 dark:text-slate-300 border-black/10 dark:border-white/10 hover:bg-black/5'
+                      }`}
+                    >
+                      {p.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           ))}
         </div>
@@ -305,14 +430,25 @@ export const PrescriptionForm = ({
         </div>
       </div>
 
-      <button
-        type="submit"
-        disabled={submitting}
-        className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-day-primaryText hover:bg-violet-800 dark:bg-night-primary dark:text-slate-900 text-white font-bold text-sm shadow flex items-center justify-center gap-2 disabled:opacity-50"
-      >
-        {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
-        {submitting ? 'Issuing Prescription...' : 'Issue Prescription'}
-      </button>
+      <div className="flex flex-wrap gap-3">
+        <button
+          type="submit"
+          disabled={submitting}
+          className="px-6 py-3 rounded-2xl bg-day-primaryText hover:bg-violet-800 dark:bg-night-primary dark:text-slate-900 text-white font-bold text-sm shadow flex items-center justify-center gap-2 disabled:opacity-50"
+        >
+          {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
+          {submitting ? 'Submitting...' : 'Finalize & Send to Pharmacy'}
+        </button>
+        <button
+          type="button"
+          disabled={submitting}
+          onClick={() => submitWithStatus('DRAFT')}
+          className="px-5 py-3 rounded-2xl border border-black/15 dark:border-white/15 font-bold text-sm flex items-center gap-2 hover:bg-black/5 dark:hover:bg-white/5 disabled:opacity-50"
+        >
+          <Save className="w-4 h-4" />
+          Save as Draft
+        </button>
+      </div>
     </form>
   );
 };

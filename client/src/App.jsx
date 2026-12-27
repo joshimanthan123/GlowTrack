@@ -7,6 +7,7 @@ import { Navbar } from './components/Navbar';
 import { PatientLayout } from './components/PatientLayout';
 import { DoctorLayout } from './components/DoctorLayout';
 import { AdminLayout } from './components/AdminLayout';
+import { PharmacistLayout } from './components/PharmacistLayout';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { authService } from './services/api';
 
@@ -34,13 +35,19 @@ const DoctorTreatments = lazy(() => import('./pages/DoctorTreatments'));
 const DoctorRecommendations = lazy(() => import('./pages/DoctorRecommendations'));
 const DoctorNotifications = lazy(() => import('./pages/DoctorNotifications'));
 const DoctorProfile = lazy(() => import('./pages/DoctorProfile'));
+const DoctorMedicineReminders = lazy(() => import('./pages/DoctorMedicineReminders'));
+const PatientMedicineReminders = lazy(() => import('./pages/PatientMedicineReminders'));
 
 // Admin Pages
 import AdminDashboard from './pages/AdminDashboard';
 import AdminOrders from './pages/AdminOrders';
 import AdminAppointments from './pages/AdminAppointments';
 const AdminReceptionists = lazy(() => import('./pages/AdminReceptionists'));
+const AdminPharmacists = lazy(() => import('./pages/AdminPharmacists'));
+const AdminPharmacyOverview = lazy(() => import('./pages/AdminPharmacyOverview'));
 const ReceptionistDesk = lazy(() => import('./pages/ReceptionistDesk'));
+const PharmacistLogin = lazy(() => import('./pages/PharmacistLogin'));
+const PharmacyPortal = lazy(() => import('./pages/PharmacyPortal'));
 import ProductDatabase from './pages/ProductDatabase';
 import ProductShop from './pages/ProductShop';
 import CartPage from './pages/CartPage';
@@ -67,7 +74,14 @@ const ProtectedRoute = ({ children, allowedRoles }) => {
   if (!token || !user) {
     const isDoctorRoute = location.pathname.startsWith('/doctor');
     const isAdminRoute = location.pathname.startsWith('/admin');
-    const redirectPath = isDoctorRoute ? '/doctor/login' : isAdminRoute ? '/admin/login' : '/login';
+    const isPharmacyRoute = location.pathname.startsWith('/pharmacy');
+    const redirectPath = isDoctorRoute
+      ? '/doctor/login'
+      : isAdminRoute
+      ? '/admin/login'
+      : isPharmacyRoute
+      ? '/pharmacy/login'
+      : '/login';
     return <Navigate to={redirectPath} state={{ from: location }} replace />;
   }
 
@@ -101,6 +115,9 @@ const DashboardRouter = () => {
   if (user.role === 'receptionist') {
     return <ReceptionistDesk />;
   }
+  if (user.role === 'pharmacist') {
+    return <PharmacyPortal view="overview" />;
+  }
   return <Dashboard />; // Patient
 };
 
@@ -130,7 +147,7 @@ const RootRouter = () => {
 const AppShell = ({ children }) => {
   const { user } = useAuth();
   const location = useLocation();
-  const isAuthPage = ['/login', '/doctor/login', '/admin/login', '/register'].includes(location.pathname);
+  const isAuthPage = ['/login', '/doctor/login', '/admin/login', '/pharmacy/login', '/register'].includes(location.pathname);
 
   if (user?.role === 'patient' && !isAuthPage) {
     return <PatientLayout>{children}</PatientLayout>;
@@ -142,6 +159,10 @@ const AppShell = ({ children }) => {
 
   if (user?.role === 'admin' && !isAuthPage) {
     return <AdminLayout>{children}</AdminLayout>;
+  }
+
+  if (user?.role === 'pharmacist' && !isAuthPage) {
+    return <PharmacistLayout>{children}</PharmacistLayout>;
   }
 
   return (
@@ -181,6 +202,7 @@ function AppContent() {
             <Route path="/login" element={<PatientLogin />} />
             <Route path="/doctor/login" element={<DoctorLogin />} />
             <Route path="/admin/login" element={<AdminLogin />} />
+            <Route path="/pharmacy/login" element={<PharmacistLogin />} />
             <Route path="/register" element={<Register />} />
 
             {/* Dashboard or Landing Page Selector */}
@@ -283,6 +305,14 @@ function AppContent() {
                 </ProtectedRoute>
               } 
             />
+            <Route
+              path="/medicine-reminders"
+              element={
+                <ProtectedRoute allowedRoles={['patient']}>
+                  <PatientMedicineReminders />
+                </ProtectedRoute>
+              }
+            />
 
             {/* Doctor Protected Routes */}
             <Route 
@@ -322,6 +352,14 @@ function AppContent() {
               element={
                 <ProtectedRoute allowedRoles={['doctor']}>
                   <DoctorPrescriptions />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/doctor/medicine-reminders"
+              element={
+                <ProtectedRoute allowedRoles={['doctor']}>
+                  <DoctorMedicineReminders />
                 </ProtectedRoute>
               }
             />
@@ -375,6 +413,39 @@ function AppContent() {
                 </ProtectedRoute>
               } 
             />
+            <Route
+              path="/admin/pharmacists"
+              element={
+                <ProtectedRoute allowedRoles={['admin']}>
+                  <AdminPharmacists />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/pharmacy"
+              element={
+                <ProtectedRoute allowedRoles={['admin']}>
+                  <AdminPharmacyOverview />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Pharmacist Protected Routes */}
+            <Route path="/pharmacy/dashboard" element={<ProtectedRoute allowedRoles={['pharmacist']}><PharmacyPortal view="overview" /></ProtectedRoute>} />
+            <Route path="/pharmacy/prescriptions" element={<ProtectedRoute allowedRoles={['pharmacist']}><PharmacyPortal view="prescriptions" /></ProtectedRoute>} />
+            <Route path="/pharmacy/prescriptions/:id" element={<ProtectedRoute allowedRoles={['pharmacist']}><PharmacyPortal view="prescription-detail" /></ProtectedRoute>} />
+            <Route path="/pharmacy/inventory" element={<ProtectedRoute allowedRoles={['pharmacist']}><PharmacyPortal view="inventory" /></ProtectedRoute>} />
+            <Route path="/pharmacy/catalogue" element={<ProtectedRoute allowedRoles={['pharmacist']}><PharmacyPortal view="catalogue" /></ProtectedRoute>} />
+            <Route path="/pharmacy/batches" element={<ProtectedRoute allowedRoles={['pharmacist']}><PharmacyPortal view="batches" /></ProtectedRoute>} />
+            <Route path="/pharmacy/expiry" element={<ProtectedRoute allowedRoles={['pharmacist']}><PharmacyPortal view="expiry" /></ProtectedRoute>} />
+            <Route path="/pharmacy/dispensing" element={<ProtectedRoute allowedRoles={['pharmacist']}><PharmacyPortal view="dispense" /></ProtectedRoute>} />
+            <Route path="/pharmacy/dispense" element={<ProtectedRoute allowedRoles={['pharmacist']}><PharmacyPortal view="dispense" /></ProtectedRoute>} />
+            <Route path="/pharmacy/billing" element={<ProtectedRoute allowedRoles={['pharmacist']}><PharmacyPortal view="billing" /></ProtectedRoute>} />
+            <Route path="/pharmacy/sales" element={<ProtectedRoute allowedRoles={['pharmacist']}><PharmacyPortal view="sales" /></ProtectedRoute>} />
+            <Route path="/pharmacy/stock-movements" element={<ProtectedRoute allowedRoles={['pharmacist']}><PharmacyPortal view="stock-movements" /></ProtectedRoute>} />
+            <Route path="/pharmacy/reports" element={<ProtectedRoute allowedRoles={['pharmacist']}><PharmacyPortal view="reports" /></ProtectedRoute>} />
+            <Route path="/pharmacy/notifications" element={<ProtectedRoute allowedRoles={['pharmacist']}><DoctorNotifications /></ProtectedRoute>} />
+            <Route path="/pharmacy/profile" element={<ProtectedRoute allowedRoles={['pharmacist']}><PharmacyPortal view="profile" /></ProtectedRoute>} />
             <Route 
               path="/admin/users" 
               element={

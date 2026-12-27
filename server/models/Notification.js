@@ -16,7 +16,21 @@ const notificationSchema = new mongoose.Schema({
   },
   type: {
     type: String,
-    enum: ['Notice', 'Tips', 'Offers', 'Announcement', 'Expiry', 'Order', 'Delivery', 'Refund', 'Appointment', 'Payment'],
+    enum: [
+      'Notice',
+      'Tips',
+      'Offers',
+      'Announcement',
+      'Expiry',
+      'Order',
+      'Delivery',
+      'Refund',
+      'Appointment',
+      'Payment',
+      'MedicineReminder',
+      'TimingRequest',
+      'MissedDose'
+    ],
     default: 'Notice'
   },
   orderId: {

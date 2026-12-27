@@ -8,6 +8,7 @@ const {
   getWishlist,
   toggleWishlist,
   updateProduct,
+  updateProductStock,
   deleteProduct,
   buyProduct
 } = require('../controllers/productController');
@@ -22,6 +23,7 @@ router.post('/wishlist/:id', protect, toggleWishlist);
 router.post('/buy', protect, buyProduct);
 router.post('/', protect, authorize('admin', 'doctor'), upload.single('image'), addProduct);
 router.get('/', protect, getProducts);
+router.patch('/:id/stock', protect, authorize('admin', 'doctor'), updateProductStock);
 router.put('/:id', protect, authorize('admin', 'doctor'), upload.single('image'), updateProduct);
 router.put('/', protect, authorize('admin', 'doctor'), upload.single('image'), updateProduct);
 router.delete('/:id', protect, authorize('admin', 'doctor'), deleteProduct);

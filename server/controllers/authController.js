@@ -33,8 +33,14 @@ const registerUser = async (req, res) => {
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
 
-    // Determine status (Doctors require admin approval, default to pending)
-    const userRole = role === 'doctor' ? 'doctor' : role === 'admin' ? 'admin' : 'patient';
+    if (role === 'pharmacist') {
+      return res.status(403).json({
+        message: 'Public pharmacist registration is disabled. Pharmacist accounts are created by Clinic Administration.'
+      });
+    }
+
+    // Determine status (Doctors require admin approval)
+    const userRole = ['doctor', 'admin'].includes(role) ? role : 'patient';
     const status = userRole === 'doctor' ? 'pending' : 'active';
 
     // Create user
@@ -126,6 +132,7 @@ const loginUser = async (req, res) => {
       mobileNumber: user.mobileNumber,
       role: user.role,
       status: user.status,
+      mustChangePassword: Boolean(user.mustChangePassword),
       skinType: user.skinType,
       skinGoals: user.skinGoals,
       walletBalance: user.walletBalance,
@@ -233,8 +240,12 @@ const updateUserProfile = async (req, res) => {
     }
 
     if (req.body.password) {
+      if (String(req.body.password).length < 6) {
+        return res.status(400).json({ message: 'Password must be at least 6 characters' });
+      }
       const salt = await bcrypt.genSalt(10);
       user.password = await bcrypt.hash(req.body.password, salt);
+      user.mustChangePassword = false;
     }
 
     const updatedUser = await user.save();
@@ -245,6 +256,7 @@ const updateUserProfile = async (req, res) => {
       email: updatedUser.email,
       mobileNumber: updatedUser.mobileNumber,
       role: updatedUser.role,
+      mustChangePassword: Boolean(updatedUser.mustChangePassword),
       age: updatedUser.age,
       gender: updatedUser.gender,
       skinType: updatedUser.skinType,
@@ -466,12 +478,20 @@ const googleLogin = async (req, res) => {
       // Existing User Logic
       
       // If user exists, enforce targeted role validations
+      if (targetRole === 'patient' && user.role !== 'patient') {
+        return res.status(403).json({ message: 'This email is registered as clinic staff. Please use the Doctor, Admin, or Pharmacy login portal.' });
+      }
+
       if (targetRole === 'doctor' && user.role !== 'doctor') {
         return res.status(404).json({ message: 'Doctor account not found.' });
       }
 
       if (targetRole === 'admin' && user.role !== 'admin') {
         return res.status(403).json({ message: 'Access Denied.' });
+      }
+
+      if (targetRole === 'pharmacist' && user.role !== 'pharmacist') {
+        return res.status(403).json({ message: 'Access Denied: Pharmacist account required.' });
       }
 
       // Check status checks
@@ -531,6 +551,10 @@ const googleLogin = async (req, res) => {
 
       if (targetRole === 'admin') {
         return res.status(403).json({ message: 'Access Denied.' });
+      }
+
+      if (targetRole === 'pharmacist') {
+        return res.status(403).json({ message: 'Access Denied: Pharmacist account not found. Please contact Admin.' });
       }
 
       // Automatically create Patient account

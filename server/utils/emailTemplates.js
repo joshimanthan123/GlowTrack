@@ -474,7 +474,137 @@ const prescriptionAvailable = ({ patientName, doctorName, diagnosis, generalAdvi
   return { subject, html, text, template: 'prescription_available' };
 };
 
-// 14. Test Email Template
+// 14. Pharmacy Notifications
+const pharmacyNewPrescription = ({ pharmacistName, prescriptionCode, doctorName, patientName, itemCount }) => {
+  const subject = `New Prescription (${prescriptionCode}) — GlowTrack Pharmacy`;
+  const html = wrapLayout({
+    heading: `New Prescription Received (${prescriptionCode})`,
+    badgeHtml: renderBadge('Pharmacy Queue', 'blue'),
+    bodyHtml: `
+      <p style="margin:0 0 12px;">Hi ${escapeHtml(pharmacistName || 'Pharmacist')},</p>
+      <p style="margin:0 0 12px;">A finalized prescription has been sent to the clinic pharmacy for review and dispensing.</p>
+      ${renderDetailsTable([
+        { label: 'Prescription Code', value: prescriptionCode },
+        { label: 'Prescribing Doctor', value: formatDoctorName(doctorName) },
+        { label: 'Patient', value: patientName },
+        { label: 'Prescribed Items', value: String(itemCount || 1) }
+      ])}
+    `
+  });
+  const text = `New Prescription ${prescriptionCode} from ${formatDoctorName(doctorName)} for ${patientName} (${itemCount || 1} item(s)) is ready in the pharmacy queue.`;
+  return { subject, html, text, template: 'pharmacy_new_prescription' };
+};
+
+const pharmacyReadyForCollection = ({ patientName, prescriptionCode, billNumber, totalAmount }) => {
+  const subject = `Medicines Ready for Collection (${prescriptionCode}) — GlowTrack`;
+  const html = wrapLayout({
+    heading: 'Your Medicines Are Ready',
+    badgeHtml: renderBadge('Ready for Collection', 'green'),
+    bodyHtml: `
+      <p style="margin:0 0 12px;">Hi ${escapeHtml(patientName)},</p>
+      <p style="margin:0 0 12px;">Your prescribed medicines for <strong>${escapeHtml(prescriptionCode)}</strong> have been prepared at the GlowTrack clinic pharmacy.</p>
+      ${renderDetailsTable([
+        { label: 'Prescription Code', value: prescriptionCode },
+        { label: 'Bill Number', value: billNumber },
+        { label: 'Total Amount', value: formatCurrency(totalAmount) }
+      ])}
+    `
+  });
+  const text = `Hi ${patientName},\n\nYour medicines for prescription ${prescriptionCode} (Bill: ${billNumber}, Total: ${formatCurrency(totalAmount)}) are ready for collection at the GlowTrack clinic pharmacy.`;
+  return { subject, html, text, template: 'pharmacy_ready_for_collection' };
+};
+
+const pharmacyPartialDispense = ({ patientName, prescriptionCode, dispensedSummary, pendingSummary }) => {
+  const subject = `Partial Dispensing Update (${prescriptionCode}) — GlowTrack`;
+  const html = wrapLayout({
+    heading: 'Partial Medicine Dispensing Update',
+    badgeHtml: renderBadge('Partially Dispensed', 'amber'),
+    bodyHtml: `
+      <p style="margin:0 0 12px;">Hi ${escapeHtml(patientName)},</p>
+      <p style="margin:0 0 12px;">Part of your prescription <strong>${escapeHtml(prescriptionCode)}</strong> has been dispensed. Remaining items are awaiting stock replenishment.</p>
+      ${renderDetailsTable([
+        { label: 'Prescription Code', value: prescriptionCode },
+        { label: 'Dispensed Now', value: dispensedSummary },
+        { label: 'Remaining', value: pendingSummary }
+      ])}
+    `
+  });
+  const text = `Hi ${patientName},\n\nPrescription ${prescriptionCode} was partially dispensed.\nDispensed: ${dispensedSummary}\nRemaining: ${pendingSummary}`;
+  return { subject, html, text, template: 'pharmacy_partial_dispense' };
+};
+
+const pharmacyMedicineUnavailable = ({ recipientName, prescriptionCode, medicineName, reason }) => {
+  const subject = `Medicine Unavailable (${prescriptionCode}) — GlowTrack Pharmacy`;
+  const html = wrapLayout({
+    heading: 'Medicine Currently Unavailable',
+    badgeHtml: renderBadge('Stock Unavailable', 'red'),
+    bodyHtml: `
+      <p style="margin:0 0 12px;">Hi ${escapeHtml(recipientName)},</p>
+      <p style="margin:0 0 12px;">The prescribed medicine <strong>${escapeHtml(medicineName)}</strong> for prescription <strong>${escapeHtml(prescriptionCode)}</strong> is currently unavailable in the clinic pharmacy.</p>
+      ${renderDetailsTable([
+        { label: 'Prescription Code', value: prescriptionCode },
+        { label: 'Medicine', value: medicineName },
+        { label: 'Notes', value: reason || 'Out of stock or awaiting restock' }
+      ])}
+    `
+  });
+  const text = `Hi ${recipientName},\n\nMedicine "${medicineName}" for prescription ${prescriptionCode} is currently unavailable. ${reason || ''}`;
+  return { subject, html, text, template: 'pharmacy_medicine_unavailable' };
+};
+
+const pharmacyPrescriptionCancelled = ({ recipientName, prescriptionCode, reason }) => {
+  const subject = `Prescription Cancelled (${prescriptionCode}) — GlowTrack`;
+  const html = wrapLayout({
+    heading: 'Prescription Cancelled',
+    badgeHtml: renderBadge('Cancelled', 'red'),
+    bodyHtml: `
+      <p style="margin:0 0 12px;">Hi ${escapeHtml(recipientName)},</p>
+      <p style="margin:0 0 12px;">Prescription <strong>${escapeHtml(prescriptionCode)}</strong> has been cancelled by the prescribing doctor.</p>
+      ${renderDetailsTable([
+        { label: 'Prescription Code', value: prescriptionCode },
+        { label: 'Reason', value: reason || 'Cancelled by doctor' }
+      ])}
+    `
+  });
+  const text = `Hi ${recipientName},\n\nPrescription ${prescriptionCode} has been cancelled. Reason: ${reason || 'Cancelled by doctor'}.`;
+  return { subject, html, text, template: 'pharmacy_prescription_cancelled' };
+};
+
+const pharmacyPaymentConfirmed = ({ patientName, billNumber, prescriptionCode, totalAmount, paymentMethod }) => {
+  const subject = `Pharmacy Payment Confirmed (${billNumber}) — GlowTrack`;
+  const html = wrapLayout({
+    heading: 'Pharmacy Payment Received',
+    badgeHtml: renderBadge('Paid', 'green'),
+    bodyHtml: `
+      <p style="margin:0 0 12px;">Hi ${escapeHtml(patientName)},</p>
+      <p style="margin:0 0 12px;">Your clinic pharmacy payment has been confirmed.</p>
+      ${renderDetailsTable([
+        { label: 'Bill Number', value: billNumber },
+        { label: 'Prescription Code', value: prescriptionCode },
+        { label: 'Payment Method', value: paymentMethod },
+        { label: 'Amount Paid', value: formatCurrency(totalAmount) }
+      ])}
+    `
+  });
+  const text = `Hi ${patientName},\n\nYour pharmacy payment of ${formatCurrency(totalAmount)} via ${paymentMethod} (Bill: ${billNumber}, Rx: ${prescriptionCode}) is confirmed.`;
+  return { subject, html, text, template: 'pharmacy_payment_confirmed' };
+};
+
+const pharmacyCollectionCompleted = ({ patientName, prescriptionCode }) => {
+  const subject = `Medicines Collected (${prescriptionCode}) — GlowTrack`;
+  const html = wrapLayout({
+    heading: 'Medicine Collection Completed',
+    badgeHtml: renderBadge('Dispensed & Collected', 'green'),
+    bodyHtml: `
+      <p style="margin:0 0 12px;">Hi ${escapeHtml(patientName)},</p>
+      <p style="margin:0 0 12px;">Your medicines for prescription <strong>${escapeHtml(prescriptionCode)}</strong> have been marked as collected.</p>
+    `
+  });
+  const text = `Hi ${patientName},\n\nYour medicines for prescription ${prescriptionCode} have been collected from GlowTrack Clinic Pharmacy.`;
+  return { subject, html, text, template: 'pharmacy_collection_completed' };
+};
+
+// 15. Test Email Template
 const testEmail = ({ recipient }) => {
   const subject = 'GlowTrack Notification Check';
   const sentAt = new Date().toUTCString();
@@ -518,5 +648,12 @@ module.exports = {
   orderPlaced,
   orderStatusUpdate,
   prescriptionAvailable,
+  pharmacyNewPrescription,
+  pharmacyReadyForCollection,
+  pharmacyPartialDispense,
+  pharmacyMedicineUnavailable,
+  pharmacyPrescriptionCancelled,
+  pharmacyPaymentConfirmed,
+  pharmacyCollectionCompleted,
   testEmail
 };

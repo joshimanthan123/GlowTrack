@@ -111,6 +111,28 @@ export default defineConfig({
           }
         }
       },
+      '/pharmacy': {
+        target: 'http://localhost:5000',
+        changeOrigin: true,
+        bypass: (req) => {
+          if (req.headers.accept && req.headers.accept.includes('text/html')) {
+            return '/index.html';
+          }
+        }
+      },
+      '/medicine-reminders': {
+        target: 'http://localhost:5000',
+        changeOrigin: true,
+        bypass: (req) => {
+          if (req.headers.accept && req.headers.accept.includes('text/html')) {
+            return '/index.html';
+          }
+        }
+      },
+      '/api': {
+        target: 'http://localhost:5000',
+        changeOrigin: true
+      },
       '/uploads': {
         target: 'http://localhost:5000',
         changeOrigin: true

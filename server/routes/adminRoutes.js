@@ -20,7 +20,14 @@ const {
   createReceptionist,
   updateReceptionist,
   updateReceptionistStatus,
-  resetReceptionistPassword
+  resetReceptionistPassword,
+  getPharmacists,
+  createPharmacist,
+  updatePharmacist,
+  updatePharmacistStatus,
+  resetPharmacistPassword,
+  getAdminInventory,
+  getInventoryHistory
 } = require('../controllers/adminController');
 const { protect, isAdmin } = require('../middleware/authMiddleware');
 
@@ -51,5 +58,16 @@ router.post('/receptionists', createReceptionist);
 router.put('/receptionists/:id', updateReceptionist);
 router.put('/receptionists/:id/status', updateReceptionistStatus);
 router.put('/receptionists/:id/reset-password', resetReceptionistPassword);
+
+// Pharmacist Management (Admin only)
+router.get('/pharmacists', getPharmacists);
+router.post('/pharmacists', createPharmacist);
+router.put('/pharmacists/:id', updatePharmacist);
+router.put('/pharmacists/:id/status', updatePharmacistStatus);
+router.put('/pharmacists/:id/reset-password', resetPharmacistPassword);
+
+// Product Inventory & History (Admin only)
+router.get('/inventory', getAdminInventory);
+router.get('/inventory/history', getInventoryHistory);
 
 module.exports = router;

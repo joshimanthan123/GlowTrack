@@ -7,7 +7,8 @@ import {
   prescriptionService, 
   authService,
   productService,
-  notificationService
+  notificationService,
+  pharmacyService
 } from '../services/api';
 import { 
   MessageSquare, 
@@ -50,6 +51,7 @@ export default function PatientConsultation() {
   const [prescriptions, setPrescriptions] = useState([]);
   const [notifications, setNotifications] = useState([]);
   const [catalog, setCatalog] = useState([]);
+  const [pharmacyBills, setPharmacyBills] = useState([]);
   
   // Selection & Tabs
   const [selectedPeer, setSelectedPeer] = useState(null);
@@ -89,6 +91,7 @@ export default function PatientConsultation() {
   const [payingApptId, setPayingApptId] = useState('');
   const [paymentModal, setPaymentModal] = useState(null);
   const [receiptModal, setReceiptModal] = useState(null);
+  const [pharmacyReceiptModal, setPharmacyReceiptModal] = useState(null);
 
   // Reschedule Form State (FR-6)
   const [reschedulingApptId, setReschedulingApptId] = useState(null);
@@ -143,6 +146,9 @@ export default function PatientConsultation() {
   const loadInitialData = async () => {
     try {
       setLoading(true);
+      if (!isDoctorRole) {
+        pharmacyService.getBills().then((b) => setPharmacyBills(Array.isArray(b) ? b : [])).catch(() => {});
+      }
       const [apptList, prescList, doctorsList, catalogData, notesList] = await Promise.all([
         appointmentService.getAppointments().catch(err => {
           console.error('Error fetching appointments:', err);
@@ -1206,11 +1212,16 @@ export default function PatientConsultation() {
                               className="p-4 rounded-2xl bg-day-bg/60 dark:bg-night-bg/30 border border-black/10 dark:border-white/10 space-y-3"
                             >
                               <div className="flex justify-between items-center pb-2 border-b border-black/10 dark:border-white/10">
-                                <div className="flex items-center gap-2">
+                                <div className="flex flex-wrap items-center gap-2">
                                   <FileText className="w-4 h-4 text-violet-700 dark:text-night-primary" />
                                   <span className="text-sm font-bold text-day-text dark:text-night-text">
-                                    Prescription - {new Date(presc.createdAt).toLocaleDateString()}
+                                    {presc.prescriptionCode ? `${presc.prescriptionCode} • ` : ''}Prescription - {new Date(presc.createdAt).toLocaleDateString()}
                                   </span>
+                                  {presc.pharmacyStatus && (
+                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-500/15 text-emerald-800 dark:text-emerald-300">
+                                      Pharmacy: {presc.pharmacyStatus.replace(/_/g, ' ')}
+                                    </span>
+                                  )}
                                 </div>
                                 <button
                                   onClick={() => handlePrintPrescription(presc)}
@@ -1269,6 +1280,39 @@ export default function PatientConsultation() {
                       ) : (
                         <div className="text-center py-20 text-base text-gray-600 dark:text-slate-300">
                           No prescriptions issued for this patient record yet.
+                        </div>
+                      )}
+
+                      {!isDoctorRole && pharmacyBills.length > 0 && (
+                        <div className="pt-4 border-t border-black/10 dark:border-white/10 space-y-3">
+                          <h4 className="font-bold text-sm uppercase tracking-wider text-day-text dark:text-night-text">
+                            Clinic Pharmacy Bills &amp; Collection History
+                          </h4>
+                          {pharmacyBills.map((bill) => (
+                            <div key={bill._id} className="p-4 rounded-2xl bg-white dark:bg-night-card border border-black/10 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                              <div>
+                                <div className="font-bold text-sm">
+                                  {bill.billNumber} &bull; ${Number(bill.totalAmount || 0).toFixed(2)}
+                                </div>
+                                <div className="text-gray-600 dark:text-slate-300">
+                                  Rx: {bill.prescriptionId?.prescriptionCode || '—'} &bull; Payment: {bill.paymentStatus} ({bill.paymentMethod})
+                                  {bill.collectedAt ? ` • Collected: ${new Date(bill.collectedAt).toLocaleDateString()}` : ''}
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <span className={`px-2.5 py-1 rounded-full font-bold uppercase w-fit ${bill.paymentStatus === 'PAID' ? 'bg-emerald-500/15 text-emerald-700' : 'bg-amber-500/15 text-amber-700'}`}>
+                                  {bill.dispenseStatus} &bull; {bill.paymentStatus}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setPharmacyReceiptModal(bill)}
+                                  className="px-2.5 py-1 rounded-lg border border-black/10 dark:border-white/10 font-bold text-xs flex items-center gap-1 hover:bg-black/5"
+                                >
+                                  <Printer className="w-3.5 h-3.5" /> Receipt
+                                </button>
+                              </div>
+                            </div>
+                          ))}
                         </div>
                       )}
                     </div>
@@ -1511,6 +1555,53 @@ export default function PatientConsultation() {
                 Close
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Pharmacy Bill Receipt Modal */}
+      {pharmacyReceiptModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-night-card rounded-3xl max-w-lg w-full p-6 border border-slate-200 dark:border-white/10 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 pb-3">
+              <div>
+                <p className="text-xs font-extrabold uppercase text-emerald-600">Clinic Pharmacy Receipt</p>
+                <h3 className="text-lg font-extrabold text-gray-900 dark:text-white">{pharmacyReceiptModal.billNumber}</h3>
+              </div>
+              <button onClick={() => setPharmacyReceiptModal(null)} className="p-1.5 rounded-lg hover:bg-slate-100">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="space-y-1 text-xs text-gray-700 dark:text-slate-300">
+              <p><strong>Prescription:</strong> {pharmacyReceiptModal.prescriptionId?.prescriptionCode || '—'}</p>
+              <p><strong>Payment Status:</strong> {pharmacyReceiptModal.paymentStatus} ({pharmacyReceiptModal.paymentMethod})</p>
+              <p><strong>Date:</strong> {new Date(pharmacyReceiptModal.createdAt).toLocaleString()}</p>
+            </div>
+            <div className="divide-y text-xs">
+              {(pharmacyReceiptModal.items || []).map((item, idx) => (
+                <div key={idx} className="py-2 flex justify-between">
+                  <span>{item.medicineName} &times; {item.dispensedQty}</span>
+                  <span className="font-bold">${Number(item.lineTotal || 0).toFixed(2)}</span>
+                </div>
+              ))}
+            </div>
+            <div className="border-t pt-2 space-y-1 text-xs">
+              <div className="flex justify-between"><span>Subtotal</span><span>${Number(pharmacyReceiptModal.subtotal || 0).toFixed(2)}</span></div>
+              <div className="flex justify-between"><span>Tax</span><span>${Number(pharmacyReceiptModal.taxAmount || 0).toFixed(2)}</span></div>
+              {Number(pharmacyReceiptModal.discount || 0) > 0 && (
+                <div className="flex justify-between text-emerald-600"><span>Discount</span><span>-${Number(pharmacyReceiptModal.discount).toFixed(2)}</span></div>
+              )}
+              <div className="flex justify-between font-bold text-sm pt-1">
+                <span>Total</span>
+                <span>${Number(pharmacyReceiptModal.totalAmount || 0).toFixed(2)}</span>
+              </div>
+            </div>
+            <button
+              onClick={() => window.print()}
+              className="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-sm flex items-center justify-center gap-1.5"
+            >
+              <Printer className="w-4 h-4" /> Print / Download Receipt
+            </button>
           </div>
         </div>
       )}
