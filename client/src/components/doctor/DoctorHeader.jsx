@@ -3,7 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useTheme } from '../ThemeProvider';
 import { useAuth } from '../../context/AuthContext';
 import { notificationService } from '../../services/api';
-import { Menu, Sun, Moon, Bell, CheckCheck, LogOut, User, Sparkles } from 'lucide-react';
+import { ProfileAvatar } from '../ProfileAvatar';
+import { Menu, Sun, Moon, Bell, CheckCheck, LogOut, Sparkles } from 'lucide-react';
 
 export const DoctorHeader = ({ onOpenMobile, notifications = [], onRefreshNotifications }) => {
   const { resolvedTheme, themeMode, setThemeMode } = useTheme();
@@ -49,8 +50,7 @@ export const DoctorHeader = ({ onOpenMobile, notifications = [], onRefreshNotifi
   };
 
   const handleLogout = () => {
-    logout();
-    navigate('/doctor/login');
+    logout('/doctor/login');
   };
 
   return (
@@ -169,9 +169,7 @@ export const DoctorHeader = ({ onOpenMobile, notifications = [], onRefreshNotifi
           to="/doctor/profile"
           className="hidden sm:flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 transition-colors"
         >
-          <div className="w-7 h-7 rounded-full bg-day-primary/25 text-day-primaryText dark:text-night-primary flex items-center justify-center text-xs font-black uppercase">
-            {user?.name?.charAt(0) || <User className="w-3.5 h-3.5" />}
-          </div>
+          <ProfileAvatar user={user} size="xs" />
           <span className="text-xs font-bold text-day-text dark:text-night-text max-w-[120px] truncate">
             {user?.name || 'Doctor'}
           </span>

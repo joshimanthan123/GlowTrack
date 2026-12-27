@@ -337,16 +337,16 @@ const getAppointments = async (req, res) => {
     let appointments = [];
     if (req.user.role === 'patient') {
       appointments = await Appointment.find({ patientId: req.user.id })
-        .populate('doctorId', 'name email skinType')
+        .populate('doctorId', 'name email skinType profileImage')
         .sort({ date: 1, time: 1 });
     } else if (req.user.role === 'doctor') {
       appointments = await Appointment.find({ doctorId: req.user.id })
-        .populate('patientId', 'name email age gender skinType skinConcerns allergies')
+        .populate('patientId', 'name email age gender skinType skinConcerns allergies profileImage')
         .sort({ date: 1, time: 1 });
     } else if (req.user.role === 'admin' || req.user.role === 'receptionist') {
       appointments = await Appointment.find()
-        .populate('patientId', 'name email mobileNumber')
-        .populate('doctorId', 'name email')
+        .populate('patientId', 'name email mobileNumber profileImage')
+        .populate('doctorId', 'name email profileImage')
         .sort({ date: 1, time: 1 });
     }
     res.json(appointments);

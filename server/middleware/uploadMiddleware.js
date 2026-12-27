@@ -100,4 +100,47 @@ const deleteFromCloudOrLocal = async (publicId) => {
   }
 };
 
-module.exports = { upload, uploadToCloudOrLocal, deleteFromCloudOrLocal };
+const ALLOWED_AVATAR_MIMES = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp']);
+
+const avatarUpload = multer({
+  storage,
+  limits: { fileSize: 5 * 1024 * 1024 }, // 5MB limit for profile photos
+  fileFilter: (req, file, cb) => {
+    if (ALLOWED_AVATAR_MIMES.has((file.mimetype || '').toLowerCase())) {
+      cb(null, true);
+    } else {
+      cb(new Error('Only JPG, JPEG, PNG, and WebP images are allowed'), false);
+    }
+  }
+});
+
+/**
+ * Verifies actual file contents via magic bytes (JPEG, PNG, WebP).
+ */
+const validateImageMagicBytes = (filePath) => {
+  try {
+    const fd = fs.openSync(filePath, 'r');
+    const buf = Buffer.alloc(12);
+    const bytesRead = fs.readSync(fd, buf, 0, 12, 0);
+    fs.closeSync(fd);
+    if (bytesRead < 4) return false;
+
+    // JPEG: FF D8 FF
+    if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return true;
+    // PNG: 89 50 4E 47 0D 0A 1A 0A
+    if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return true;
+    // WebP: RIFF....WEBP
+    if (
+      bytesRead >= 12 &&
+      buf.slice(0, 4).toString('ascii') === 'RIFF' &&
+      buf.slice(8, 12).toString('ascii') === 'WEBP'
+    ) {
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+};
+
+module.exports = { upload, avatarUpload, validateImageMagicBytes, uploadToCloudOrLocal, deleteFromCloudOrLocal };

@@ -27,9 +27,17 @@ export default function AdminLogin() {
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const { login, googleLogin } = useAuth();
+  const { login, googleLogin, setUser } = useAuth();
   const { resolvedTheme } = useTheme();
   const navigate = useNavigate();
+
+  React.useEffect(() => {
+    const msg = sessionStorage.getItem('gt_logout_msg');
+    if (msg) {
+      setSuccess(msg);
+      sessionStorage.removeItem('gt_logout_msg');
+    }
+  }, []);
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -47,10 +55,11 @@ export default function AdminLogin() {
       // Shared staff login for Admin and Receptionist
       if (!['admin', 'receptionist'].includes(data.role)) {
         authService.logout();
+        setUser(null);
         return setError('Access Denied.');
       }
 
-      navigate('/');
+      navigate('/', { replace: true });
     } catch (err) {
       setError(err.message || 'Invalid credentials');
     } finally {

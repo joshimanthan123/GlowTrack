@@ -15,6 +15,11 @@ const handleResponse = async (response) => {
     } catch (e) {
       // response might not be JSON
     }
+    if (response.status === 401 && localStorage.getItem('glowtrack_token')) {
+      localStorage.removeItem('glowtrack_token');
+      localStorage.removeItem('glowtrack_user');
+      window.dispatchEvent(new Event('glowtrack_session_invalidated'));
+    }
     throw new Error(errorMessage);
   }
   return response.json();
@@ -87,9 +92,22 @@ export const authService = {
     return handleResponse(res);
   },
 
-  logout: () => {
+  logout: async () => {
+    const token = localStorage.getItem('glowtrack_token');
+    // Clear client storage first so any concurrent tabs/effects see logged-out state immediately
     localStorage.removeItem('glowtrack_token');
     localStorage.removeItem('glowtrack_user');
+    sessionStorage.removeItem('glowtrack_splash_viewed');
+    if (token) {
+      try {
+        await fetch('/logout', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` }
+        });
+      } catch {
+        // Ignore network errors on logout
+      }
+    }
   },
 
   getProfile: async () => {
@@ -113,6 +131,53 @@ export const authService = {
     // Update local storage representation
     const localUser = JSON.parse(localStorage.getItem('glowtrack_user') || '{}');
     const updatedUser = { ...localUser, ...data };
+    localStorage.setItem('glowtrack_user', JSON.stringify(updatedUser));
+    return data;
+  },
+
+  uploadProfilePhoto: (formData, onProgress) => {
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', '/profile/photo');
+      const token = localStorage.getItem('glowtrack_token');
+      if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+
+      xhr.upload.onprogress = (evt) => {
+        if (evt.lengthComputable && typeof onProgress === 'function') {
+          onProgress(Math.round((evt.loaded / evt.total) * 100));
+        }
+      };
+
+      xhr.onload = () => {
+        let data = {};
+        try {
+          data = xhr.responseText ? JSON.parse(xhr.responseText) : {};
+        } catch {
+          data = {};
+        }
+        if (xhr.status >= 200 && xhr.status < 300) {
+          const localUser = JSON.parse(localStorage.getItem('glowtrack_user') || '{}');
+          const updatedUser = { ...localUser, profileImage: data.profileImage || '' };
+          localStorage.setItem('glowtrack_user', JSON.stringify(updatedUser));
+          resolve(data);
+        } else {
+          reject(new Error(data.message || `Upload failed (${xhr.status})`));
+        }
+      };
+
+      xhr.onerror = () => reject(new Error('Network error uploading profile photo'));
+      xhr.send(formData);
+    });
+  },
+
+  deleteProfilePhoto: async () => {
+    const res = await fetch('/profile/photo', {
+      method: 'DELETE',
+      headers: { ...getAuthHeaders() }
+    });
+    const data = await handleResponse(res);
+    const localUser = JSON.parse(localStorage.getItem('glowtrack_user') || '{}');
+    const updatedUser = { ...localUser, profileImage: '' };
     localStorage.setItem('glowtrack_user', JSON.stringify(updatedUser));
     return data;
   },

@@ -30,6 +30,8 @@ const {
   getInventoryHistory
 } = require('../controllers/adminController');
 const { protect, isAdmin } = require('../middleware/authMiddleware');
+const { avatarUpload } = require('../middleware/uploadMiddleware');
+const { adminUpdateUserPhoto, adminDeleteUserPhoto } = require('../controllers/authController');
 
 // Group under /admin inside server.js mounting
 router.use(protect, isAdmin);
@@ -40,6 +42,8 @@ router.get('/users', getPatients);
 router.put('/users/:id', updatePatientStatus);
 router.delete('/users/:id', deleteUser);
 router.put('/users/:id/edit', editUserProfile);
+router.put('/users/:id/photo', avatarUpload.single('photo'), adminUpdateUserPhoto);
+router.delete('/users/:id/photo', adminDeleteUserPhoto);
 router.get('/appointments', getAllAppointments);
 router.get('/clinic-settings', getClinicSettings);
 router.put('/clinic-settings', updateClinicSettings);

@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../components/ThemeProvider';
 import { authService, pharmacyService } from '../services/api';
+import { ProfilePhotoManager } from '../components/ProfilePhotoManager';
 import {
   DashboardStatCard,
   StatusBadge,
@@ -900,6 +901,7 @@ export default function PharmacyPortal({ view = 'overview' }) {
       {view === 'profile' && (
         <div className="max-w-3xl space-y-6">
           <h1 className="gt-page-title tracking-tight">Pharmacist Profile &amp; Settings</h1>
+          <ProfilePhotoManager />
           <form onSubmit={handleSaveProfile} className="p-6 rounded-3xl bg-white dark:bg-night-card shadow-soft border border-black/5 space-y-4">
             <div><label className="gt-label text-xs">Name</label><input type="text" value={profName} onChange={(e) => setProfName(e.target.value)} className="gt-input text-sm" /></div>
             <div><label className="gt-label text-xs">Phone</label><input type="tel" value={profPhone} onChange={(e) => setProfPhone(e.target.value)} className="gt-input text-sm" /></div>

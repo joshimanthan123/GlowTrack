@@ -1,9 +1,17 @@
+const fs = require('fs');
+const crypto = require('crypto');
 const User = require('../models/User');
+const RevokedToken = require('../models/RevokedToken');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { verifyGoogleToken } = require('../config/googleAuth');
 const { sendEmail } = require('../services/emailService');
 const emailTemplates = require('../utils/emailTemplates');
+const {
+  validateImageMagicBytes,
+  uploadToCloudOrLocal,
+  deleteFromCloudOrLocal
+} = require('../middleware/uploadMiddleware');
 
 // Helper function to generate JWT
 const generateToken = (id) => {
@@ -82,6 +90,7 @@ const registerUser = async (req, res) => {
         status: user.status,
         skinType: user.skinType,
         skinGoals: user.skinGoals,
+        profileImage: user.profileImage || '',
         walletBalance: user.walletBalance,
         token: generateToken(user.id)
       });
@@ -135,6 +144,7 @@ const loginUser = async (req, res) => {
       mustChangePassword: Boolean(user.mustChangePassword),
       skinType: user.skinType,
       skinGoals: user.skinGoals,
+      profileImage: user.profileImage || '',
       walletBalance: user.walletBalance,
       token: generateToken(user.id)
     });
@@ -263,6 +273,7 @@ const updateUserProfile = async (req, res) => {
       skinGoals: updatedUser.skinGoals,
       skinConcerns: updatedUser.skinConcerns,
       allergies: updatedUser.allergies,
+      profileImage: updatedUser.profileImage || '',
       walletBalance: updatedUser.walletBalance,
       emailPreferences: updatedUser.emailPreferences
     });
@@ -621,9 +632,156 @@ const rechargeWallet = async (req, res) => {
   }
 };
 
+const safeUnlinkTemp = (filePath) => {
+  if (filePath && fs.existsSync(filePath)) {
+    try {
+      fs.unlinkSync(filePath);
+    } catch {
+      // ignore
+    }
+  }
+};
+
+const handleUserPhotoUpload = async (targetUserId, req, res) => {
+  if (!req.file) {
+    return res.status(400).json({ message: 'Please select an image file (JPG, PNG, or WebP)' });
+  }
+
+  if (!validateImageMagicBytes(req.file.path)) {
+    safeUnlinkTemp(req.file.path);
+    return res.status(400).json({ message: 'Invalid image file content. Only valid JPG, PNG, and WebP images are allowed.' });
+  }
+
+  const user = await User.findById(targetUserId);
+  if (!user) {
+    safeUnlinkTemp(req.file.path);
+    return res.status(404).json({ message: 'User not found' });
+  }
+
+  const oldPublicId = user.profileImagePublicId;
+  const uploadResult = await uploadToCloudOrLocal(req.file, req);
+
+  if (!uploadResult.url) {
+    return res.status(500).json({ message: 'Failed to store profile photo' });
+  }
+
+  user.profileImage = uploadResult.url;
+  user.profileImagePublicId = uploadResult.publicId || '';
+  await user.save();
+
+  if (oldPublicId && oldPublicId !== user.profileImagePublicId) {
+    await deleteFromCloudOrLocal(oldPublicId);
+  }
+
+  res.json({
+    message: 'Profile photo updated successfully',
+    profileImage: user.profileImage,
+    profileImagePublicId: user.profileImagePublicId
+  });
+};
+
+const handleUserPhotoDelete = async (targetUserId, res) => {
+  const user = await User.findById(targetUserId);
+  if (!user) {
+    return res.status(404).json({ message: 'User not found' });
+  }
+
+  if (user.profileImagePublicId) {
+    await deleteFromCloudOrLocal(user.profileImagePublicId);
+  }
+
+  user.profileImage = '';
+  user.profileImagePublicId = '';
+  await user.save();
+
+  res.json({
+    message: 'Profile photo removed successfully',
+    profileImage: '',
+    profileImagePublicId: ''
+  });
+};
+
+// @desc    Upload or replace current user's profile photo
+// @route   POST /profile/photo
+// @access  Private
+const uploadProfilePhoto = async (req, res) => {
+  try {
+    await handleUserPhotoUpload(req.user.id, req, res);
+  } catch (error) {
+    safeUnlinkTemp(req.file?.path);
+    console.error('Upload Profile Photo Error:', error.message);
+    res.status(500).json({ message: 'Server error uploading profile photo' });
+  }
+};
+
+// @desc    Delete current user's profile photo
+// @route   DELETE /profile/photo
+// @access  Private
+const deleteProfilePhoto = async (req, res) => {
+  try {
+    await handleUserPhotoDelete(req.user.id, res);
+  } catch (error) {
+    console.error('Delete Profile Photo Error:', error.message);
+    res.status(500).json({ message: 'Server error removing profile photo' });
+  }
+};
+
+// @desc    Admin updates a user's profile photo
+// @route   PUT /admin/users/:id/photo
+// @access  Private (Admin only)
+const adminUpdateUserPhoto = async (req, res) => {
+  try {
+    await handleUserPhotoUpload(req.params.id, req, res);
+  } catch (error) {
+    safeUnlinkTemp(req.file?.path);
+    console.error('Admin Update User Photo Error:', error.message);
+    res.status(500).json({ message: 'Server error updating user profile photo' });
+  }
+};
+
+// @desc    Admin deletes a user's profile photo
+// @route   DELETE /admin/users/:id/photo
+// @access  Private (Admin only)
+const adminDeleteUserPhoto = async (req, res) => {
+  try {
+    await handleUserPhotoDelete(req.params.id, res);
+  } catch (error) {
+    console.error('Admin Delete User Photo Error:', error.message);
+    res.status(500).json({ message: 'Server error deleting user profile photo' });
+  }
+};
+
+// @desc    Logout user and revoke current JWT session
+// @route   POST /logout
+// @access  Private
+const logoutUser = async (req, res) => {
+  try {
+    const token = req.authToken;
+    const decoded = req.authTokenDecoded;
+    if (token) {
+      const tokenHash = crypto.createHash('sha256').update(String(token)).digest('hex');
+      const expiresAt = decoded?.exp
+        ? new Date(decoded.exp * 1000)
+        : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+
+      await RevokedToken.updateOne(
+        { tokenHash },
+        { $setOnInsert: { tokenHash, userId: req.user._id, expiresAt } },
+        { upsert: true }
+      );
+    }
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.json({ message: 'Logged out successfully' });
+  } catch (error) {
+    console.error('Logout Error:', error.message);
+    res.status(500).json({ message: 'Server error during logout' });
+  }
+};
+
 module.exports = {
   registerUser,
   loginUser,
+  logoutUser,
   forgotPassword,
   getUserProfile,
   updateUserProfile,
@@ -632,5 +790,9 @@ module.exports = {
   getActiveDoctors,
   getActivePatients,
   registerWalkInPatient,
-  rechargeWallet
+  rechargeWallet,
+  uploadProfilePhoto,
+  deleteProfilePhoto,
+  adminUpdateUserPhoto,
+  adminDeleteUserPhoto
 };

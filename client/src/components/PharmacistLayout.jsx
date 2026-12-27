@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTheme } from './ThemeProvider';
 import { useAuth } from '../context/AuthContext';
 import { notificationService } from '../services/api';
+import { ProfileAvatar } from './ProfileAvatar';
 import {
   LayoutDashboard,
   ClipboardList,
@@ -76,8 +77,7 @@ export const PharmacistLayout = ({ children }) => {
   };
 
   const handleLogout = () => {
-    logout();
-    navigate('/pharmacy/login');
+    logout('/pharmacy/login');
   };
 
   const isActive = (to) => {
@@ -195,9 +195,15 @@ export const PharmacistLayout = ({ children }) => {
             >
               {resolvedTheme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-violet-700" />}
             </button>
-            <span className="hidden sm:inline text-xs font-bold text-gray-600 dark:text-slate-300">
-              {user?.name || 'Pharmacist'}
-            </span>
+            <Link
+              to="/pharmacy/profile"
+              className="flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full bg-black/5 dark:bg-white/5 hover:bg-black/10"
+            >
+              <ProfileAvatar user={user} size="xs" />
+              <span className="hidden sm:inline text-xs font-bold text-gray-600 dark:text-slate-300">
+                {user?.name || 'Pharmacist'}
+              </span>
+            </Link>
             <button
               type="button"
               onClick={handleLogout}

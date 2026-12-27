@@ -29,9 +29,17 @@ export default function DoctorLogin() {
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const { login, googleLogin } = useAuth();
+  const { login, googleLogin, setUser } = useAuth();
   const { resolvedTheme } = useTheme();
   const navigate = useNavigate();
+
+  React.useEffect(() => {
+    const msg = sessionStorage.getItem('gt_logout_msg');
+    if (msg) {
+      setSuccess(msg);
+      sessionStorage.removeItem('gt_logout_msg');
+    }
+  }, []);
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -49,10 +57,11 @@ export default function DoctorLogin() {
       // Verification of role on local login (just in case)
       if (data.role !== 'doctor') {
         authService.logout();
+        setUser(null);
         return setError('Doctor account not found.');
       }
 
-      navigate('/');
+      navigate('/', { replace: true });
     } catch (err) {
       setError(err.message || 'Invalid credentials');
     } finally {

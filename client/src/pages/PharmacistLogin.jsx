@@ -28,9 +28,17 @@ export default function PharmacistLogin() {
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const { login, googleLogin } = useAuth();
+  const { login, googleLogin, setUser } = useAuth();
   const { resolvedTheme } = useTheme();
   const navigate = useNavigate();
+
+  React.useEffect(() => {
+    const msg = sessionStorage.getItem('gt_logout_msg');
+    if (msg) {
+      setSuccess(msg);
+      sessionStorage.removeItem('gt_logout_msg');
+    }
+  }, []);
 
   const onGoogleSuccess = async (credentialResponse) => {
     setLoading(true);
@@ -56,9 +64,10 @@ export default function PharmacistLogin() {
       const data = await login({ email, password });
       if (data.role !== 'pharmacist') {
         authService.logout();
+        setUser(null);
         return setError('Access Denied: Pharmacy credentials required.');
       }
-      navigate('/pharmacy/dashboard');
+      navigate('/pharmacy/dashboard', { replace: true });
     } catch (err) {
       setError(err.message || 'Invalid credentials');
     } finally {

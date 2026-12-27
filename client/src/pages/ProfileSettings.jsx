@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useTheme } from '../components/ThemeProvider';
 import { authService } from '../services/api';
+import { ProfilePhotoManager } from '../components/ProfilePhotoManager';
 import { User, Shield, Sparkles, LogOut, Moon, Sun, Monitor, Loader2, Bell } from 'lucide-react';
 
 const skinTypeOptions = ['Oily', 'Dry', 'Combination', 'Normal', 'Sensitive'];
@@ -178,6 +179,8 @@ export default function ProfileSettings() {
               {success}
             </div>
           )}
+
+          <ProfilePhotoManager />
 
           <form onSubmit={handleProfileUpdate} className="space-y-6">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">

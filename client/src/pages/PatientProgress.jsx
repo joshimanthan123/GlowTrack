@@ -10,6 +10,7 @@ import {
 } from '../components/doctor/DoctorUI';
 import { PrescriptionForm } from '../components/doctor/PrescriptionForm';
 import { PatientSkinJournalPanel } from '../components/doctor/PatientSkinJournalPanel';
+import { ProfileAvatar } from '../components/ProfileAvatar';
 import { Users, AlertTriangle, Calendar, FileText, MessageSquare, Sparkles } from 'lucide-react';
 
 export default function PatientProgress() {
@@ -153,9 +154,7 @@ export default function PatientProgress() {
                         : 'bg-white dark:bg-night-card border-black/5 dark:border-white/5 hover:bg-black/[0.02] dark:hover:bg-white/[0.02]'
                     }`}
                   >
-                    <div className="w-10 h-10 rounded-2xl bg-day-primary/20 text-day-primaryText dark:bg-night-primary/20 dark:text-night-primary flex items-center justify-center font-black uppercase text-sm shrink-0">
-                      {(p.name || 'P').charAt(0)}
-                    </div>
+                    <ProfileAvatar user={p} size="md" />
                     <div className="min-w-0 flex-1">
                       <div className="font-bold text-sm text-day-text dark:text-night-text truncate">{p.name}</div>
                       <div className="text-xs text-gray-500 dark:text-slate-400">
@@ -174,9 +173,7 @@ export default function PatientProgress() {
               <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-night-card shadow-soft border border-black/5 dark:border-white/5 space-y-6">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-black/5 dark:border-white/5">
                   <div className="flex items-center gap-4">
-                    <div className="w-14 h-14 rounded-2xl bg-day-primary/20 text-day-primaryText dark:bg-night-primary/20 dark:text-night-primary flex items-center justify-center font-black text-xl uppercase shrink-0">
-                      {(selectedPatient.name || 'P').charAt(0)}
-                    </div>
+                    <ProfileAvatar user={selectedPatient} size="lg" />
                     <div>
                       <h2 className="text-xl font-bold font-poppins text-day-text dark:text-night-text">
                         {selectedPatient.name}

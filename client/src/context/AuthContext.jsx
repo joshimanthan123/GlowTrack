@@ -1,20 +1,101 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { authService } from '../services/api';
 
 const AuthContext = createContext(null);
 
+const getLoginPathForRole = (role) => {
+  switch (role) {
+    case 'doctor':
+      return '/doctor/login';
+    case 'admin':
+    case 'receptionist':
+      return '/admin/login';
+    case 'pharmacist':
+      return '/pharmacy/login';
+    default:
+      return '/login';
+  }
+};
+
 export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(null);
+  const [user, setUser] = useState(() => {
+    const token = localStorage.getItem('glowtrack_token');
+    return token ? authService.getCurrentUser() : null;
+  });
   const [loading, setLoading] = useState(true);
 
-  // Load user from localStorage on initialization
-  useEffect(() => {
+  const syncAuthFromStorage = useCallback(() => {
+    const token = localStorage.getItem('glowtrack_token');
     const storedUser = authService.getCurrentUser();
-    if (storedUser) {
-      setUser(storedUser);
+    if (!token || !storedUser) {
+      setUser(null);
+      return false;
     }
-    setLoading(false);
+    setUser(storedUser);
+    return true;
   }, []);
+
+  // Load & verify user session on initialization
+  useEffect(() => {
+    const token = localStorage.getItem('glowtrack_token');
+    const storedUser = authService.getCurrentUser();
+
+    if (!token || !storedUser) {
+      localStorage.removeItem('glowtrack_token');
+      localStorage.removeItem('glowtrack_user');
+      setUser(null);
+      setLoading(false);
+      return;
+    }
+
+    setUser(storedUser);
+    setLoading(false);
+
+    authService
+      .getProfile()
+      .then((fresh) => {
+        if (fresh && fresh._id) {
+          const merged = { ...storedUser, ...fresh };
+          localStorage.setItem('glowtrack_user', JSON.stringify(merged));
+          setUser(merged);
+        }
+      })
+      .catch(() => {
+        // 401 handler in api.js clears token and dispatches glowtrack_session_invalidated
+        if (!localStorage.getItem('glowtrack_token')) {
+          setUser(null);
+        }
+      });
+  }, []);
+
+  // Multi-tab logout, bfcache (Back/Forward), and 401 session invalidation listeners
+  useEffect(() => {
+    const handleStorageChange = (e) => {
+      if (e.key === 'glowtrack_token' && !e.newValue) {
+        setUser(null);
+      }
+    };
+
+    const handleSessionInvalidated = () => {
+      setUser(null);
+    };
+
+    const handlePageShow = (e) => {
+      if (e.persisted) {
+        syncAuthFromStorage();
+      }
+    };
+
+    window.addEventListener('storage', handleStorageChange);
+    window.addEventListener('glowtrack_session_invalidated', handleSessionInvalidated);
+    window.addEventListener('pageshow', handlePageShow);
+
+    return () => {
+      window.removeEventListener('storage', handleStorageChange);
+      window.removeEventListener('glowtrack_session_invalidated', handleSessionInvalidated);
+      window.removeEventListener('pageshow', handlePageShow);
+    };
+  }, [syncAuthFromStorage]);
 
   const login = async (credentials) => {
     setLoading(true);
@@ -22,8 +103,6 @@ export const AuthProvider = ({ children }) => {
       const data = await authService.login(credentials);
       setUser(data);
       return data;
-    } catch (error) {
-      throw error;
     } finally {
       setLoading(false);
     }
@@ -33,13 +112,10 @@ export const AuthProvider = ({ children }) => {
     setLoading(true);
     try {
       const data = await authService.register(userData);
-      // If user starts in an active state (like patients), auto-authenticate
       if (data.token && data.status !== 'pending') {
         setUser(data);
       }
       return data;
-    } catch (error) {
-      throw error;
     } finally {
       setLoading(false);
     }
@@ -51,17 +127,17 @@ export const AuthProvider = ({ children }) => {
       const data = await authService.googleLogin(idToken, role);
       setUser(data);
       return data;
-    } catch (error) {
-      throw error;
     } finally {
       setLoading(false);
     }
   };
 
-  const logout = () => {
-    authService.logout();
+  const logout = async (redirectPath = null) => {
+    const targetLogin = redirectPath || getLoginPathForRole(user?.role);
+    await authService.logout();
+    sessionStorage.setItem('gt_logout_msg', 'You have been logged out successfully.');
     setUser(null);
-    window.location.href = '/';
+    window.location.replace(targetLogin);
   };
 
   return (

@@ -39,6 +39,10 @@ const userSchema = new mongoose.Schema({
     type: String,
     default: ''
   },
+  profileImagePublicId: {
+    type: String,
+    default: ''
+  },
   isApproved: {
     type: Boolean,
     default: function() { return this.role !== 'doctor'; }

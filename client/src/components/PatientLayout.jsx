@@ -4,6 +4,7 @@ import { useTheme } from './ThemeProvider';
 import { useAuth } from '../context/AuthContext';
 import { authService, cartService, notificationService, medicineReminderService } from '../services/api';
 import { startAlarmLoop, stopAlarm } from '../utils/reminderSoundPlayer';
+import { ProfileAvatar } from './ProfileAvatar';
 import {
   LayoutDashboard,
   Sparkles,
@@ -517,6 +518,17 @@ export const PatientLayout = ({ children }) => {
             >
               <Wallet className="w-4 h-4" />
               <span>${(currentUser?.walletBalance ?? 100).toFixed(2)}</span>
+            </Link>
+
+            <Link
+              to="/profile?section=profile"
+              title="Profile Settings"
+              className="flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 transition-colors"
+            >
+              <ProfileAvatar user={currentUser} size="xs" />
+              <span className="hidden lg:inline text-xs font-bold text-gray-800 dark:text-slate-200 max-w-[100px] truncate">
+                {currentUser?.name || 'Patient'}
+              </span>
             </Link>
 
             {/* Profile Link */}

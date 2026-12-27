@@ -456,16 +456,16 @@ const getPrescriptions = async (req, res) => {
 
     if (req.user.role === 'patient') {
       list = await Prescription.find({ patientId: req.user.id, status: { $ne: 'DRAFT' } })
-        .populate('doctorId', 'name email')
+        .populate('doctorId', 'name email profileImage')
         .sort({ createdAt: -1 });
     } else if (req.user.role === 'doctor') {
       list = await Prescription.find({ doctorId: req.user.id })
-        .populate('patientId', 'name email age gender')
+        .populate('patientId', 'name email age gender profileImage')
         .sort({ createdAt: -1 });
     } else if (req.user.role === 'pharmacist' || req.user.role === 'admin') {
       list = await Prescription.find({ status: { $in: ['FINALIZED', 'CANCELLED'] } })
-        .populate('patientId', 'name email age gender')
-        .populate('doctorId', 'name email')
+        .populate('patientId', 'name email age gender profileImage')
+        .populate('doctorId', 'name email profileImage')
         .sort({ createdAt: -1 });
     }
 

@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTheme } from './ThemeProvider';
 import { useAuth } from '../context/AuthContext';
+import { ProfileAvatar } from './ProfileAvatar';
+import { ProfilePhotoManager } from './ProfilePhotoManager';
 import {
   LayoutDashboard,
   Stethoscope,
@@ -42,6 +44,7 @@ export const AdminLayout = ({ children }) => {
 
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('gt_admin_sidebar_collapsed') === 'true');
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [showPhotoModal, setShowPhotoModal] = useState(false);
 
   const toggleCollapse = () => {
     const next = !collapsed;
@@ -55,8 +58,7 @@ export const AdminLayout = ({ children }) => {
   };
 
   const handleLogout = () => {
-    logout();
-    navigate('/admin/login');
+    logout('/admin/login');
   };
 
   const isActive = (to) => {
@@ -171,9 +173,17 @@ export const AdminLayout = ({ children }) => {
             >
               {resolvedTheme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-violet-700" />}
             </button>
-            <span className="hidden sm:inline text-xs font-bold text-gray-600 dark:text-slate-300">
-              {user?.name || 'Admin'}
-            </span>
+            <button
+              type="button"
+              onClick={() => setShowPhotoModal(true)}
+              title="Manage Admin Profile Photo"
+              className="flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full bg-black/5 dark:bg-white/5 hover:bg-black/10"
+            >
+              <ProfileAvatar user={user} size="xs" />
+              <span className="hidden sm:inline text-xs font-bold text-gray-600 dark:text-slate-300">
+                {user?.name || 'Admin'}
+              </span>
+            </button>
             <button
               type="button"
               onClick={handleLogout}
@@ -187,6 +197,20 @@ export const AdminLayout = ({ children }) => {
 
         <main className="flex-1 min-w-0">{children}</main>
       </div>
+
+      {showPhotoModal && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-night-card rounded-3xl max-w-2xl w-full p-6 border border-black/10 dark:border-white/10 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-extrabold text-day-text dark:text-night-text">Admin Profile Photo</h3>
+              <button type="button" onClick={() => setShowPhotoModal(false)} className="p-1.5 rounded-lg hover:bg-black/5">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <ProfilePhotoManager />
+          </div>
+        </div>
+      )}
     </div>
   );
 };

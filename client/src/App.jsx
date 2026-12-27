@@ -85,7 +85,25 @@ const ProtectedRoute = ({ children, allowedRoles }) => {
   }
 
   if (allowedRoles && !allowedRoles.includes(user.role)) {
-    return <Navigate to="/" replace />;
+    return (
+      <div className="min-h-[70vh] flex items-center justify-center px-4">
+        <div className="max-w-md w-full p-8 rounded-3xl bg-white dark:bg-night-card border border-rose-500/20 shadow-soft text-center space-y-4">
+          <div className="w-12 h-12 mx-auto rounded-2xl bg-rose-500/15 text-rose-600 flex items-center justify-center font-black text-xl">
+            403
+          </div>
+          <h2 className="text-xl font-extrabold text-day-text dark:text-night-text">Access Denied</h2>
+          <p className="text-sm text-gray-600 dark:text-slate-300">
+            Your account role (<strong>{user.role}</strong>) does not have permission to access this page.
+          </p>
+          <a
+            href="/"
+            className="inline-block px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-bold"
+          >
+            Return to My Dashboard
+          </a>
+        </div>
+      </div>
+    );
   }
 
   return children;

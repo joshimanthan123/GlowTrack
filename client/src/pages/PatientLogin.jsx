@@ -37,6 +37,14 @@ export default function PatientLogin() {
   const { resolvedTheme } = useTheme();
   const navigate = useNavigate();
 
+  React.useEffect(() => {
+    const msg = sessionStorage.getItem('gt_logout_msg');
+    if (msg) {
+      setSuccess(msg);
+      sessionStorage.removeItem('gt_logout_msg');
+    }
+  }, []);
+
   const handleLogin = async (e) => {
     e.preventDefault();
     if (!email || !password) {
@@ -54,7 +62,7 @@ export default function PatientLogin() {
         setUser(null);
         return setError('This account is not a Patient account. Please use the Doctor, Admin, or Pharmacy portal below.');
       }
-      navigate('/');
+      navigate('/', { replace: true });
     } catch (err) {
       setError(err.message || 'Invalid credentials');
     } finally {
@@ -94,7 +102,7 @@ export default function PatientLogin() {
         setUser(null);
         return setError('This account is not a Patient account. Please use the Doctor, Admin, or Pharmacy portal below.');
       }
-      navigate('/');
+      navigate('/', { replace: true });
     } catch (err) {
       setError(err.message || 'Google Authentication failed');
     } finally {

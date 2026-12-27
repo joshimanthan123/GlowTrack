@@ -4,6 +4,7 @@ import { useTheme } from '../components/ThemeProvider';
 import { useAuth } from '../context/AuthContext';
 import { authService, adminService, appointmentService } from '../services/api';
 import { LoadingSpinner } from '../components/doctor/DoctorUI';
+import { ProfilePhotoManager } from '../components/ProfilePhotoManager';
 import { User, Building2, Clock, Sun, Moon, Monitor, LogOut, CheckCircle2, Loader2, Shield } from 'lucide-react';
 
 export default function DoctorProfile() {
@@ -104,6 +105,9 @@ export default function DoctorProfile() {
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-3">
+          <ProfilePhotoManager />
+        </div>
         <form
           onSubmit={handleSave}
           className="lg:col-span-2 p-6 sm:p-8 rounded-3xl bg-white dark:bg-night-card shadow-soft border border-black/5 dark:border-white/5 space-y-5"
