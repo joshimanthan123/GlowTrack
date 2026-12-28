@@ -264,7 +264,7 @@ export const PrescriptionForm = ({
                   <option value="">Select from Clinic Pharmacy Catalogue (or type custom below)...</option>
                   {pharmacyMeds.map((m) => (
                     <option key={m._id} value={m._id}>
-                      {m.name} {m.strength} — Stock: {m.availableStock} (${Number(m.unitPrice || 0).toFixed(2)})
+                      {m.name} {m.strength} — Stock: {m.availableStock} (₹{Number(m.unitPrice || 0).toFixed(2)})
                     </option>
                   ))}
                 </select>

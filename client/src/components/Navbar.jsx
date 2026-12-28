@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTheme } from './ThemeProvider';
 import { useAuth } from '../context/AuthContext';
-import { authService, cartService, notificationService } from '../services/api';
+import { authService, notificationService } from '../services/api';
 import { 
   LayoutDashboard, 
   CalendarCheck, 
@@ -31,7 +31,7 @@ export const Navbar = () => {
   const { resolvedTheme, themeMode, setThemeMode } = useTheme();
   const location = useLocation();
   const navigate = useNavigate();
-  const { user: currentUser } = useAuth();
+  const { user: currentUser, logout } = useAuth();
   const [cartCount, setCartCount] = useState(0);
   const [notifications, setNotifications] = useState([]);
   const [showNotifs, setShowNotifs] = useState(false);
@@ -83,8 +83,6 @@ export const Navbar = () => {
       setShowNotifs(false);
       if (notif.link) {
         navigate(notif.link);
-      } else if (notif.orderId) {
-        navigate(currentUser?.role === 'admin' ? '/admin/orders' : `/orders/${notif.orderId}/track`);
       }
     } catch {
       // ignore
@@ -101,8 +99,7 @@ export const Navbar = () => {
   };
 
   const handleLogout = () => {
-    authService.logout();
-    window.location.href = '/';
+    logout();
   };
 
   // Determine navigation items by user role
@@ -113,7 +110,6 @@ export const Navbar = () => {
       return [
         { path: '/', label: 'Doctor Hub', icon: LayoutDashboard },
         { path: '/doctor/patients', label: 'Patient Shelf', icon: Users },
-        { path: '/admin/products', label: 'Global Catalog', icon: FlaskConical },
         { path: '/doctor/appointments', label: 'Appointments', icon: Calendar },
         { path: '/doctor/chat', label: 'Consultations', icon: MessageSquare }
       ];
@@ -123,18 +119,14 @@ export const Navbar = () => {
       return [
         { path: '/', label: 'Admin Desk', icon: LayoutDashboard },
         { path: '/admin/appointments', label: 'Clinic Payments', icon: Calendar },
-        { path: '/admin/orders', label: 'Orders & Delivery', icon: Truck },
         { path: '/admin/doctors', label: 'Doctors', icon: Users },
-        { path: '/admin/users', label: 'Users', icon: ShieldAlert },
-        { path: '/admin/products', label: 'Catalog', icon: FlaskConical }
+        { path: '/admin/users', label: 'Users', icon: ShieldAlert }
       ];
     }
     
     // Default: Patient
     return [
       { path: '/', label: 'Dashboard', icon: LayoutDashboard },
-      { path: '/shop', label: 'Shop', icon: ShoppingBag },
-      { path: '/orders', label: 'My Orders', icon: Package },
       { path: '/routine', label: 'Routines', icon: CalendarCheck },
       { path: '/journal', label: 'Journal', icon: BookOpen },
       { path: '/products', label: 'Shelf', icon: FlaskConical },
@@ -193,22 +185,6 @@ export const Navbar = () => {
 
           {/* User Settings & Theme Toggles */}
           <div className="flex items-center gap-2 sm:gap-3">
-            {/* Cart Badge (Patient) */}
-            {currentUser?.role === 'patient' && (
-              <Link
-                to="/cart"
-                title="Shopping Cart"
-                className="relative p-2.5 rounded-xl bg-blue-500/10 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300 hover:bg-blue-500/20 transition-colors"
-              >
-                <ShoppingCart className="w-4 h-4" />
-                {cartCount > 0 && (
-                  <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold flex items-center justify-center shadow">
-                    {cartCount}
-                  </span>
-                )}
-              </Link>
-            )}
-
             {/* Notification Bell with Unread Badge */}
             <div className="relative" ref={notifRef}>
               <button
@@ -285,18 +261,6 @@ export const Navbar = () => {
                 <span className="absolute top-1 right-1 w-2 h-2 bg-day-secondary rounded-full border border-white dark:border-night-card" />
               )}
             </button>
-
-            {/* Wallet Balance Indicator */}
-            {currentUser?.role === 'patient' && (
-              <Link
-                to="/shop"
-                title="Wallet Balance - Recharge"
-                className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400 border border-emerald-500/20 text-sm font-bold font-poppins hover:scale-[1.01] active:scale-[0.99] transition-all"
-              >
-                <Wallet className="w-4 h-4" />
-                <span>${(currentUser.walletBalance !== undefined ? currentUser.walletBalance : 100.00).toFixed(2)}</span>
-              </Link>
-            )}
 
             {/* Profile Link */}
             <Link

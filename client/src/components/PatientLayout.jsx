@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTheme } from './ThemeProvider';
 import { useAuth } from '../context/AuthContext';
-import { authService, cartService, notificationService, medicineReminderService } from '../services/api';
+import { authService, notificationService, medicineReminderService } from '../services/api';
 import { startAlarmLoop, stopAlarm } from '../utils/reminderSoundPlayer';
 import { ProfileAvatar } from './ProfileAvatar';
 import {
@@ -66,17 +66,6 @@ const PATIENT_NAV_CATEGORIES = [
     ]
   },
   {
-    id: 'shop',
-    label: 'Shop',
-    icon: ShoppingBag,
-    items: [
-      { label: 'Browse Products', to: '/shop' },
-      { label: 'Shopping Cart', to: '/cart' },
-      { label: 'My Orders', to: '/orders' },
-      { label: 'Order Tracking', to: '/orders?tab=active' }
-    ]
-  },
-  {
     id: 'doctor',
     label: 'Doctor Care',
     icon: Stethoscope,
@@ -103,7 +92,7 @@ const PATIENT_NAV_CATEGORIES = [
 
 export const PatientLayout = ({ children }) => {
   const { resolvedTheme, themeMode, setThemeMode } = useTheme();
-  const { user: currentUser } = useAuth();
+  const { user: currentUser, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -116,13 +105,11 @@ export const PatientLayout = ({ children }) => {
     dashboard: true,
     skincare: false,
     journal: false,
-    shop: true,
     doctor: false,
     settings: false
   });
   const [moreOpen, setMoreOpen] = useState(false);
 
-  const [cartCount, setCartCount] = useState(0);
   const [notifications, setNotifications] = useState([]);
   const [showNotifs, setShowNotifs] = useState(false);
   const notifRef = useRef(null);
@@ -130,12 +117,8 @@ export const PatientLayout = ({ children }) => {
   const loadBadges = async () => {
     if (!currentUser || !localStorage.getItem('glowtrack_token')) return;
     try {
-      const [notifs, cart] = await Promise.all([
-        notificationService.getNotifications().catch(() => []),
-        cartService.getCart().catch(() => ({ itemCount: 0 }))
-      ]);
+      const notifs = await notificationService.getNotifications().catch(() => []);
       setNotifications(Array.isArray(notifs) ? notifs : []);
-      setCartCount(cart?.itemCount || 0);
     } catch {
       // ignore
     }
@@ -144,10 +127,8 @@ export const PatientLayout = ({ children }) => {
   useEffect(() => {
     loadBadges();
     const refresh = () => loadBadges();
-    window.addEventListener('glowtrack_cart_updated', refresh);
     window.addEventListener('glowtrack_notifications_updated', refresh);
     return () => {
-      window.removeEventListener('glowtrack_cart_updated', refresh);
       window.removeEventListener('glowtrack_notifications_updated', refresh);
     };
   }, [currentUser?._id, location.pathname]);
@@ -274,8 +255,7 @@ export const PatientLayout = ({ children }) => {
   };
 
   const handleLogout = () => {
-    authService.logout();
-    window.location.href = '/';
+    logout('/login');
   };
 
   const handleNotificationClick = async (notif) => {
@@ -286,7 +266,6 @@ export const PatientLayout = ({ children }) => {
       }
       setShowNotifs(false);
       if (notif.link) navigate(notif.link);
-      else if (notif.orderId) navigate(`/orders/${notif.orderId}/track`);
     } catch {
       // ignore
     }
@@ -429,20 +408,6 @@ export const PatientLayout = ({ children }) => {
 
           {/* Right Utility Actions */}
           <div className="flex items-center gap-2 sm:gap-3">
-            {/* Cart Badge */}
-            <Link
-              to="/cart"
-              title="Shopping Cart"
-              className="relative p-2.5 rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300 hover:bg-blue-100 transition-colors"
-            >
-              <ShoppingCart className="w-4 h-4" />
-              {cartCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold flex items-center justify-center shadow">
-                  {cartCount}
-                </span>
-              )}
-            </Link>
-
             {/* Notification Bell */}
             <div className="relative" ref={notifRef}>
               <button
@@ -511,15 +476,6 @@ export const PatientLayout = ({ children }) => {
               {resolvedTheme === 'light' ? <Sun className="w-4 h-4 text-amber-500" /> : <Moon className="w-4 h-4 text-blue-400" />}
             </button>
 
-            {/* Wallet Pill */}
-            <Link
-              to="/shop"
-              className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 text-sm font-bold"
-            >
-              <Wallet className="w-4 h-4" />
-              <span>${(currentUser?.walletBalance ?? 100).toFixed(2)}</span>
-            </Link>
-
             <Link
               to="/profile?section=profile"
               title="Profile Settings"
@@ -527,19 +483,6 @@ export const PatientLayout = ({ children }) => {
             >
               <ProfileAvatar user={currentUser} size="xs" />
               <span className="hidden lg:inline text-xs font-bold text-gray-800 dark:text-slate-200 max-w-[100px] truncate">
-                {currentUser?.name || 'Patient'}
-              </span>
-            </Link>
-
-            {/* Profile Link */}
-            <Link
-              to="/profile"
-              className="hidden sm:flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-xl bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 transition-colors"
-            >
-              <div className="w-7 h-7 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-xs uppercase">
-                {currentUser?.name ? currentUser.name.charAt(0) : 'P'}
-              </div>
-              <span className="text-sm font-bold text-gray-900 dark:text-white max-w-[120px] truncate">
                 {currentUser?.name || 'Patient'}
               </span>
             </Link>
@@ -557,7 +500,7 @@ export const PatientLayout = ({ children }) => {
             { label: 'Home', to: '/', icon: Home, match: (p) => p === '/' },
             { label: 'Skincare', to: '/routine', icon: HeartPulse, match: (p) => p.startsWith('/routine') || p.startsWith('/products') },
             { label: 'Journal', to: '/journal', icon: BookOpen, match: (p) => p.startsWith('/journal') || p.startsWith('/photos') },
-            { label: 'Shop', to: '/shop', icon: ShoppingBag, match: (p) => p.startsWith('/shop') || p.startsWith('/cart') || p.startsWith('/checkout') }
+            { label: 'Care', to: '/consultation', icon: Stethoscope, match: (p) => p.startsWith('/consultation') || p.startsWith('/medicine-reminders') }
           ].map((tab) => {
             const Icon = tab.icon;
             const active = tab.match(location.pathname);

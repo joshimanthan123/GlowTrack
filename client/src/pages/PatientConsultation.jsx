@@ -129,14 +129,14 @@ export default function PatientConsultation() {
     // Deterministic mock values based on doctor ID character codes
     const nameCode = doc.name ? doc.name.charCodeAt(0) : 65;
     const exp = (nameCode % 10) + 5; // 5 to 14 years
-    const fee = 40 + (nameCode % 5) * 10; // $40 to $80
+    const fee = 40 + (nameCode % 5) * 10; // ₹40 to ₹80
     const rating = (4.5 + (nameCode % 5) * 0.1).toFixed(1); // 4.5 to 4.9 stars
     
     return {
       specialization: spec,
       license: lic,
       experience: `${exp} Years`,
-      consultationFee: `$${fee}`,
+      consultationFee: `₹${fee}`,
       consultationFeeVal: fee,
       rating,
       slots: timeSlots
@@ -458,7 +458,7 @@ export default function PatientConsultation() {
       window.dispatchEvent(new Event('glowtrack_notifications_updated'));
       setApptNotification({
         type: 'success',
-        message: `Appointment CONFIRMED with Pay at Clinic! Please pay $${(appt.consultationFee ?? 50).toFixed(2)} at the reception desk during your visit.`
+        message: `Appointment CONFIRMED with Pay at Clinic! Please pay ₹${(appt.consultationFee ?? 50).toFixed(2)} at the reception desk during your visit.`
       });
     } catch (err) {
       setApptNotification({ type: 'error', message: err.message || 'Unable to select Pay at Clinic' });
@@ -943,7 +943,7 @@ export default function PatientConsultation() {
                       )}
 
                       <div className="p-3.5 rounded-xl bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/20 text-xs font-semibold text-blue-800 dark:text-blue-200">
-                        Consultation Fee: <strong>${Number(serverFee ?? getDoctorDetails(selectedPeer).consultationFeeVal).toFixed(2)}</strong> — Payable only after Dr. {selectedPeer.name} approves your request.
+                        Consultation Fee: <strong>₹{Number(serverFee ?? getDoctorDetails(selectedPeer).consultationFeeVal).toFixed(2)}</strong> — Payable only after Dr. {selectedPeer.name} approves your request.
                       </div>
 
                       {unavailableReason && (
@@ -1129,7 +1129,7 @@ export default function PatientConsultation() {
                                       className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shadow flex items-center gap-1.5"
                                     >
                                       {payingApptId === appt._id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <DollarSign className="w-3.5 h-3.5" />}
-                                      {payUpper === 'FAILED' ? 'Retry Pay Online' : `Pay Online ($${(appt.consultationFee ?? 50).toFixed(2)})`}
+                                      {payUpper === 'FAILED' ? 'Retry Pay Online' : `Pay Online (₹${(appt.consultationFee ?? 50).toFixed(2)})`}
                                     </button>
                                     <button
                                       onClick={() => handlePayAtClinic(appt)}
@@ -1581,19 +1581,19 @@ export default function PatientConsultation() {
               {(pharmacyReceiptModal.items || []).map((item, idx) => (
                 <div key={idx} className="py-2 flex justify-between">
                   <span>{item.medicineName} &times; {item.dispensedQty}</span>
-                  <span className="font-bold">${Number(item.lineTotal || 0).toFixed(2)}</span>
+                  <span className="font-bold">₹{Number(item.lineTotal || 0).toFixed(2)}</span>
                 </div>
               ))}
             </div>
             <div className="border-t pt-2 space-y-1 text-xs">
-              <div className="flex justify-between"><span>Subtotal</span><span>${Number(pharmacyReceiptModal.subtotal || 0).toFixed(2)}</span></div>
-              <div className="flex justify-between"><span>Tax</span><span>${Number(pharmacyReceiptModal.taxAmount || 0).toFixed(2)}</span></div>
+              <div className="flex justify-between"><span>Subtotal</span><span>₹{Number(pharmacyReceiptModal.subtotal || 0).toFixed(2)}</span></div>
+              <div className="flex justify-between"><span>Tax</span><span>₹{Number(pharmacyReceiptModal.taxAmount || 0).toFixed(2)}</span></div>
               {Number(pharmacyReceiptModal.discount || 0) > 0 && (
-                <div className="flex justify-between text-emerald-600"><span>Discount</span><span>-${Number(pharmacyReceiptModal.discount).toFixed(2)}</span></div>
+                <div className="flex justify-between text-emerald-600"><span>Discount</span><span>-₹{Number(pharmacyReceiptModal.discount).toFixed(2)}</span></div>
               )}
               <div className="flex justify-between font-bold text-sm pt-1">
                 <span>Total</span>
-                <span>${Number(pharmacyReceiptModal.totalAmount || 0).toFixed(2)}</span>
+                <span>₹{Number(pharmacyReceiptModal.totalAmount || 0).toFixed(2)}</span>
               </div>
             </div>
             <button

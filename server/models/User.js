@@ -87,10 +87,6 @@ const userSchema = new mongoose.Schema({
     type: String,
     default: ''
   },
-  walletBalance: {
-    type: Number,
-    default: 100.00
-  },
   wishlist: [{
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Product'

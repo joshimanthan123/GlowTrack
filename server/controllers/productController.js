@@ -391,7 +391,7 @@ const buyProduct = async (req, res) => {
 
     const price = catalogProduct.price || 0.00;
     if (user.walletBalance < price) {
-      return res.status(400).json({ message: `Insufficient funds. Balance: $${user.walletBalance.toFixed(2)}, Price: $${price.toFixed(2)}` });
+      return res.status(400).json({ message: `Insufficient funds. Balance: ₹${user.walletBalance.toFixed(2)}, Price: ₹${price.toFixed(2)}` });
     }
 
     // Atomically decrement stock
@@ -429,7 +429,7 @@ const buyProduct = async (req, res) => {
       pao: catalogProduct.pao || 12,
       price: price,
       image: catalogProduct.image || '',
-      notes: `Purchased from GlowTrack Shop for $${price.toFixed(2)}`,
+      notes: `Purchased from GlowTrack Shop for ₹${price.toFixed(2)}`,
       status: 'Active'
     });
 
@@ -516,10 +516,7 @@ module.exports = {
   getProducts,
   getGlobalCatalog,
   getCatalogProductById,
-  getWishlist,
-  toggleWishlist,
   updateProduct,
   updateProductStock,
-  deleteProduct,
-  buyProduct
+  deleteProduct
 };

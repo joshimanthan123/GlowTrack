@@ -300,7 +300,7 @@ export default function DoctorAppointments() {
           </div>
 
           <div className="max-w-xs space-y-1.5">
-            <label className="gt-label">Consultation Fee (USD)</label>
+            <label className="gt-label">Consultation Fee (INR)</label>
             <div className="relative">
               <DollarSign className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
@@ -570,7 +570,7 @@ export default function DoctorAppointments() {
               </div>
               <div className="flex justify-between py-1.5 border-b border-black/5 dark:border-white/5">
                 <span className="text-gray-500 dark:text-slate-400">Type &amp; Fee</span>
-                <span className="font-bold">{detailTarget.consultationType} (${(detailTarget.consultationFee ?? 50).toFixed(2)})</span>
+                <span className="font-bold">{detailTarget.consultationType} (₹{(detailTarget.consultationFee ?? 50).toFixed(2)})</span>
               </div>
               <div className="flex justify-between py-1.5 border-b border-black/5 dark:border-white/5">
                 <span className="text-gray-500 dark:text-slate-400">Status</span>

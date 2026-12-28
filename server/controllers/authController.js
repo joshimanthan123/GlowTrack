@@ -623,7 +623,7 @@ const rechargeWallet = async (req, res) => {
     await user.save();
 
     res.json({
-      message: `Successfully recharged wallet with $${Number(amount).toFixed(2)}`,
+      message: `Successfully recharged wallet with ₹${Number(amount).toFixed(2)}`,
       walletBalance: user.walletBalance
     });
   } catch (error) {
@@ -790,7 +790,6 @@ module.exports = {
   getActiveDoctors,
   getActivePatients,
   registerWalkInPatient,
-  rechargeWallet,
   uploadProfilePhoto,
   deleteProfilePhoto,
   adminUpdateUserPhoto,

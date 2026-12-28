@@ -22,9 +22,6 @@ const notificationSchema = new mongoose.Schema({
       'Offers',
       'Announcement',
       'Expiry',
-      'Order',
-      'Delivery',
-      'Refund',
       'Appointment',
       'Payment',
       'MedicineReminder',
@@ -32,10 +29,6 @@ const notificationSchema = new mongoose.Schema({
       'MissedDose'
     ],
     default: 'Notice'
-  },
-  orderId: {
-    type: String,
-    default: ''
   },
   link: {
     type: String,

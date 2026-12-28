@@ -442,27 +442,6 @@ export default function AdminDashboard({ activeTab: initialTab = 'stats' }) {
                   <div className="text-2xl sm:text-3xl font-black mt-1 font-poppins text-indigo-700 dark:text-indigo-400">{stats.products}</div>
                 </div>
               </div>
-
-              {/* Product Registry Link */}
-              <div className="p-6 rounded-3xl bg-white dark:bg-night-card border border-black/10 dark:border-white/10 shadow-soft flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="flex items-center gap-3.5">
-                  <div className="w-11 h-11 rounded-2xl bg-day-primary/15 text-violet-700 dark:text-night-primary flex items-center justify-center shrink-0">
-                    <Activity className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h4 className="text-base sm:text-lg font-bold text-day-text dark:text-night-text">Product Registry Catalog</h4>
-                    <p className="text-sm text-gray-600 dark:text-slate-300">
-                      Configure cleansers, moisturizers, serums, and sunscreen to avoid patients typing details manually.
-                    </p>
-                  </div>
-                </div>
-                <Link 
-                  to="/admin/products"
-                  className="px-5 py-2.5 rounded-xl bg-day-hover hover:bg-violet-700 text-white text-[15px] font-bold shadow-sm whitespace-nowrap self-start sm:self-auto"
-                >
-                  Manage Catalog
-                </Link>
-              </div>
             </div>
           )}
 

@@ -395,7 +395,7 @@ export default function PharmacyPortal({ view = 'overview' }) {
           </div>
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <DashboardStatCard title="Today's Revenue" value={`$${(summary.todaysRevenue || 0).toFixed(2)}`} icon={DollarSign} tone="emerald" onClick={() => navigate('/pharmacy/sales')} />
+            <DashboardStatCard title="Today's Revenue" value={`₹${(summary.todaysRevenue || 0).toFixed(2)}`} icon={DollarSign} tone="emerald" onClick={() => navigate('/pharmacy/sales')} />
             <DashboardStatCard title="Total Medicine Stock" value={`${summary.totalMedicineStock || 0} units`} icon={Boxes} tone="violet" onClick={() => navigate('/pharmacy/inventory')} />
             <DashboardStatCard title="Low Stock Medicines" value={summary.lowStockCount || 0} icon={AlertTriangle} tone="amber" onClick={() => navigate('/pharmacy/inventory')} />
             <DashboardStatCard title="Expiring Medicines" value={summary.expiringSoonCount || 0} icon={CalendarClock} tone="rose" onClick={() => navigate('/pharmacy/expiry')} />
@@ -621,8 +621,8 @@ export default function PharmacyPortal({ view = 'overview' }) {
           {view === 'inventory' && (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <DashboardStatCard title="Total Stock Units" value={summary.totalMedicineStock || 0} icon={Boxes} tone="violet" />
-              <DashboardStatCard title="Inventory Cost Value" value={`$${(summary.inventoryCostValue || 0).toFixed(2)}`} icon={DollarSign} tone="blue" />
-              <DashboardStatCard title="Inventory Retail Value" value={`$${(summary.inventoryRetailValue || 0).toFixed(2)}`} icon={DollarSign} tone="emerald" />
+              <DashboardStatCard title="Inventory Cost Value" value={`₹${(summary.inventoryCostValue || 0).toFixed(2)}`} icon={DollarSign} tone="blue" />
+              <DashboardStatCard title="Inventory Retail Value" value={`₹${(summary.inventoryRetailValue || 0).toFixed(2)}`} icon={DollarSign} tone="emerald" />
             </div>
           )}
 
@@ -656,7 +656,7 @@ export default function PharmacyPortal({ view = 'overview' }) {
                       <div className="text-xs text-gray-500">{m.genericName || m.brand || '—'}</div>
                     </td>
                     <td className="p-4 text-xs">{m.category} &bull; {m.dosageForm}</td>
-                    <td className="p-4 font-bold">${Number(m.unitPrice || 0).toFixed(2)}</td>
+                    <td className="p-4 font-bold">₹{Number(m.unitPrice || 0).toFixed(2)}</td>
                     <td className="p-4">
                       <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${m.isLowStock ? 'bg-amber-500/15 text-amber-800' : 'bg-emerald-500/15 text-emerald-700'}`}>
                         {m.availableStock} units {m.isLowStock ? '(Low)' : ''}
@@ -827,7 +827,7 @@ export default function PharmacyPortal({ view = 'overview' }) {
                     <StatusBadge status={b.dispenseStatus} />
                   </div>
                   <div className="text-xs text-gray-500 mt-0.5">
-                    Patient: {b.patientId?.name} &bull; Rx: {b.prescriptionId?.prescriptionCode || '—'} &bull; Total: <strong>${Number(b.totalAmount || 0).toFixed(2)}</strong>
+                    Patient: {b.patientId?.name} &bull; Rx: {b.prescriptionId?.prescriptionCode || '—'} &bull; Total: <strong>₹{Number(b.totalAmount || 0).toFixed(2)}</strong>
                   </div>
                 </div>
                 <div className="flex gap-2">
@@ -880,8 +880,8 @@ export default function PharmacyPortal({ view = 'overview' }) {
             <p className="gt-secondary mt-1">Sales summary, stock movements, and compliance audit trail.</p>
           </div>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <DashboardStatCard title="Total Sales" value={`$${(summary.totalSales || 0).toFixed(2)}`} icon={DollarSign} tone="emerald" />
-            <DashboardStatCard title="Pending Bills" value={`$${(summary.pendingPayments || 0).toFixed(2)}`} icon={CalendarClock} tone="amber" />
+            <DashboardStatCard title="Total Sales" value={`₹${(summary.totalSales || 0).toFixed(2)}`} icon={DollarSign} tone="emerald" />
+            <DashboardStatCard title="Pending Bills" value={`₹${(summary.pendingPayments || 0).toFixed(2)}`} icon={CalendarClock} tone="amber" />
             <DashboardStatCard title="Stock Movements" value={movements.length} icon={Boxes} tone="blue" />
             <DashboardStatCard title="Expired Batches" value={summary.expiredCount || 0} icon={AlertTriangle} tone="rose" />
           </div>
@@ -919,7 +919,7 @@ export default function PharmacyPortal({ view = 'overview' }) {
                 );
               })}
             </div>
-            <button type="button" onClick={() => { logout(); navigate('/pharmacy/login'); }} className="px-4 py-2 rounded-xl bg-rose-500/10 text-rose-700 text-xs font-bold flex items-center gap-1.5">
+            <button type="button" onClick={() => logout('/pharmacy/login')} className="px-4 py-2 rounded-xl bg-rose-500/10 text-rose-700 text-xs font-bold flex items-center gap-1.5">
               <LogOut className="w-3.5 h-3.5" /> Sign Out
             </button>
           </div>
@@ -1075,13 +1075,13 @@ export default function PharmacyPortal({ view = 'overview' }) {
               {(receiptTarget.items || []).map((i, idx) => (
                 <div key={idx} className="py-2 flex justify-between">
                   <span>{i.medicineName} &times; {i.dispensedQty} (Batch {i.batchNumber})</span>
-                  <span className="font-bold">${Number(i.lineTotal || 0).toFixed(2)}</span>
+                  <span className="font-bold">₹{Number(i.lineTotal || 0).toFixed(2)}</span>
                 </div>
               ))}
             </div>
             <div className="border-t pt-2 flex justify-between font-bold text-sm">
               <span>Total (incl. tax)</span>
-              <span>${Number(receiptTarget.totalAmount || 0).toFixed(2)}</span>
+              <span>₹{Number(receiptTarget.totalAmount || 0).toFixed(2)}</span>
             </div>
             <div className="flex justify-end gap-2"><button type="button" onClick={() => window.print()} className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center gap-1"><Printer className="w-3.5 h-3.5" /> Print PDF</button><button type="button" onClick={() => setReceiptTarget(null)} className="px-4 py-2 rounded-xl border text-xs font-bold">Close</button></div>
           </div>

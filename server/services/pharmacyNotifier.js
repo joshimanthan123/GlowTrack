@@ -62,7 +62,7 @@ const notifyPatientReadyForCollection = async ({ patient, prescription, bill }) 
     await notifyUsers({
       userIds: [patient._id],
       title: `Medicines Ready: ${prescription.prescriptionCode}`,
-      message: `Your prescription medicines (Bill ${bill.billNumber}, $${bill.totalAmount.toFixed(2)}) are ready for collection at the pharmacy.`,
+      message: `Your prescription medicines (Bill ${bill.billNumber}, ₹${bill.totalAmount.toFixed(2)}) are ready for collection at the pharmacy.`,
       type: 'Notice',
       link: '/consultation?tab=prescriptions'
     });
@@ -196,7 +196,7 @@ const notifyPharmacyPaymentConfirmed = async ({ patient, bill, prescriptionCode 
     await notifyUsers({
       userIds: [patient._id],
       title: `Pharmacy Payment Confirmed: ${bill.billNumber}`,
-      message: `Payment of $${Number(bill.totalAmount || 0).toFixed(2)} via ${bill.paymentMethod} confirmed for ${prescriptionCode || 'your prescription'}.`,
+      message: `Payment of ₹${Number(bill.totalAmount || 0).toFixed(2)} via ${bill.paymentMethod} confirmed for ${prescriptionCode || 'your prescription'}.`,
       type: 'Payment',
       link: '/consultation?tab=prescriptions'
     });

@@ -164,9 +164,9 @@ export default function AdminAppointments() {
       {/* Revenue & Queue Summary */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
         {[
-          { label: "Today's Revenue", val: `$${(summary.dailyRevenue || 0).toFixed(2)}`, tone: 'text-emerald-600' },
-          { label: 'Online Revenue', val: `$${(summary.totalOnlineRevenue || 0).toFixed(2)}`, tone: 'text-blue-600' },
-          { label: 'Clinic Collections', val: `$${(summary.totalClinicRevenue || 0).toFixed(2)}`, tone: 'text-indigo-600' },
+          { label: "Today's Revenue", val: `₹${(summary.dailyRevenue || 0).toFixed(2)}`, tone: 'text-emerald-600' },
+          { label: 'Online Revenue', val: `₹${(summary.totalOnlineRevenue || 0).toFixed(2)}`, tone: 'text-blue-600' },
+          { label: 'Clinic Collections', val: `₹${(summary.totalClinicRevenue || 0).toFixed(2)}`, tone: 'text-indigo-600' },
           { label: 'Pending Clinic Pay', val: summary.pendingClinicCount || 0, tone: 'text-amber-600' },
           { label: 'Refunds Pending', val: summary.refundPendingCount || 0, tone: 'text-rose-600' }
         ].map((card) => (
@@ -283,7 +283,7 @@ export default function AdminAppointments() {
                     </span>
                   </div>
                   <p className="text-sm text-gray-600 dark:text-slate-300">
-                    Dr. {appt.doctorId?.name} · {appt.date} at {appt.time} · Fee: <strong>${(appt.consultationFee ?? 50).toFixed(2)}</strong>
+                    Dr. {appt.doctorId?.name} · {appt.date} at {appt.time} · Fee: <strong>₹{(appt.consultationFee ?? 50).toFixed(2)}</strong>
                   </p>
                 </div>
                 <button
@@ -345,7 +345,7 @@ export default function AdminAppointments() {
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-black text-blue-600">{tx.receiptNumber || tx.gatewayOrderId}</span>
-                  <span className="font-bold text-gray-900 dark:text-white">${tx.amount.toFixed(2)}</span>
+                  <span className="font-bold text-gray-900 dark:text-white">₹{tx.amount.toFixed(2)}</span>
                   <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700">{tx.status}</span>
                 </div>
                 <p className="text-xs text-gray-600 dark:text-slate-400 mt-1">
@@ -407,7 +407,7 @@ export default function AdminAppointments() {
               </button>
             </div>
             <p className="text-sm text-gray-700 dark:text-slate-300">
-              Patient: <strong>{collectTarget.patientId?.name}</strong> · Amount: <strong>${(collectTarget.consultationFee ?? 50).toFixed(2)}</strong>
+              Patient: <strong>{collectTarget.patientId?.name}</strong> · Amount: <strong>₹{(collectTarget.consultationFee ?? 50).toFixed(2)}</strong>
             </p>
             <form onSubmit={handleCollectPayment} className="space-y-4">
               <div className="grid grid-cols-3 gap-2">

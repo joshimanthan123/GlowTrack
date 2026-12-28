@@ -6,8 +6,7 @@ import {
   productService,
   skinService,
   appointmentService,
-  notificationService,
-  orderService
+  notificationService
 } from '../services/api';
 import { ReminderSoundSettings } from '../components/ReminderSoundSettings';
 import {
@@ -55,7 +54,6 @@ export default function Dashboard() {
   const [appointments, setAppointments] = useState([]);
   const [skinLogs, setSkinLogs] = useState([]);
   const [notifications, setNotifications] = useState([]);
-  const [latestOrder, setLatestOrder] = useState(null);
 
   // AM / PM Routine Checklists
   const [checkedMorning, setCheckedMorning] = useState({});
@@ -67,19 +65,17 @@ export default function Dashboard() {
       setLoading(true);
       const nowStr = new Date().toISOString().split('T')[0];
 
-      const [shelfList, appts, notesList, logsList, ordersList] = await Promise.all([
+      const [shelfList, appts, notesList, logsList] = await Promise.all([
         productService.getProducts().catch(() => []),
         appointmentService.getAppointments().catch(() => []),
         notificationService.getNotifications().catch(() => []),
-        skinService.getLogs().catch(() => []),
-        orderService.getMyOrders({ tab: 'all' }).catch(() => [])
+        skinService.getLogs().catch(() => [])
       ]);
 
       setProducts(shelfList);
       setAppointments(Array.isArray(appts) ? appts : []);
       setNotifications(Array.isArray(notesList) ? notesList.slice(0, 4) : []);
       setSkinLogs(Array.isArray(logsList) ? logsList : []);
-      setLatestOrder(Array.isArray(ordersList) && ordersList.length > 0 ? ordersList[0] : null);
 
       const mornItems = shelfList.filter((p) => p.status === 'Active' && p.category !== 'Treatment');
       const eveItems = shelfList.filter((p) => p.status === 'Active' && p.category !== 'Sunscreen');
@@ -204,10 +200,10 @@ export default function Dashboard() {
             <Plus className="w-4 h-4" /> Add Journal
           </Link>
           <Link
-            to="/shop"
+            to="/medicine-reminders"
             className="px-4 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-gray-900 dark:text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-colors"
           >
-            <ShoppingBag className="w-4 h-4 text-blue-600 dark:text-blue-400" /> Shop
+            <Bell className="w-4 h-4 text-blue-600 dark:text-blue-400" /> Reminders
           </Link>
           <Link
             to="/consultation?tab=book"
@@ -435,55 +431,6 @@ export default function Dashboard() {
           >
             Log Today&apos;s Skin Check-In
           </Link>
-        </section>
-
-        {/* Recent Order Status */}
-        <section className="bg-white dark:bg-night-card rounded-3xl p-6 border border-slate-200 dark:border-white/10 shadow-sm flex flex-col justify-between space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-extrabold text-gray-900 dark:text-white flex items-center gap-2">
-              <Package className="w-4 h-4 text-blue-600" /> Recent Order
-            </h2>
-            <Link to="/orders" className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline">
-              My Orders →
-            </Link>
-          </div>
-
-          {latestOrder ? (
-            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-night-bg border border-slate-200 dark:border-white/10 space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="font-black text-blue-600 dark:text-blue-400 text-sm">{latestOrder.orderId}</span>
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
-                  {latestOrder.currentStatus}
-                </span>
-              </div>
-              <p className="text-xs font-bold text-gray-900 dark:text-white line-clamp-1">
-                {latestOrder.items.map((i) => i.name).join(', ')}
-              </p>
-              <p className="text-xs text-gray-500 dark:text-slate-400">
-                Total: ${latestOrder.pricing?.totalAmount?.toFixed(2)} · {latestOrder.paymentMethod}
-              </p>
-            </div>
-          ) : (
-            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-night-bg text-sm text-gray-600 dark:text-slate-400">
-              No recent orders placed.
-            </div>
-          )}
-
-          {latestOrder ? (
-            <Link
-              to={`/orders/${latestOrder.orderId}/track`}
-              className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold text-center flex items-center justify-center gap-1.5"
-            >
-              <Truck className="w-4 h-4" /> Track Order
-            </Link>
-          ) : (
-            <Link
-              to="/shop"
-              className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold text-center"
-            >
-              Browse Skincare Shop
-            </Link>
-          )}
         </section>
       </div>
 

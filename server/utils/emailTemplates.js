@@ -11,7 +11,7 @@ const escapeHtml = (str = '') =>
 
 const formatCurrency = (amount) => {
   const num = Number(amount || 0);
-  return `$${num.toFixed(2)}`;
+  return `₹${num.toFixed(2)}`;
 };
 
 const formatDoctorName = (name = '') => {
@@ -645,8 +645,6 @@ module.exports = {
   appointmentCancelled,
   appointmentRescheduled,
   onlinePaymentSuccess,
-  orderPlaced,
-  orderStatusUpdate,
   prescriptionAvailable,
   pharmacyNewPrescription,
   pharmacyReadyForCollection,

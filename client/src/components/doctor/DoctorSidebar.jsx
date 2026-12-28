@@ -26,7 +26,6 @@ export const DOCTOR_NAV_ITEMS = [
   { id: 'prescriptions', label: 'Prescriptions', to: '/doctor/prescriptions', icon: FileText },
   { id: 'medicine-reminders', label: 'Medicine Reminders', to: '/doctor/medicine-reminders', icon: BellRing },
   { id: 'treatments', label: 'Treatment History', to: '/doctor/treatments', icon: History },
-  { id: 'recommendations', label: 'Product Recommendations', to: '/doctor/recommendations', icon: ShoppingBag },
   { id: 'chat', label: 'Consultation Chat', to: '/doctor/chat', icon: MessageSquare },
   { id: 'notifications', label: 'Notifications', to: '/doctor/notifications', icon: Bell },
   { id: 'profile', label: 'Profile & Settings', to: '/doctor/profile', icon: Settings }

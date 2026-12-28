@@ -100,8 +100,8 @@ export default function AdminPharmacyOverview() {
       {tab === 'overview' && (
         <div className="space-y-6">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <DashboardStatCard title="Total Sales" value={`$${(s.totalSales || 0).toFixed(2)}`} icon={DollarSign} tone="emerald" />
-            <DashboardStatCard title="Today's Revenue" value={`$${(s.todaysRevenue || 0).toFixed(2)}`} icon={DollarSign} tone="blue" />
+            <DashboardStatCard title="Total Sales" value={`₹${(s.totalSales || 0).toFixed(2)}`} icon={DollarSign} tone="emerald" />
+            <DashboardStatCard title="Today's Revenue" value={`₹${(s.todaysRevenue || 0).toFixed(2)}`} icon={DollarSign} tone="blue" />
             <DashboardStatCard title="Catalogue Items" value={s.totalMedicines || 0} icon={Pill} tone="violet" />
             <DashboardStatCard title="Total Stock Units" value={s.totalMedicineStock || 0} icon={Boxes} tone="amber" />
           </div>
@@ -109,7 +109,7 @@ export default function AdminPharmacyOverview() {
             <DashboardStatCard title="Pending Rx" value={s.pendingPrescriptions || 0} icon={ClipboardList} tone="blue" />
             <DashboardStatCard title="Low Stock Alerts" value={s.lowStockCount || 0} icon={AlertTriangle} tone="amber" />
             <DashboardStatCard title="Expiring Soon" value={s.expiringSoonCount || 0} icon={CalendarClock} tone="rose" />
-            <DashboardStatCard title="Inventory Retail Value" value={`$${(s.inventoryRetailValue || 0).toFixed(2)}`} icon={BarChart3} tone="emerald" />
+            <DashboardStatCard title="Inventory Retail Value" value={`₹${(s.inventoryRetailValue || 0).toFixed(2)}`} icon={BarChart3} tone="emerald" />
           </div>
         </div>
       )}
@@ -130,7 +130,7 @@ export default function AdminPharmacyOverview() {
                 <tr key={m._id}>
                   <td className="p-4 font-bold">{m.name} {m.strength}</td>
                   <td className="p-4 text-xs">{m.category} &bull; {m.dosageForm}</td>
-                  <td className="p-4 font-bold">${Number(m.unitPrice || 0).toFixed(2)}</td>
+                  <td className="p-4 font-bold">₹{Number(m.unitPrice || 0).toFixed(2)}</td>
                   <td className="p-4">{m.availableStock} units</td>
                 </tr>
               ))}
@@ -194,7 +194,7 @@ export default function AdminPharmacyOverview() {
                     <div className="text-gray-500">{b.paymentMethod} &bull; {new Date(b.createdAt).toLocaleDateString()}</div>
                   </div>
                   <div className="text-right">
-                    <div className="font-bold">${Number(b.totalAmount || 0).toFixed(2)}</div>
+                    <div className="font-bold">₹{Number(b.totalAmount || 0).toFixed(2)}</div>
                     <div className={b.paymentStatus === 'PAID' ? 'text-emerald-600 font-bold' : 'text-amber-600 font-bold'}>{b.paymentStatus}</div>
                   </div>
                 </div>

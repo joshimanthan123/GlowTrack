@@ -276,7 +276,7 @@ export default function ReceptionistDesk() {
                         onClick={() => handleCollectCash(a._id)}
                         className="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold"
                       >
-                        Collect Cash (${(a.consultationFee ?? 50).toFixed(2)})
+                        Collect Cash (₹{(a.consultationFee ?? 50).toFixed(2)})
                       </button>
                     )}
                   </div>

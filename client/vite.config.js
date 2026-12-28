@@ -9,11 +9,21 @@ export default defineConfig({
     proxy: {
       '/register': {
         target: 'http://localhost:5000',
-        changeOrigin: true
+        changeOrigin: true,
+        bypass: (req) => {
+          if (req.headers.accept && req.headers.accept.includes('text/html')) {
+            return '/index.html';
+          }
+        }
       },
       '/login': {
         target: 'http://localhost:5000',
-        changeOrigin: true
+        changeOrigin: true,
+        bypass: (req) => {
+          if (req.headers.accept && req.headers.accept.includes('text/html')) {
+            return '/index.html';
+          }
+        }
       },
       '/logout': {
         target: 'http://localhost:5000',
@@ -33,15 +43,30 @@ export default defineConfig({
       },
       '/profile': {
         target: 'http://localhost:5000',
-        changeOrigin: true
+        changeOrigin: true,
+        bypass: (req) => {
+          if (req.headers.accept && req.headers.accept.includes('text/html')) {
+            return '/index.html';
+          }
+        }
       },
       '/routine': {
         target: 'http://localhost:5000',
-        changeOrigin: true
+        changeOrigin: true,
+        bypass: (req) => {
+          if (req.headers.accept && req.headers.accept.includes('text/html')) {
+            return '/index.html';
+          }
+        }
       },
       '/product': {
         target: 'http://localhost:5000',
-        changeOrigin: true
+        changeOrigin: true,
+        bypass: (req) => {
+          if (req.headers.accept && req.headers.accept.includes('text/html')) {
+            return '/index.html';
+          }
+        }
       },
       '/skinlog': {
         target: 'http://localhost:5000',
@@ -69,7 +94,12 @@ export default defineConfig({
       },
       '/admin': {
         target: 'http://localhost:5000',
-        changeOrigin: true
+        changeOrigin: true,
+        bypass: (req) => {
+          if (req.headers.accept && req.headers.accept.includes('text/html')) {
+            return '/index.html';
+          }
+        }
       },
       '/clinic-settings': {
         target: 'http://localhost:5000',
@@ -78,42 +108,6 @@ export default defineConfig({
       '/notifications': {
         target: 'http://localhost:5000',
         changeOrigin: true
-      },
-      '/cart': {
-        target: 'http://localhost:5000',
-        changeOrigin: true,
-        bypass: (req) => {
-          if (req.headers.accept && req.headers.accept.includes('text/html')) {
-            return '/index.html';
-          }
-        }
-      },
-      '/addresses': {
-        target: 'http://localhost:5000',
-        changeOrigin: true,
-        bypass: (req) => {
-          if (req.headers.accept && req.headers.accept.includes('text/html')) {
-            return '/index.html';
-          }
-        }
-      },
-      '/orders': {
-        target: 'http://localhost:5000',
-        changeOrigin: true,
-        bypass: (req) => {
-          if (req.headers.accept && req.headers.accept.includes('text/html')) {
-            return '/index.html';
-          }
-        }
-      },
-      '/delivery-partners': {
-        target: 'http://localhost:5000',
-        changeOrigin: true,
-        bypass: (req) => {
-          if (req.headers.accept && req.headers.accept.includes('text/html')) {
-            return '/index.html';
-          }
-        }
       },
       '/pharmacy': {
         target: 'http://localhost:5000',

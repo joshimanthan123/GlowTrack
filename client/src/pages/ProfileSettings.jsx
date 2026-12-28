@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useTheme } from '../components/ThemeProvider';
+import { useAuth } from '../context/AuthContext';
 import { authService } from '../services/api';
 import { ProfilePhotoManager } from '../components/ProfilePhotoManager';
 import { User, Shield, Sparkles, LogOut, Moon, Sun, Monitor, Loader2, Bell } from 'lucide-react';
@@ -17,6 +18,7 @@ const goalOptions = [
 
 export default function ProfileSettings() {
   const { themeMode, setThemeMode, resolvedTheme } = useTheme();
+  const { logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -143,8 +145,7 @@ export default function ProfileSettings() {
   };
 
   const handleLogout = () => {
-    authService.logout();
-    navigate('/login');
+    logout('/login');
   };
 
   if (loading) {

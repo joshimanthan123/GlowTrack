@@ -461,7 +461,7 @@ const reviewAppointment = async (req, res) => {
     await sendApptNotification({
       userId: appointment.patientId._id,
       title: 'Doctor Approved Appointment — Payment Selection Required',
-      message: `Dr. ${appointment.doctorId.name} approved your appointment on ${appointment.date} at ${appointment.time}. Consultation fee: $${appointment.consultationFee.toFixed(2)}. Choose Pay Online or Pay at Clinic to confirm.`,
+      message: `Dr. ${appointment.doctorId.name} approved your appointment on ${appointment.date} at ${appointment.time}. Consultation fee: ₹${appointment.consultationFee.toFixed(2)}. Choose Pay Online or Pay at Clinic to confirm.`,
       type: 'Payment',
       link: '/consultation?tab=appointments',
       externalRecipient: appointment.patientId,
@@ -654,7 +654,7 @@ const createAppointmentPaymentOrder = async (req, res) => {
     let gateway = 'glowtrack_sandbox';
     let keyId = 'gt_sandbox_key';
     let gatewayOrderId = `apt_ord_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
-    let currency = 'USD';
+    let currency = 'INR';
 
     if (razorpayKeyId && razorpayKeySecret) {
       const auth = Buffer.from(`${razorpayKeyId}:${razorpayKeySecret}`).toString('base64');
@@ -844,7 +844,7 @@ const verifyAppointmentPayment = async (req, res) => {
     await sendApptNotification({
       userId: appointment.patientId._id,
       title: 'Payment Successful — Appointment Confirmed',
-      message: `Your payment of $${tx.amount.toFixed(2)} (Receipt: ${receiptNumber}) was verified. Your appointment with Dr. ${appointment.doctorId.name} on ${appointment.date} at ${appointment.time} is CONFIRMED.`,
+      message: `Your payment of ₹${tx.amount.toFixed(2)} (Receipt: ${receiptNumber}) was verified. Your appointment with Dr. ${appointment.doctorId.name} on ${appointment.date} at ${appointment.time} is CONFIRMED.`,
       type: 'Payment',
       link: '/consultation?tab=appointments',
       externalRecipient: appointment.patientId,
@@ -856,7 +856,7 @@ const verifyAppointmentPayment = async (req, res) => {
     await sendApptNotification({
       userId: appointment.doctorId._id,
       title: 'Patient Completed Payment',
-      message: `${appointment.patientId.name} completed payment ($${tx.amount.toFixed(2)}) for the ${appointment.date} (${appointment.time}) consultation. Slot is now CONFIRMED.`,
+      message: `${appointment.patientId.name} completed payment (₹${tx.amount.toFixed(2)}) for the ${appointment.date} (${appointment.time}) consultation. Slot is now CONFIRMED.`,
       type: 'Payment',
       link: '/doctor/appointments'
     });
@@ -992,7 +992,7 @@ const handlePaymentWebhook = async (req, res) => {
         await sendApptNotification({
           userId: updatedAppt.patientId._id,
           title: 'Payment Successful — Appointment Confirmed',
-          message: `Your payment of $${tx.amount.toFixed(2)} (Receipt: ${receiptNumber}) was verified. Your appointment with Dr. ${updatedAppt.doctorId?.name || 'Dermatologist'} on ${updatedAppt.date} at ${updatedAppt.time} is CONFIRMED.`,
+          message: `Your payment of ₹${tx.amount.toFixed(2)} (Receipt: ${receiptNumber}) was verified. Your appointment with Dr. ${updatedAppt.doctorId?.name || 'Dermatologist'} on ${updatedAppt.date} at ${updatedAppt.time} is CONFIRMED.`,
           type: 'Payment',
           link: '/consultation?tab=appointments',
           externalRecipient: updatedAppt.patientId,
@@ -1211,7 +1211,7 @@ const selectPayAtClinic = async (req, res) => {
     await sendApptNotification({
       userId: appointment.patientId._id,
       title: 'Appointment Confirmed — Clinic Payment Pending',
-      message: `Your appointment with Dr. ${appointment.doctorId.name} on ${appointment.date} at ${appointment.time} is CONFIRMED. Please pay $${appointment.consultationFee.toFixed(2)} at the clinic reception desk (Cash, UPI, or Card) 15 minutes before your visit.`,
+      message: `Your appointment with Dr. ${appointment.doctorId.name} on ${appointment.date} at ${appointment.time} is CONFIRMED. Please pay ₹${appointment.consultationFee.toFixed(2)} at the clinic reception desk (Cash, UPI, or Card) 15 minutes before your visit.`,
       type: 'Appointment',
       link: '/consultation?tab=appointments',
       externalRecipient: appointment.patientId,
@@ -1223,7 +1223,7 @@ const selectPayAtClinic = async (req, res) => {
     await sendApptNotification({
       userId: appointment.doctorId._id,
       title: 'Appointment Confirmed (Pay at Clinic)',
-      message: `${appointment.patientId.name} confirmed the ${appointment.date} (${appointment.time}) appointment with Pay at Clinic ($${appointment.consultationFee.toFixed(2)} due at reception).`,
+      message: `${appointment.patientId.name} confirmed the ${appointment.date} (${appointment.time}) appointment with Pay at Clinic (₹${appointment.consultationFee.toFixed(2)} due at reception).`,
       type: 'Appointment',
       link: '/doctor/appointments'
     });
@@ -1290,7 +1290,7 @@ const collectClinicPayment = async (req, res) => {
       patientId: appointment.patientId._id,
       doctorId: appointment.doctorId._id,
       amount: appointment.consultationFee || 50,
-      currency: 'USD',
+      currency: 'INR',
       gateway: 'clinic_reception',
       paymentMethod: 'PAY_AT_CLINIC',
       collectionMethod,
@@ -1317,7 +1317,7 @@ const collectClinicPayment = async (req, res) => {
     await sendApptNotification({
       userId: appointment.patientId._id,
       title: 'Clinic Payment Recorded',
-      message: `Your clinic payment of $${tx.amount.toFixed(2)} via ${collectionMethod} (Receipt: ${receiptNumber}) has been recorded.`,
+      message: `Your clinic payment of ₹${tx.amount.toFixed(2)} via ${collectionMethod} (Receipt: ${receiptNumber}) has been recorded.`,
       type: 'Payment',
       link: '/consultation?tab=appointments',
       externalRecipient: appointment.patientId,
@@ -1468,7 +1468,7 @@ const processAppointmentRefund = async (req, res) => {
     await sendApptNotification({
       userId: appointment.patientId._id,
       title: 'Appointment Refund Completed',
-      message: `Your consultation refund of $${appointment.consultationFee.toFixed(2)} (Ref: ${finalRefundId}) has been completed.`,
+      message: `Your consultation refund of ₹${appointment.consultationFee.toFixed(2)} (Ref: ${finalRefundId}) has been completed.`,
       type: 'Refund',
       link: '/consultation?tab=appointments'
     });

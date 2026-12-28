@@ -82,24 +82,6 @@ export default function ProductShelf() {
       </div>
 
       {/* Shop Promo Banner */}
-      <div className="p-5 rounded-3xl bg-gradient-to-r from-day-primary/15 via-day-secondary/10 to-day-primary/10 dark:from-night-primary/20 dark:via-night-secondary/10 dark:to-night-primary/10 border border-day-primary/25 dark:border-night-primary/20 flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-day-primary/15 dark:bg-night-primary/20 text-violet-700 dark:text-night-primary flex items-center justify-center shrink-0">
-            <Sparkles className="w-5 h-5" />
-          </div>
-          <div>
-            <h4 className="text-base font-bold text-day-text dark:text-night-text">Explore the GlowStore Catalog!</h4>
-            <p className="text-sm text-gray-600 dark:text-slate-300 font-medium">Purchase expert-recommended formulas with your mock balance and add them directly to your shelf.</p>
-          </div>
-        </div>
-        <Link
-          to="/shop"
-          className="px-5 py-2.5 bg-day-hover hover:bg-violet-700 dark:bg-night-primary dark:hover:bg-night-hover text-white dark:text-slate-900 text-[15px] font-bold rounded-xl shadow transition-all whitespace-nowrap"
-        >
-          Visit Skincare Shop
-        </Link>
-      </div>
-
       {loading ? (
         <div className="py-20 text-center text-base text-gray-600 dark:text-slate-300 font-medium">Loading your shelf...</div>
       ) : products.length > 0 ? (
@@ -194,14 +176,8 @@ export default function ProductShelf() {
           <Sparkles className="w-12 h-12 text-violet-700 dark:text-night-primary mx-auto" />
           <h3 className="text-xl font-bold font-poppins text-day-text dark:text-night-text">Empty Product Shelf</h3>
           <p className="text-base text-gray-600 dark:text-slate-300">
-            Purchase serums, cleansers, and moisturizers from the GlowStore to start tracking their expiration and compliance details.
+            Products recommended by your dermatologist or added to your routine will appear here with expiration tracking.
           </p>
-          <Link
-            to="/shop"
-            className="inline-block px-6 py-3 rounded-2xl bg-day-hover text-white text-[15px] font-bold shadow hover:bg-violet-700"
-          >
-            Visit Skincare Shop
-          </Link>
         </div>
       )}
     </div>

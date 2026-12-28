@@ -31,9 +31,7 @@ const ADMIN_NAV_ITEMS = [
   { id: 'pharmacists', label: 'Pharmacist Management', to: '/admin/pharmacists', icon: Pill },
   { id: 'pharmacy', label: 'Pharmacy Overview', to: '/admin/pharmacy', icon: BarChart3 },
   { id: 'users', label: 'User Management', to: '/admin/users', icon: Users },
-  { id: 'appointments', label: 'Clinic Payments', to: '/admin/appointments', icon: Calendar },
-  { id: 'orders', label: 'Orders & Delivery', to: '/admin/orders', icon: Truck },
-  { id: 'products', label: 'Product Catalog', to: '/admin/products', icon: FlaskConical }
+  { id: 'appointments', label: 'Clinic Payments', to: '/admin/appointments', icon: Calendar }
 ];
 
 export const AdminLayout = ({ children }) => {

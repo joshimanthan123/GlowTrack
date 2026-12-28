@@ -12,7 +12,6 @@ const {
   getActiveDoctors, 
   getActivePatients,
   registerWalkInPatient,
-  rechargeWallet,
   uploadProfilePhoto,
   deleteProfilePhoto
 } = require('../controllers/authController');
@@ -32,7 +31,6 @@ router.get('/profile', protect, getUserProfile);
 router.put('/profile', protect, updateUserProfile);
 router.post('/profile/photo', protect, avatarUpload.single('photo'), uploadProfilePhoto);
 router.delete('/profile/photo', protect, deleteProfilePhoto);
-router.post('/profile/wallet/recharge', protect, rechargeWallet);
 router.get('/profile/doctors', protect, getActiveDoctors);
 router.get('/profile/patients', protect, getActivePatients);
 router.post('/profile/patients/register', protect, registerWalkInPatient);

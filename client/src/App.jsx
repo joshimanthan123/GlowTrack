@@ -31,7 +31,6 @@ import DoctorAppointments from './pages/DoctorAppointments';
 const DoctorRecords = lazy(() => import('./pages/DoctorRecords'));
 const DoctorPrescriptions = lazy(() => import('./pages/DoctorPrescriptions'));
 const DoctorTreatments = lazy(() => import('./pages/DoctorTreatments'));
-const DoctorRecommendations = lazy(() => import('./pages/DoctorRecommendations'));
 const DoctorNotifications = lazy(() => import('./pages/DoctorNotifications'));
 const DoctorProfile = lazy(() => import('./pages/DoctorProfile'));
 const DoctorMedicineReminders = lazy(() => import('./pages/DoctorMedicineReminders'));
@@ -39,7 +38,6 @@ const PatientMedicineReminders = lazy(() => import('./pages/PatientMedicineRemin
 
 // Admin Pages
 import AdminDashboard from './pages/AdminDashboard';
-import AdminOrders from './pages/AdminOrders';
 import AdminAppointments from './pages/AdminAppointments';
 const AdminReceptionists = lazy(() => import('./pages/AdminReceptionists'));
 const AdminPharmacists = lazy(() => import('./pages/AdminPharmacists'));
@@ -47,13 +45,6 @@ const AdminPharmacyOverview = lazy(() => import('./pages/AdminPharmacyOverview')
 const ReceptionistDesk = lazy(() => import('./pages/ReceptionistDesk'));
 const PharmacistLogin = lazy(() => import('./pages/PharmacistLogin'));
 const PharmacyPortal = lazy(() => import('./pages/PharmacyPortal'));
-import ProductDatabase from './pages/ProductDatabase';
-import ProductShop from './pages/ProductShop';
-import CartPage from './pages/CartPage';
-import CheckoutPage from './pages/CheckoutPage';
-import MyOrders from './pages/MyOrders';
-import TrackOrder from './pages/TrackOrder';
-import InvoicePage from './pages/InvoicePage';
 import LandingPage from './pages/LandingPage';
 
 // Protected Route wrapper component
@@ -251,54 +242,6 @@ function AppContent() {
               } 
             />
             <Route 
-              path="/shop" 
-              element={
-                <ProtectedRoute allowedRoles={['patient']}>
-                  <ProductShop />
-                </ProtectedRoute>
-              } 
-            />
-            <Route 
-              path="/cart" 
-              element={
-                <ProtectedRoute allowedRoles={['patient']}>
-                  <CartPage />
-                </ProtectedRoute>
-              } 
-            />
-            <Route 
-              path="/checkout" 
-              element={
-                <ProtectedRoute allowedRoles={['patient']}>
-                  <CheckoutPage />
-                </ProtectedRoute>
-              } 
-            />
-            <Route 
-              path="/orders" 
-              element={
-                <ProtectedRoute allowedRoles={['patient']}>
-                  <MyOrders />
-                </ProtectedRoute>
-              } 
-            />
-            <Route 
-              path="/orders/:id/track" 
-              element={
-                <ProtectedRoute allowedRoles={['patient', 'admin']}>
-                  <TrackOrder />
-                </ProtectedRoute>
-              } 
-            />
-            <Route 
-              path="/orders/:id/invoice" 
-              element={
-                <ProtectedRoute allowedRoles={['patient', 'admin']}>
-                  <InvoicePage />
-                </ProtectedRoute>
-              } 
-            />
-            <Route 
               path="/photos" 
               element={
                 <ProtectedRoute allowedRoles={['patient']}>
@@ -385,14 +328,6 @@ function AppContent() {
               }
             />
             <Route
-              path="/doctor/recommendations"
-              element={
-                <ProtectedRoute allowedRoles={['doctor']}>
-                  <DoctorRecommendations />
-                </ProtectedRoute>
-              }
-            />
-            <Route
               path="/doctor/notifications"
               element={
                 <ProtectedRoute allowedRoles={['doctor']}>
@@ -464,22 +399,6 @@ function AppContent() {
               element={
                 <ProtectedRoute allowedRoles={['admin']}>
                   <AdminDashboard activeTab="users" />
-                </ProtectedRoute>
-              } 
-            />
-            <Route 
-              path="/admin/products" 
-              element={
-                <ProtectedRoute allowedRoles={['admin', 'doctor']}>
-                  <ProductDatabase />
-                </ProtectedRoute>
-              } 
-            />
-            <Route 
-              path="/admin/orders" 
-              element={
-                <ProtectedRoute allowedRoles={['admin']}>
-                  <AdminOrders />
                 </ProtectedRoute>
               } 
             />
