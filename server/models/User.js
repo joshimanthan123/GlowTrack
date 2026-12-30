@@ -12,7 +12,7 @@ const userSchema = new mongoose.Schema({
     trim: true,
     lowercase: true,
     match: [
-      /^\w+([\.-]?\w+)*@\w+([\.-]?\w+)*(\.\w{2,3})+$/,
+      /^\w+([\.-]?\w+)*@\w+([\.-]?\w+)*(\.\w{2,})+$/,
       'Please add a valid email'
     ]
   },
@@ -27,7 +27,7 @@ const userSchema = new mongoose.Schema({
   },
   role: {
     type: String,
-    enum: ['patient', 'doctor', 'admin', 'receptionist', 'pharmacist'],
+    enum: ['patient', 'doctor', 'receptionist', 'pharmacist', 'developer'],
     default: 'patient'
   },
   provider: {

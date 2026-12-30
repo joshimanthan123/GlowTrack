@@ -104,7 +104,7 @@ const addProduct = async (req, res) => {
       reason: 'Initial product creation',
       actionType: 'INITIAL_STOCK',
       updatedBy: req.user.id,
-      updatedByRole: req.user.role || 'admin'
+      updatedByRole: req.user.role || 'receptionist'
     });
 
     res.status(201).json(computeProductStockInfo(product));
@@ -119,7 +119,7 @@ const addProduct = async (req, res) => {
 // @access  Private
 const getGlobalCatalog = async (req, res) => {
   try {
-    const catalogUsers = await User.find({ role: { $in: ['admin', 'doctor'] } }).select('_id');
+    const catalogUsers = await User.find({ role: { $in: ['receptionist', 'doctor', 'developer'] } }).select('_id');
     const catalogUserIds = catalogUsers.map(u => u._id);
 
     const query = {
@@ -127,7 +127,7 @@ const getGlobalCatalog = async (req, res) => {
       status: { $ne: 'Cancelled' }
     };
 
-    const isPrivileged = req.user && ['admin', 'doctor'].includes(req.user.role);
+    const isPrivileged = req.user && ['receptionist', 'doctor', 'developer'].includes(req.user.role);
     if (!isPrivileged || req.query.activeOnly === 'true') {
       query.isActive = { $ne: false };
     }
@@ -232,7 +232,7 @@ const updateProduct = async (req, res) => {
         reason: req.body.stockReason || (prevQty === null ? 'Legacy inventory setup' : 'Updated via product editor'),
         actionType: prevQty === null ? 'LEGACY_SETUP' : 'EDIT',
         updatedBy: req.user.id,
-        updatedByRole: req.user.role || 'admin'
+        updatedByRole: req.user.role || 'receptionist'
       });
     }
 
@@ -325,7 +325,7 @@ const updateProductStock = async (req, res) => {
         reason: (reason && String(reason).trim()) || defaultReason,
         actionType,
         updatedBy: req.user.id,
-        updatedByRole: req.user.role || 'admin'
+        updatedByRole: req.user.role || 'receptionist'
       });
     }
 

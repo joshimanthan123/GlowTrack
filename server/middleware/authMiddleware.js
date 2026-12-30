@@ -54,11 +54,18 @@ const protect = async (req, res, next) => {
   }
 };
 
-const isAdmin = (req, res, next) => {
-  if (req.user && req.user.role === 'admin') {
+const isReceptionist = (req, res, next) => {
+  if (req.user && ['receptionist', 'developer'].includes(req.user.role)) {
     return next();
   }
-  return res.status(403).json({ message: 'Access denied: Administrator privileges required' });
+  return res.status(403).json({ message: 'Access denied: Receptionist privileges required' });
+};
+
+const isDeveloper = (req, res, next) => {
+  if (req.user && req.user.role === 'developer') {
+    return next();
+  }
+  return res.status(403).json({ message: 'Access denied: Developer privileges required' });
 };
 
 const isDoctor = (req, res, next) => {
@@ -68,4 +75,4 @@ const isDoctor = (req, res, next) => {
   return res.status(403).json({ message: 'Access denied: Medical practitioner privileges required' });
 };
 
-module.exports = { protect, isAdmin, isDoctor };
+module.exports = { protect, isReceptionist, isDeveloper, isDoctor };

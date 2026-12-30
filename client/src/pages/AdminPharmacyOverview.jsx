@@ -67,15 +67,9 @@ export default function AdminPharmacyOverview() {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6 animate-fade-in-up">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="gt-page-title tracking-tight">Admin Pharmacy Monitoring</h1>
-          <p className="gt-secondary mt-1">Monitor catalogue, stock valuation, prescriptions, sales, alerts, and staff.</p>
+          <h1 className="gt-page-title tracking-tight">Clinic Pharmacy Overview</h1>
+          <p className="gt-secondary mt-1">Monitor catalogue, stock valuation, prescriptions, sales, and alerts.</p>
         </div>
-        <Link
-          to="/admin/pharmacists"
-          className="px-4 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-2 w-fit"
-        >
-          <Users className="w-4 h-4" /> Manage Pharmacy Staff
-        </Link>
       </div>
 
       {error && <div className="p-4 rounded-2xl bg-rose-500/15 text-rose-700 text-sm font-bold">{error}</div>}

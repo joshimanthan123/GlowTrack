@@ -238,10 +238,10 @@ export default function DoctorLogin() {
             </Link>
             <span className="opacity-50">|</span>
             <Link 
-              to="/admin/login" 
+              to="/receptionist/login" 
               className="flex items-center gap-1 text-rose-600 dark:text-rose-400 hover:underline"
             >
-              <ShieldAlert className="w-4 h-4" /> Admin
+              <ShieldAlert className="w-4 h-4" /> Receptionist
             </Link>
             <span className="opacity-50">|</span>
             <Link 

@@ -12,6 +12,7 @@ const {
   uploadToCloudOrLocal,
   deleteFromCloudOrLocal
 } = require('../middleware/uploadMiddleware');
+const { recordAuditLog } = require('../utils/systemInit');
 
 // Helper function to generate JWT
 const generateToken = (id) => {
@@ -41,14 +42,14 @@ const registerUser = async (req, res) => {
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
 
-    if (role === 'pharmacist') {
+    if (['developer', 'admin', 'receptionist', 'pharmacist'].includes(role)) {
       return res.status(403).json({
-        message: 'Public pharmacist registration is disabled. Pharmacist accounts are created by Clinic Administration.'
+        message: 'Public registration for staff or developer roles is disabled.'
       });
     }
 
-    // Determine status (Doctors require admin approval)
-    const userRole = ['doctor', 'admin'].includes(role) ? role : 'patient';
+    // Determine status (Doctors require approval)
+    const userRole = role === 'doctor' ? 'doctor' : 'patient';
     const status = userRole === 'doctor' ? 'pending' : 'active';
 
     // Create user
@@ -125,13 +126,25 @@ const loginUser = async (req, res) => {
       return res.status(403).json({ message: 'Your account has been suspended. Please contact administration.' });
     }
     if (user.status === 'pending') {
-      return res.status(403).json({ message: 'Your account is pending verification. Please wait for Admin approval.' });
+      return res.status(403).json({ message: 'Your account is pending verification. Please wait for clinic approval.' });
     }
 
     // Verify password
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
       return res.status(401).json({ message: 'Invalid credentials' });
+    }
+
+    if (user.role === 'developer') {
+      await recordAuditLog({
+        req,
+        actor: user,
+        action: 'DEVELOPER_LOGIN',
+        targetType: 'Auth',
+        targetId: user._id.toString(),
+        details: 'Developer authenticated via login endpoint.',
+        severity: 'info'
+      });
     }
 
     res.json({
@@ -253,6 +266,12 @@ const updateUserProfile = async (req, res) => {
       if (String(req.body.password).length < 6) {
         return res.status(400).json({ message: 'Password must be at least 6 characters' });
       }
+      if (req.body.currentPassword !== undefined) {
+        const isCurrentMatch = await bcrypt.compare(String(req.body.currentPassword), user.password || '');
+        if (!isCurrentMatch) {
+          return res.status(400).json({ message: 'Current password is incorrect' });
+        }
+      }
       const salt = await bcrypt.genSalt(10);
       user.password = await bcrypt.hash(req.body.password, salt);
       user.mustChangePassword = false;
@@ -325,8 +344,8 @@ const googleAuth = async (req, res) => {
       });
     }
 
-    // User does not exist, so register them!
-    const userRole = role === 'doctor' ? 'doctor' : role === 'admin' ? 'admin' : 'patient';
+    // User does not exist, so register them! (Only patient or doctor allowed publicly)
+    const userRole = role === 'doctor' ? 'doctor' : 'patient';
     const status = userRole === 'doctor' ? 'pending' : 'active';
 
     // Generate a secure random password for Google-authenticated users
@@ -402,7 +421,7 @@ const getActiveDoctors = async (req, res) => {
 // @access  Private (Authenticated)
 const getActivePatients = async (req, res) => {
   try {
-    if (!['admin', 'doctor', 'receptionist'].includes(req.user.role)) {
+    if (!['receptionist', 'doctor', 'developer'].includes(req.user.role)) {
       return res.status(403).json({ message: 'Not authorized to view patients' });
     }
     const selectFields =
@@ -416,13 +435,13 @@ const getActivePatients = async (req, res) => {
   }
 };
 
-// @desc    Front-desk walk-in patient registration (Admin or Receptionist)
+// @desc    Front-desk walk-in patient registration (Receptionist or Developer)
 // @route   POST /profile/patients/register
-// @access  Private (Admin, Receptionist)
+// @access  Private (Receptionist, Developer)
 const registerWalkInPatient = async (req, res) => {
   try {
-    if (!['admin', 'receptionist'].includes(req.user.role)) {
-      return res.status(403).json({ message: 'Only admin or receptionist can register walk-in patients' });
+    if (!['receptionist', 'developer'].includes(req.user.role)) {
+      return res.status(403).json({ message: 'Only receptionist or developer can register walk-in patients' });
     }
     const { name, email, password, mobileNumber = '', age, gender } = req.body;
     if (!name || !email || !password) {
@@ -490,14 +509,18 @@ const googleLogin = async (req, res) => {
       
       // If user exists, enforce targeted role validations
       if (targetRole === 'patient' && user.role !== 'patient') {
-        return res.status(403).json({ message: 'This email is registered as clinic staff. Please use the Doctor, Admin, or Pharmacy login portal.' });
+        return res.status(403).json({ message: 'This email is registered as clinic staff. Please use the Doctor or Receptionist login portal.' });
       }
 
       if (targetRole === 'doctor' && user.role !== 'doctor') {
         return res.status(404).json({ message: 'Doctor account not found.' });
       }
 
-      if (targetRole === 'admin' && user.role !== 'admin') {
+      if (targetRole === 'receptionist' && user.role !== 'receptionist') {
+        return res.status(403).json({ message: 'Access Denied.' });
+      }
+
+      if (targetRole === 'developer') {
         return res.status(403).json({ message: 'Access Denied.' });
       }
 
@@ -560,12 +583,12 @@ const googleLogin = async (req, res) => {
         return res.status(404).json({ message: 'Doctor account not found.' });
       }
 
-      if (targetRole === 'admin') {
+      if (targetRole === 'receptionist' || targetRole === 'developer') {
         return res.status(403).json({ message: 'Access Denied.' });
       }
 
       if (targetRole === 'pharmacist') {
-        return res.status(403).json({ message: 'Access Denied: Pharmacist account not found. Please contact Admin.' });
+        return res.status(403).json({ message: 'Access Denied: Pharmacist account not found. Please contact System Administration.' });
       }
 
       // Automatically create Patient account

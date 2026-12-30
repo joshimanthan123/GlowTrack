@@ -111,8 +111,7 @@ export default function Register() {
   const mockGoogleAccounts = [
     { name: 'Manthan Joshi', email: 'manthan@gmail.com', role: 'patient', avatar: 'M' },
     { name: 'Work Account', email: 'work@gmail.com', role: 'patient', avatar: 'W' },
-    { name: 'Dr. Sarah Jenkins', email: 'dr.sarah@glowtrack.com', role: 'doctor', avatar: 'S' },
-    { name: 'Admin Control', email: 'admin@glowtrack.com', role: 'admin', avatar: 'A' }
+    { name: 'Dr. Sarah Jenkins', email: 'dr.sarah@glowtrack.com', role: 'doctor', avatar: 'S' }
   ];
 
   const handleGoalToggle = (goalId) => {
@@ -273,17 +272,6 @@ export default function Register() {
               }`}
             >
               Doctor Registration
-            </button>
-            <button
-              type="button"
-              onClick={() => setRole('admin')}
-              className={`flex-1 py-2.5 px-2 rounded-xl text-sm font-bold transition-all ${
-                role === 'admin'
-                  ? 'bg-white dark:bg-night-card shadow-sm text-violet-700 dark:text-night-primary'
-                  : 'text-gray-600 dark:text-slate-300 hover:text-day-text dark:hover:text-night-text'
-              }`}
-            >
-              Admin Registration
             </button>
           </div>
 

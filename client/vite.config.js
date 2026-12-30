@@ -92,7 +92,7 @@ export default defineConfig({
         target: 'http://localhost:5000',
         changeOrigin: true
       },
-      '/admin': {
+      '/receptionist': {
         target: 'http://localhost:5000',
         changeOrigin: true,
         bypass: (req) => {
@@ -100,6 +100,20 @@ export default defineConfig({
             return '/index.html';
           }
         }
+      },
+      '/developer': {
+        target: 'http://localhost:5000',
+        changeOrigin: true,
+        bypass: (req) => {
+          if (req.headers.accept && req.headers.accept.includes('text/html')) {
+            return '/index.html';
+          }
+        }
+      },
+      '/patient': {
+        target: 'http://localhost:5000',
+        changeOrigin: true,
+        bypass: () => '/index.html'
       },
       '/clinic-settings': {
         target: 'http://localhost:5000',

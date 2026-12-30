@@ -462,7 +462,7 @@ const getPrescriptions = async (req, res) => {
       list = await Prescription.find({ doctorId: req.user.id })
         .populate('patientId', 'name email age gender profileImage')
         .sort({ createdAt: -1 });
-    } else if (req.user.role === 'pharmacist' || req.user.role === 'admin') {
+    } else if (['pharmacist', 'developer'].includes(req.user.role)) {
       list = await Prescription.find({ status: { $in: ['FINALIZED', 'CANCELLED'] } })
         .populate('patientId', 'name email age gender profileImage')
         .populate('doctorId', 'name email profileImage')

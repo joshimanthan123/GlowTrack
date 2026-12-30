@@ -50,7 +50,7 @@ export const DoctorHeader = ({ onOpenMobile, notifications = [], onRefreshNotifi
   };
 
   const handleLogout = () => {
-    logout('/doctor/login');
+    logout('/login');
   };
 
   return (

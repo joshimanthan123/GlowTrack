@@ -919,7 +919,7 @@ export default function PharmacyPortal({ view = 'overview' }) {
                 );
               })}
             </div>
-            <button type="button" onClick={() => logout('/pharmacy/login')} className="px-4 py-2 rounded-xl bg-rose-500/10 text-rose-700 text-xs font-bold flex items-center gap-1.5">
+            <button type="button" onClick={() => logout('/login')} className="px-4 py-2 rounded-xl bg-rose-500/10 text-rose-700 text-xs font-bold flex items-center gap-1.5">
               <LogOut className="w-3.5 h-3.5" /> Sign Out
             </button>
           </div>

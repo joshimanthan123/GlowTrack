@@ -77,7 +77,7 @@ export const PharmacistLayout = ({ children }) => {
   };
 
   const handleLogout = () => {
-    logout('/pharmacy/login');
+    logout('/login');
   };
 
   const isActive = (to) => {

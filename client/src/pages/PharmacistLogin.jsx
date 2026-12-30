@@ -253,7 +253,7 @@ export default function PharmacistLogin() {
 
         <div className="mt-8 pt-6 border-t border-black/5 dark:border-white/5 space-y-4">
           <p className="text-center text-xs text-gray-600 dark:text-slate-300 font-medium">
-            Pharmacist accounts are provisioned by Clinic Administration. Contact your clinic admin for access.
+            Pharmacist accounts are provisioned by System Administration.
           </p>
           <div className="flex flex-wrap justify-center items-center gap-3 text-sm font-bold text-gray-600 dark:text-slate-300">
             <span>Switch Portal:</span>
@@ -265,8 +265,8 @@ export default function PharmacistLogin() {
               <Stethoscope className="w-4 h-4" /> Doctor
             </Link>
             <span className="opacity-50">|</span>
-            <Link to="/admin/login" className="flex items-center gap-1 text-rose-600 dark:text-rose-400 hover:underline">
-              <ShieldAlert className="w-4 h-4" /> Admin
+            <Link to="/receptionist/login" className="flex items-center gap-1 text-rose-600 dark:text-rose-400 hover:underline">
+              <ShieldAlert className="w-4 h-4" /> Receptionist
             </Link>
           </div>
         </div>

@@ -26,8 +26,9 @@ const { authorize } = require('../middleware/roleMiddleware');
 // Webhook uses HMAC signature verification instead of JWT
 router.post('/payment/webhook', handlePaymentWebhook);
 
-// Admin overview & reception payment collection
-router.get('/admin/overview', protect, authorize('admin'), getAdminAppointmentsAndPayments);
+// Receptionist overview & reception payment collection
+router.get('/receptionist/overview', protect, authorize('receptionist', 'developer'), getAdminAppointmentsAndPayments);
+router.get('/admin/overview', protect, authorize('receptionist', 'developer'), getAdminAppointmentsAndPayments);
 
 router.get('/availability', protect, getDoctorAvailability);
 router.put('/availability', protect, updateDoctorAvailability);
@@ -43,8 +44,8 @@ router.post('/:id/payment/authorize-sandbox', protect, authorizeAppointmentSandb
 router.post('/:id/payment/verify', protect, verifyAppointmentPayment);
 router.post('/:id/payment/fail', protect, recordAppointmentPaymentFailure);
 router.post('/:id/payment/pay-at-clinic', protect, selectPayAtClinic);
-router.post('/:id/payment/collect-clinic', protect, authorize('admin', 'receptionist'), collectClinicPayment);
-router.post('/:id/payment/refund', protect, authorize('admin'), processAppointmentRefund);
+router.post('/:id/payment/collect-clinic', protect, authorize('receptionist', 'developer'), collectClinicPayment);
+router.post('/:id/payment/refund', protect, authorize('receptionist', 'developer'), processAppointmentRefund);
 router.get('/:id/receipt', protect, getAppointmentReceipt);
 
 module.exports = router;

@@ -129,11 +129,11 @@ const getDoctorAvailability = async (req, res) => {
 // @access  Private (Doctor own or Admin)
 const updateDoctorAvailability = async (req, res) => {
   try {
-    if (!['doctor', 'admin'].includes(req.user.role)) {
-      return res.status(403).json({ message: 'Only doctors or clinic admins can update availability' });
+    if (!['doctor', 'receptionist', 'developer'].includes(req.user.role)) {
+      return res.status(403).json({ message: 'Only doctors, receptionists, or developers can update availability' });
     }
 
-    const targetId = req.user.role === 'admin' && req.body.doctorId ? req.body.doctorId : req.user.id;
+    const targetId = ['receptionist', 'developer'].includes(req.user.role) && req.body.doctorId ? req.body.doctorId : req.user.id;
     const doctor = await User.findOne({ _id: targetId, role: 'doctor' });
     if (!doctor) {
       return res.status(404).json({ message: 'Doctor not found' });
@@ -343,7 +343,7 @@ const getAppointments = async (req, res) => {
       appointments = await Appointment.find({ doctorId: req.user.id })
         .populate('patientId', 'name email age gender skinType skinConcerns allergies profileImage')
         .sort({ date: 1, time: 1 });
-    } else if (req.user.role === 'admin' || req.user.role === 'receptionist') {
+    } else if (['receptionist', 'developer'].includes(req.user.role)) {
       appointments = await Appointment.find()
         .populate('patientId', 'name email mobileNumber profileImage')
         .populate('doctorId', 'name email profileImage')
@@ -377,8 +377,8 @@ const reviewAppointment = async (req, res) => {
     }
 
     const isAssignedDoctor = req.user.role === 'doctor' && appointment.doctorId._id.toString() === req.user.id;
-    const isAdmin = req.user.role === 'admin';
-    if (!isAssignedDoctor && !isAdmin) {
+    const isStaff = ['receptionist', 'developer'].includes(req.user.role);
+    if (!isAssignedDoctor && !isStaff) {
       return res.status(403).json({ message: 'Not authorized to review this appointment' });
     }
 
@@ -504,10 +504,9 @@ const updateAppointment = async (req, res) => {
 
     const isPatientOwner = req.user.role === 'patient' && appointment.patientId.toString() === req.user.id;
     const isAssignedDoctor = req.user.role === 'doctor' && appointment.doctorId.toString() === req.user.id;
-    const isAdmin = req.user.role === 'admin';
-    const isReceptionist = req.user.role === 'receptionist';
+    const isStaff = ['receptionist', 'developer'].includes(req.user.role);
 
-    if (!isPatientOwner && !isAssignedDoctor && !isAdmin && !isReceptionist) {
+    if (!isPatientOwner && !isAssignedDoctor && !isStaff) {
       return res.status(403).json({ message: 'Not authorized to modify this appointment' });
     }
 
@@ -515,10 +514,6 @@ const updateAppointment = async (req, res) => {
 
     if (req.user.role === 'patient' && status && !['CANCELLED', 'PENDING'].includes(nextStatus)) {
       return res.status(403).json({ message: 'Patients can only cancel or reschedule their own appointments' });
-    }
-
-    if (isReceptionist && status && nextStatus !== appointment.status) {
-      return res.status(403).json({ message: 'Receptionists can reschedule or check-in patients, not override clinical approval' });
     }
 
     if (nextStatus === 'CANCELLED') {
@@ -1033,7 +1028,7 @@ const getAppointmentReceipt = async (req, res) => {
 
     const isOwner = appointment.patientId._id.toString() === req.user.id;
     const isDoctor = appointment.doctorId._id.toString() === req.user.id;
-    if (!isOwner && !isDoctor && req.user.role !== 'admin') {
+    if (!isOwner && !isDoctor && !['receptionist', 'developer'].includes(req.user.role)) {
       return res.status(403).json({ message: 'Not authorized' });
     }
 
@@ -1091,9 +1086,9 @@ const cancelAppointment = async (req, res) => {
 
     const isPatientOwner = req.user.role === 'patient' && appointment.patientId._id.toString() === req.user.id;
     const isAssignedDoctor = req.user.role === 'doctor' && appointment.doctorId._id.toString() === req.user.id;
-    const isAdmin = req.user.role === 'admin';
+    const isStaff = ['receptionist', 'developer'].includes(req.user.role);
 
-    if (!isPatientOwner && !isAssignedDoctor && !isAdmin) {
+    if (!isPatientOwner && !isAssignedDoctor && !isStaff) {
       return res.status(403).json({ message: 'Not authorized to cancel this appointment' });
     }
 

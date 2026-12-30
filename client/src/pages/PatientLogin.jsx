@@ -60,7 +60,7 @@ export default function PatientLogin() {
       if (data.role !== 'patient') {
         authService.logout();
         setUser(null);
-        return setError('This account is not a Patient account. Please use the Doctor, Admin, or Pharmacy portal below.');
+        return setError('This account is not a Patient account. Please use the Doctor or Receptionist portal below.');
       }
       navigate('/', { replace: true });
     } catch (err) {
@@ -100,7 +100,7 @@ export default function PatientLogin() {
       if (data.role !== 'patient') {
         authService.logout();
         setUser(null);
-        return setError('This account is not a Patient account. Please use the Doctor, Admin, or Pharmacy portal below.');
+        return setError('This account is not a Patient account. Please use the Doctor or Receptionist portal below.');
       }
       navigate('/', { replace: true });
     } catch (err) {
@@ -338,7 +338,7 @@ export default function PatientLogin() {
             </p>
 
             {/* Portal Switcher */}
-            <div className="flex justify-center items-center gap-3 text-sm font-bold text-gray-600 dark:text-slate-300">
+            <div className="flex flex-wrap justify-center items-center gap-3 text-sm font-bold text-gray-600 dark:text-slate-300">
               <span>Switch Portal:</span>
               <Link 
                 to="/doctor/login" 
@@ -348,10 +348,10 @@ export default function PatientLogin() {
               </Link>
               <span className="opacity-50">|</span>
               <Link 
-                to="/admin/login" 
+                to="/receptionist/login" 
                 className="flex items-center gap-1 text-rose-600 dark:text-rose-400 hover:underline"
               >
-                <ShieldAlert className="w-4 h-4" /> Admin
+                <ShieldAlert className="w-4 h-4" /> Receptionist
               </Link>
               <span className="opacity-50">|</span>
               <Link 
