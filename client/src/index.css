@@ -1,0 +1,152 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+  --gt-bg: #FAFAFC;
+  --gt-bg-secondary: #F9FAFB;
+  --gt-card: #FFFFFF;
+  --gt-text: #111827;
+  --gt-text-secondary: #4B5563;
+  --gt-border: #D1D5DB;
+  --gt-input-bg: #FFFFFF;
+  --gt-placeholder: #6B7280;
+  --gt-hover-bg: #F3F4F6;
+}
+
+html.dark {
+  color-scheme: dark;
+  --gt-bg: #0F172A;
+  --gt-bg-secondary: #1E293B;
+  --gt-card: #1E293B;
+  --gt-text: #F8FAFC;
+  --gt-text-secondary: #CBD5E1;
+  --gt-border: rgba(255, 255, 255, 0.15);
+  --gt-input-bg: rgba(15, 23, 42, 0.6);
+  --gt-placeholder: #94A3B8;
+  --gt-hover-bg: rgba(255, 255, 255, 0.08);
+}
+
+@layer base {
+  body {
+    @apply font-sans text-base leading-relaxed text-day-text dark:text-night-text transition-colors duration-500 ease-in-out;
+  }
+  
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-poppins text-day-text dark:text-night-text;
+  }
+
+  input, textarea, select {
+    @apply text-day-text dark:text-night-text;
+  }
+
+  select option,
+  select optgroup {
+    background-color: #FFFFFF;
+    color: #111827;
+  }
+
+  .dark select option,
+  .dark select optgroup {
+    background-color: #1E293B;
+    color: #F8FAFC;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--gt-placeholder);
+    opacity: 1;
+  }
+
+  input:disabled,
+  textarea:disabled,
+  select:disabled {
+    background-color: var(--gt-hover-bg);
+    color: var(--gt-text-secondary);
+  }
+}
+
+@layer components {
+  .gt-page-title {
+    @apply text-[28px] sm:text-[32px] font-bold font-poppins leading-tight text-day-text dark:text-night-text;
+  }
+
+  .gt-section-title {
+    @apply text-xl sm:text-2xl font-bold font-poppins leading-snug text-day-text dark:text-night-text;
+  }
+
+  .gt-card-title {
+    @apply text-lg sm:text-xl font-bold font-poppins leading-snug text-day-text dark:text-night-text;
+  }
+
+  .gt-body {
+    @apply text-base leading-relaxed text-day-text dark:text-night-text;
+  }
+
+  .gt-secondary {
+    @apply text-sm leading-normal text-gray-600 dark:text-slate-300;
+  }
+
+  .gt-label {
+    @apply block text-[15px] sm:text-base font-semibold text-day-text dark:text-night-text mb-1.5;
+  }
+
+  .gt-input {
+    @apply w-full px-4 py-3 rounded-xl bg-white dark:bg-night-bg/60 border border-gray-300 dark:border-white/15 text-base text-day-text dark:text-night-text placeholder:text-gray-500 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-day-primary dark:focus:ring-night-primary transition-all;
+  }
+}
+
+/* Premium UI Utility Classes */
+.theme-transition {
+  transition: background-color 0.6s ease-in-out, color 0.4s ease-in-out, border-color 0.6s ease-in-out, box-shadow 0.4s ease;
+}
+
+.glassmorphism-light {
+  background: rgba(255, 255, 255, 0.7);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+}
+
+.glassmorphism-dark {
+  background: rgba(30, 41, 59, 0.7);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+/* Custom Scrollbar for Skincare Shelf */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(167, 139, 250, 0.3);
+  border-radius: 9999px;
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: rgba(196, 181, 253, 0.3);
+}
+
+/* Fade-in keyframe animations */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in-up {
+  animation: fadeInUp 0.4s ease forwards;
+}
