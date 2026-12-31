@@ -5,7 +5,8 @@ const connectDB = async () => {
   const mongoUri = process.env.MONGODB_URI || (process.env.NODE_ENV === 'production' ? '' : 'mongodb://localhost:27017/glowtrack');
   if (!mongoUri) {
     console.error('MongoDB Connection Error: MONGODB_URI is required in production.');
-    process.exit(1);
+    setTimeout(() => process.exit(1), 150);
+    return;
   }
 
   try {
@@ -25,7 +26,7 @@ const connectDB = async () => {
     }
   } catch (error) {
     console.error(`MongoDB Connection Error: ${error.message}`);
-    process.exit(1);
+    setTimeout(() => process.exit(1), 150);
   }
 };
 

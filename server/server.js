@@ -10,23 +10,34 @@ const connectDB = require('./config/db');
 const { verifySmtpConnection } = require('./services/emailService');
 const { processDueReminders } = require('./services/medicineReminderService');
 
-if (process.env.NODE_ENV === 'production') {
-  if (!process.env.JWT_SECRET) {
-    console.error('Fatal Startup Error: JWT_SECRET must be set in production.');
-    process.exit(1);
-  }
-  if (!process.env.CLOUDINARY_CLOUD_NAME || !process.env.CLOUDINARY_API_KEY || !process.env.CLOUDINARY_API_SECRET) {
-    console.warn('[Startup] Cloudinary credentials are incomplete; uploads will fall back to ephemeral local disk.');
-  }
-}
-
 const PORT = process.env.PORT || 5000;
 let server = null;
 let reminderInterval = null;
 let isProcessingReminders = false;
 let isShuttingDown = false;
 
+const exitWithError = (message) => {
+  console.error(message);
+  setTimeout(() => process.exit(1), 150);
+};
+
+if (process.env.NODE_ENV === 'production') {
+  if (!process.env.JWT_SECRET) {
+    exitWithError('Fatal Startup Error: JWT_SECRET must be set in production.');
+    return;
+  }
+  if (!process.env.CLOUDINARY_CLOUD_NAME || !process.env.CLOUDINARY_API_KEY || !process.env.CLOUDINARY_API_SECRET) {
+    console.warn('[Startup] Cloudinary credentials are incomplete; uploads will fall back to ephemeral local disk.');
+  }
+}
+
 const startServer = async () => {
+  console.log('[Startup] Initializing GlowTrack server...', {
+    nodeEnv: process.env.NODE_ENV || 'development',
+    port: PORT,
+    hasMongoUri: Boolean(process.env.MONGODB_URI),
+    hasJwtSecret: Boolean(process.env.JWT_SECRET)
+  });
   // Do not accept requests until MongoDB and startup initialization are complete.
   await connectDB();
 
