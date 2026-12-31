@@ -925,9 +925,10 @@ const handlePaymentWebhook = async (req, res) => {
       return res.status(400).json({ message: 'Missing webhook signature' });
     }
 
+    const rawPayload = req.rawBody ? req.rawBody : JSON.stringify(req.body);
     const expected = crypto
       .createHmac('sha256', webhookSecret)
-      .update(JSON.stringify(req.body))
+      .update(rawPayload)
       .digest('hex');
 
     let sigValid = false;

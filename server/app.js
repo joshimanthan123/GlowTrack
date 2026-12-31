@@ -1,16 +1,72 @@
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
+const fs = require('fs');
 
 const app = express();
 
+// Trust the first reverse proxy hop (Render, Railway, Heroku, Nginx) so req.ip and req.protocol are accurate
+app.set('trust proxy', 1);
+
+// Optional comma-separated CORS allowlist for split-origin deployments (e.g. CORS_ORIGINS=https://app.example.com)
+const allowedOrigins = (process.env.CORS_ORIGINS || '')
+  .split(',')
+  .map((o) => o.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+
+const corsOptions = allowedOrigins.length
+  ? {
+      origin(origin, callback) {
+        if (!origin || allowedOrigins.includes(origin.replace(/\/+$/, ''))) {
+          return callback(null, true);
+        }
+        return callback(new Error(`Origin not allowed by CORS: ${origin}`));
+      }
+    }
+  : undefined;
+
 // Middleware
-app.use(cors());
-app.use(express.json({ limit: '25mb' }));
+app.use(cors(corsOptions));
+app.use(
+  express.json({
+    limit: '25mb',
+    verify: (req, res, buf) => {
+      // Preserve raw bytes for HMAC webhook signature verification (e.g. Razorpay)
+      req.rawBody = buf;
+    }
+  })
+);
 app.use(express.urlencoded({ limit: '25mb', extended: true }));
 
 // Serve static file uploads (fallback storage)
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+
+// When serving the built Vite client from this same Express server, handle static assets and
+// browser HTML navigations before API routes to avoid SPA/API path collisions (/profile, /routine, /admin/*, /pharmacy/*).
+const clientDistDir = path.resolve(__dirname, '../client/dist');
+const clientIndexHtml = path.join(clientDistDir, 'index.html');
+const hasBuiltClient = fs.existsSync(clientIndexHtml);
+const isReservedApiPath = (reqPath) =>
+  reqPath === '/health' ||
+  reqPath === '/api' ||
+  reqPath.startsWith('/api/') ||
+  reqPath === '/uploads' ||
+  reqPath.startsWith('/uploads/');
+
+if (hasBuiltClient) {
+  app.use(express.static(clientDistDir, { index: false }));
+  app.use((req, res, next) => {
+    if (
+      req.method === 'GET' &&
+      String(req.headers.accept || '').includes('text/html') &&
+      !isReservedApiPath(req.path) &&
+      !path.extname(req.path)
+    ) {
+      return res.sendFile(clientIndexHtml);
+    }
+    return next();
+  });
+}
 
 // Register API Routes
 // Note: Mounted to align precisely with user-requested endpoints
@@ -50,6 +106,14 @@ app.get('/clinic-settings', protect, getClinicSettings);
 app.get('/health', (req, res) => {
   res.json({ status: 'healthy', app: 'GlowTrack Full-Stack Clinic Portal' });
 });
+
+// SPA fallback for any remaining non-API GET routes in single-server deployments
+if (hasBuiltClient) {
+  app.get('*', (req, res, next) => {
+    if (isReservedApiPath(req.path)) return next();
+    return res.sendFile(clientIndexHtml);
+  });
+}
 
 // Global Error Handler
 app.use((err, req, res, next) => {

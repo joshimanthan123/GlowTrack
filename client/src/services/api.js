@@ -1,7 +1,16 @@
 import { googleLogout } from '@react-oauth/google';
 
 // GlowTrack API Services Client
-// Interfaces endpoints via local Vite dev proxy setup
+// Uses VITE_API_URL in split-origin deployments; falls back to same-origin / Vite dev proxy when unset.
+export const API_BASE_URL = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
+
+export const apiUrl = (path) => {
+  if (!path) return API_BASE_URL;
+  if (/^https?:\/\//i.test(path)) return path;
+  return `${API_BASE_URL}${path.startsWith('/') ? path : `/${path}`}`;
+};
+
+const apiFetch = (path, options) => fetch(apiUrl(path), options);
 
 const getAuthHeaders = () => {
   const token = localStorage.getItem('glowtrack_token');
@@ -29,7 +38,7 @@ const handleResponse = async (response, { invalidateSession = true } = {}) => {
 
 export const authService = {
   register: async (userData) => {
-    const res = await fetch('/register', {
+    const res = await apiFetch('/register', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(userData)
@@ -45,7 +54,7 @@ export const authService = {
   },
 
   login: async (credentials) => {
-    const res = await fetch('/login', {
+    const res = await apiFetch('/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(credentials)
@@ -60,12 +69,12 @@ export const authService = {
   },
 
   googleConfig: async (signal) => {
-    const res = await fetch('/api/auth/google-config', { signal });
+    const res = await apiFetch('/api/auth/google-config', { signal });
     return handleResponse(res, { invalidateSession: false });
   },
 
   googleLogin: async (idToken, role) => {
-    const res = await fetch('/google-login', {
+    const res = await apiFetch('/google-login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ idToken, role })
@@ -80,7 +89,7 @@ export const authService = {
   },
 
   forgotPassword: async (email) => {
-    const res = await fetch('/forgot-password', {
+    const res = await apiFetch('/forgot-password', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email })
@@ -89,7 +98,7 @@ export const authService = {
   },
 
   resetPassword: async (email, code, password) => {
-    const res = await fetch('/reset-password', {
+    const res = await apiFetch('/reset-password', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, code, password })
@@ -108,7 +117,7 @@ export const authService = {
     sessionStorage.removeItem('glowtrack_splash_viewed');
     if (token) {
       try {
-        await fetch('/logout', {
+        await apiFetch('/logout', {
           method: 'POST',
           headers: { Authorization: `Bearer ${token}` }
         });
@@ -119,7 +128,7 @@ export const authService = {
   },
 
   getProfile: async () => {
-    const res = await fetch('/profile', {
+    const res = await apiFetch('/profile', {
       method: 'GET',
       headers: { ...getAuthHeaders() }
     });
@@ -127,7 +136,7 @@ export const authService = {
   },
 
   updateProfile: async (profileData) => {
-    const res = await fetch('/profile', {
+    const res = await apiFetch('/profile', {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
@@ -179,7 +188,7 @@ export const authService = {
   },
 
   deleteProfilePhoto: async () => {
-    const res = await fetch('/profile/photo', {
+    const res = await apiFetch('/profile/photo', {
       method: 'DELETE',
       headers: { ...getAuthHeaders() }
     });
@@ -200,7 +209,7 @@ export const authService = {
   },
 
   getActiveDoctors: async () => {
-    const res = await fetch('/profile/doctors', {
+    const res = await apiFetch('/profile/doctors', {
       method: 'GET',
       headers: { ...getAuthHeaders() }
     });
@@ -208,7 +217,7 @@ export const authService = {
   },
 
   getActivePatients: async () => {
-    const res = await fetch('/profile/patients', {
+    const res = await apiFetch('/profile/patients', {
       method: 'GET',
       headers: { ...getAuthHeaders() }
     });
@@ -216,7 +225,7 @@ export const authService = {
   },
 
   registerWalkInPatient: async (patientData) => {
-    const res = await fetch('/profile/patients/register', {
+    const res = await apiFetch('/profile/patients/register', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -230,7 +239,7 @@ export const authService = {
 
 export const productService = {
   getProducts: async () => {
-    const res = await fetch('/product', {
+    const res = await apiFetch('/product', {
       method: 'GET',
       headers: { ...getAuthHeaders() }
     });
@@ -238,7 +247,7 @@ export const productService = {
   },
 
   getCatalog: async () => {
-    const res = await fetch('/product/catalog', {
+    const res = await apiFetch('/product/catalog', {
       method: 'GET',
       headers: { ...getAuthHeaders() }
     });
@@ -246,7 +255,7 @@ export const productService = {
   },
 
   getCatalogProduct: async (id) => {
-    const res = await fetch(`/product/catalog/${id}`, {
+    const res = await apiFetch(`/product/catalog/${id}`, {
       method: 'GET',
       headers: { ...getAuthHeaders() }
     });
@@ -258,7 +267,7 @@ export const productService = {
     const headers = isMultipart ? getAuthHeaders() : { 'Content-Type': 'application/json', ...getAuthHeaders() };
     const body = isMultipart ? productData : JSON.stringify(productData);
 
-    const res = await fetch('/product', {
+    const res = await apiFetch('/product', {
       method: 'POST',
       headers,
       body
@@ -271,7 +280,7 @@ export const productService = {
     const headers = isMultipart ? getAuthHeaders() : { 'Content-Type': 'application/json', ...getAuthHeaders() };
     const body = isMultipart ? productData : JSON.stringify({ ...productData, id });
 
-    const res = await fetch(`/product/${id}`, {
+    const res = await apiFetch(`/product/${id}`, {
       method: 'PUT',
       headers,
       body
@@ -280,7 +289,7 @@ export const productService = {
   },
 
   deleteProduct: async (id) => {
-    const res = await fetch(`/product/${id}`, {
+    const res = await apiFetch(`/product/${id}`, {
       method: 'DELETE',
       headers: { ...getAuthHeaders() }
     });
@@ -288,7 +297,7 @@ export const productService = {
   },
 
   updateStock: async (id, stockData) => {
-    const res = await fetch(`/api/products/${id}/stock`, {
+    const res = await apiFetch(`/api/products/${id}/stock`, {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
@@ -304,7 +313,7 @@ export const productService = {
     if (params.filter && params.filter !== 'all') query.set('filter', params.filter);
     if (params.search) query.set('search', params.search);
     const qs = query.toString();
-    const res = await fetch(`/api/admin/inventory${qs ? `?${qs}` : ''}`, {
+    const res = await apiFetch(`/api/admin/inventory${qs ? `?${qs}` : ''}`, {
       method: 'GET',
       headers: { ...getAuthHeaders() }
     });
@@ -317,7 +326,7 @@ export const productService = {
     if (params.actionType && params.actionType !== 'ALL') query.set('actionType', params.actionType);
     if (params.limit) query.set('limit', String(params.limit));
     const qs = query.toString();
-    const res = await fetch(`/api/admin/inventory/history${qs ? `?${qs}` : ''}`, {
+    const res = await apiFetch(`/api/admin/inventory/history${qs ? `?${qs}` : ''}`, {
       method: 'GET',
       headers: { ...getAuthHeaders() }
     });
@@ -327,7 +336,7 @@ export const productService = {
 
 export const routineService = {
   getLogs: async () => {
-    const res = await fetch('/routine', {
+    const res = await apiFetch('/routine', {
       method: 'GET',
       headers: { ...getAuthHeaders() }
     });
@@ -335,7 +344,7 @@ export const routineService = {
   },
 
   logRoutine: async (logData) => {
-    const res = await fetch('/routine', {
+    const res = await apiFetch('/routine', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -356,7 +365,7 @@ export const skinService = {
     if (params.startDate) query.set('startDate', params.startDate);
     if (params.endDate) query.set('endDate', params.endDate);
     const qs = query.toString();
-    const res = await fetch(`/skinlog${qs ? `?${qs}` : ''}`, {
+    const res = await apiFetch(`/skinlog${qs ? `?${qs}` : ''}`, {
       method: 'GET',
       headers: { ...getAuthHeaders() }
     });
@@ -364,7 +373,7 @@ export const skinService = {
   },
 
   getLogById: async (id) => {
-    const res = await fetch(`/skinlog/${id}`, {
+    const res = await apiFetch(`/skinlog/${id}`, {
       method: 'GET',
       headers: { ...getAuthHeaders() }
     });
@@ -376,7 +385,7 @@ export const skinService = {
     const headers = isMultipart ? getAuthHeaders() : { 'Content-Type': 'application/json', ...getAuthHeaders() };
     const body = isMultipart ? formData : JSON.stringify(formData);
 
-    const res = await fetch('/skinlog', {
+    const res = await apiFetch('/skinlog', {
       method: 'POST',
       headers,
       body
@@ -389,7 +398,7 @@ export const skinService = {
     const headers = isMultipart ? getAuthHeaders() : { 'Content-Type': 'application/json', ...getAuthHeaders() };
     const body = isMultipart ? formData : JSON.stringify(formData);
 
-    const res = await fetch(`/skinlog/${id}`, {
+    const res = await apiFetch(`/skinlog/${id}`, {
       method: 'PUT',
       headers,
       body
@@ -398,7 +407,7 @@ export const skinService = {
   },
 
   uploadPhoto: async (formData) => {
-    const res = await fetch('/photo', {
+    const res = await apiFetch('/photo', {
       method: 'POST',
       headers: { ...getAuthHeaders() },
       body: formData
@@ -407,7 +416,7 @@ export const skinService = {
   },
 
   deletePhoto: async (logId, photoId) => {
-    const res = await fetch(`/skinlog/${logId}/photos/${photoId}`, {
+    const res = await apiFetch(`/skinlog/${logId}/photos/${photoId}`, {
       method: 'DELETE',
       headers: { ...getAuthHeaders() }
     });
@@ -415,7 +424,7 @@ export const skinService = {
   },
 
   deleteLog: async (id) => {
-    const res = await fetch(`/skinlog/${id}`, {
+    const res = await apiFetch(`/skinlog/${id}`, {
       method: 'DELETE',
       headers: { ...getAuthHeaders() }
     });
@@ -423,7 +432,7 @@ export const skinService = {
   },
 
   getPatientLogs: async (patientId) => {
-    const res = await fetch(`/skinlog/patient/${patientId}`, {
+    const res = await apiFetch(`/skinlog/patient/${patientId}`, {
       method: 'GET',
       headers: { ...getAuthHeaders() }
     });
@@ -431,7 +440,7 @@ export const skinService = {
   },
 
   addDoctorObservation: async (logId, note) => {
-    const res = await fetch(`/skinlog/${logId}/observation`, {
+    const res = await apiFetch(`/skinlog/${logId}/observation`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -445,7 +454,7 @@ export const skinService = {
 
 export const analyticsService = {
   getAnalytics: async () => {
-    const res = await fetch('/analytics', {
+    const res = await apiFetch('/analytics', {
       method: 'GET',
       headers: { ...getAuthHeaders() }
     });
@@ -456,7 +465,7 @@ export const analyticsService = {
 export const appointmentService = {
   getAvailability: async (doctorId = '') => {
     const q = doctorId ? `?doctorId=${encodeURIComponent(doctorId)}` : '';
-    const res = await fetch(`/appointment/availability${q}`, {
+    const res = await apiFetch(`/appointment/availability${q}`, {
       method: 'GET',
       headers: { ...getAuthHeaders() }
     });
@@ -464,7 +473,7 @@ export const appointmentService = {
   },
 
   updateAvailability: async (payload) => {
-    const res = await fetch('/appointment/availability', {
+    const res = await apiFetch('/appointment/availability', {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
@@ -476,7 +485,7 @@ export const appointmentService = {
   },
 
   getBookedSlots: async (doctorId, date) => {
-    const res = await fetch(`/appointment/slots?doctorId=${encodeURIComponent(doctorId)}&date=${encodeURIComponent(date)}`, {
+    const res = await apiFetch(`/appointment/slots?doctorId=${encodeURIComponent(doctorId)}&date=${encodeURIComponent(date)}`, {
       method: 'GET',
       headers: { ...getAuthHeaders() }
     });
@@ -484,7 +493,7 @@ export const appointmentService = {
   },
 
   bookAppointment: async (appointmentData) => {
-    const res = await fetch('/appointment', {
+    const res = await apiFetch('/appointment', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -496,7 +505,7 @@ export const appointmentService = {
   },
 
   getAppointments: async () => {
-    const res = await fetch('/appointment', {
+    const res = await apiFetch('/appointment', {
       method: 'GET',
       headers: { ...getAuthHeaders() }
     });
@@ -504,7 +513,7 @@ export const appointmentService = {
   },
 
   reviewAppointment: async (id, action, rejectionReason = '') => {
-    const res = await fetch(`/appointment/${id}/review`, {
+    const res = await apiFetch(`/appointment/${id}/review`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
@@ -516,7 +525,7 @@ export const appointmentService = {
   },
 
   updateAppointment: async (id, data) => {
-    const res = await fetch(`/appointment/${id}`, {
+    const res = await apiFetch(`/appointment/${id}`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
@@ -528,7 +537,7 @@ export const appointmentService = {
   },
 
   cancelAppointment: async (id, reason = '') => {
-    const res = await fetch(`/appointment/${id}/cancel`, {
+    const res = await apiFetch(`/appointment/${id}/cancel`, {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
@@ -540,7 +549,7 @@ export const appointmentService = {
   },
 
   createPaymentOrder: async (id) => {
-    const res = await fetch(`/appointment/${id}/payment/create-order`, {
+    const res = await apiFetch(`/appointment/${id}/payment/create-order`, {
       method: 'POST',
       headers: { ...getAuthHeaders() }
     });
@@ -548,7 +557,7 @@ export const appointmentService = {
   },
 
   authorizeSandboxPayment: async (id, gatewayOrderId) => {
-    const res = await fetch(`/appointment/${id}/payment/authorize-sandbox`, {
+    const res = await apiFetch(`/appointment/${id}/payment/authorize-sandbox`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -560,7 +569,7 @@ export const appointmentService = {
   },
 
   verifyPayment: async (id, payload) => {
-    const res = await fetch(`/appointment/${id}/payment/verify`, {
+    const res = await apiFetch(`/appointment/${id}/payment/verify`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -572,7 +581,7 @@ export const appointmentService = {
   },
 
   recordPaymentFailure: async (id, gatewayOrderId, reason) => {
-    const res = await fetch(`/appointment/${id}/payment/fail`, {
+    const res = await apiFetch(`/appointment/${id}/payment/fail`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -584,7 +593,7 @@ export const appointmentService = {
   },
 
   getReceipt: async (id) => {
-    const res = await fetch(`/appointment/${id}/receipt`, {
+    const res = await apiFetch(`/appointment/${id}/receipt`, {
       method: 'GET',
       headers: { ...getAuthHeaders() }
     });
@@ -592,7 +601,7 @@ export const appointmentService = {
   },
 
   selectPayAtClinic: async (id) => {
-    const res = await fetch(`/appointment/${id}/payment/pay-at-clinic`, {
+    const res = await apiFetch(`/appointment/${id}/payment/pay-at-clinic`, {
       method: 'POST',
       headers: { ...getAuthHeaders() }
     });
@@ -600,7 +609,7 @@ export const appointmentService = {
   },
 
   collectClinicPayment: async (id, payload) => {
-    const res = await fetch(`/appointment/${id}/payment/collect-clinic`, {
+    const res = await apiFetch(`/appointment/${id}/payment/collect-clinic`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -616,7 +625,7 @@ export const appointmentService = {
     Object.entries(filters).forEach(([k, v]) => {
       if (v) params.append(k, v);
     });
-    const res = await fetch(`/appointment/admin/overview?${params.toString()}`, {
+    const res = await apiFetch(`/appointment/admin/overview?${params.toString()}`, {
       method: 'GET',
       headers: { ...getAuthHeaders() }
     });
@@ -624,7 +633,7 @@ export const appointmentService = {
   },
 
   processRefund: async (id, payload) => {
-    const res = await fetch(`/appointment/${id}/payment/refund`, {
+    const res = await apiFetch(`/appointment/${id}/payment/refund`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -638,7 +647,7 @@ export const appointmentService = {
 
 export const prescriptionService = {
   createPrescription: async (prescriptionData) => {
-    const res = await fetch('/prescription', {
+    const res = await apiFetch('/prescription', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -650,7 +659,7 @@ export const prescriptionService = {
   },
 
   getPrescriptions: async () => {
-    const res = await fetch('/prescription', {
+    const res = await apiFetch('/prescription', {
       method: 'GET',
       headers: { ...getAuthHeaders() }
     });
@@ -658,7 +667,7 @@ export const prescriptionService = {
   },
 
   updatePrescription: async (id, data) => {
-    const res = await fetch(`/prescription/${id}`, {
+    const res = await apiFetch(`/prescription/${id}`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
@@ -670,7 +679,7 @@ export const prescriptionService = {
   },
 
   cancelPrescription: async (id, reason) => {
-    const res = await fetch(`/prescription/${id}/cancel`, {
+    const res = await apiFetch(`/prescription/${id}/cancel`, {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
@@ -682,7 +691,7 @@ export const prescriptionService = {
   },
 
   reviewSubstitution: async (id, decision) => {
-    const res = await fetch(`/prescription/${id}/substitution-review`, {
+    const res = await apiFetch(`/prescription/${id}/substitution-review`, {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
@@ -696,7 +705,7 @@ export const prescriptionService = {
 
 export const messageService = {
   sendMessage: async (messageData) => {
-    const res = await fetch('/message', {
+    const res = await apiFetch('/message', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -708,7 +717,7 @@ export const messageService = {
   },
 
   getChatHistory: async (peerId) => {
-    const res = await fetch(`/message/${peerId}`, {
+    const res = await apiFetch(`/message/${peerId}`, {
       method: 'GET',
       headers: { ...getAuthHeaders() }
     });
@@ -719,7 +728,7 @@ export const messageService = {
 export const adminService = {
   getDoctors: async (status = '') => {
     const url = status ? `/admin/doctors?status=${status}` : '/admin/doctors';
-    const res = await fetch(url, {
+    const res = await apiFetch(url, {
       method: 'GET',
       headers: { ...getAuthHeaders() }
     });
@@ -727,7 +736,7 @@ export const adminService = {
   },
 
   updateDoctorStatus: async (id, status) => {
-    const res = await fetch(`/admin/doctors/${id}/status`, {
+    const res = await apiFetch(`/admin/doctors/${id}/status`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
@@ -739,7 +748,7 @@ export const adminService = {
   },
 
   getPatients: async () => {
-    const res = await fetch('/admin/users', {
+    const res = await apiFetch('/admin/users', {
       method: 'GET',
       headers: { ...getAuthHeaders() }
     });
@@ -747,7 +756,7 @@ export const adminService = {
   },
 
   updatePatientStatus: async (id, status) => {
-    const res = await fetch(`/admin/users/${id}`, {
+    const res = await apiFetch(`/admin/users/${id}`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
@@ -759,7 +768,7 @@ export const adminService = {
   },
 
   broadcastNotice: async (noticeData) => {
-    const res = await fetch('/admin/broadcast', {
+    const res = await apiFetch('/admin/broadcast', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -771,7 +780,7 @@ export const adminService = {
   },
 
   getAdminStats: async () => {
-    const res = await fetch('/admin/stats', {
+    const res = await apiFetch('/admin/stats', {
       method: 'GET',
       headers: { ...getAuthHeaders() }
     });
@@ -779,7 +788,7 @@ export const adminService = {
   },
 
   deleteUser: async (id) => {
-    const res = await fetch(`/admin/users/${id}`, {
+    const res = await apiFetch(`/admin/users/${id}`, {
       method: 'DELETE',
       headers: { ...getAuthHeaders() }
     });
@@ -787,7 +796,7 @@ export const adminService = {
   },
 
   editUser: async (id, userData) => {
-    const res = await fetch(`/admin/users/${id}/edit`, {
+    const res = await apiFetch(`/admin/users/${id}/edit`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
@@ -799,7 +808,7 @@ export const adminService = {
   },
 
   getAllAppointments: async () => {
-    const res = await fetch('/admin/appointments', {
+    const res = await apiFetch('/admin/appointments', {
       method: 'GET',
       headers: { ...getAuthHeaders() }
     });
@@ -807,7 +816,7 @@ export const adminService = {
   },
 
   getClinicSettings: async () => {
-    const res = await fetch('/clinic-settings', {
+    const res = await apiFetch('/clinic-settings', {
       method: 'GET',
       headers: { ...getAuthHeaders() }
     });
@@ -815,7 +824,7 @@ export const adminService = {
   },
 
   updateClinicSettings: async (settingsData) => {
-    const res = await fetch('/admin/clinic-settings', {
+    const res = await apiFetch('/admin/clinic-settings', {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
@@ -827,7 +836,7 @@ export const adminService = {
   },
 
   getEmailStatus: async () => {
-    const res = await fetch('/admin/email/status', {
+    const res = await apiFetch('/admin/email/status', {
       method: 'GET',
       headers: { ...getAuthHeaders() }
     });
@@ -835,7 +844,7 @@ export const adminService = {
   },
 
   getEmailLogs: async (status = 'all', limit = 30) => {
-    const res = await fetch(`/admin/email/logs?status=${encodeURIComponent(status)}&limit=${limit}`, {
+    const res = await apiFetch(`/admin/email/logs?status=${encodeURIComponent(status)}&limit=${limit}`, {
       method: 'GET',
       headers: { ...getAuthHeaders() }
     });
@@ -843,7 +852,7 @@ export const adminService = {
   },
 
   sendTestEmail: async (to) => {
-    const res = await fetch('/admin/email/test', {
+    const res = await apiFetch('/admin/email/test', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -855,7 +864,7 @@ export const adminService = {
   },
 
   retryEmailLog: async (logId) => {
-    const res = await fetch(`/admin/email/retry/${logId}`, {
+    const res = await apiFetch(`/admin/email/retry/${logId}`, {
       method: 'POST',
       headers: { ...getAuthHeaders() }
     });
@@ -863,7 +872,7 @@ export const adminService = {
   },
 
   getReceptionists: async () => {
-    const res = await fetch('/admin/receptionists', {
+    const res = await apiFetch('/admin/receptionists', {
       method: 'GET',
       headers: { ...getAuthHeaders() }
     });
@@ -871,7 +880,7 @@ export const adminService = {
   },
 
   createReceptionist: async (data) => {
-    const res = await fetch('/admin/receptionists', {
+    const res = await apiFetch('/admin/receptionists', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -883,7 +892,7 @@ export const adminService = {
   },
 
   updateReceptionist: async (id, data) => {
-    const res = await fetch(`/admin/receptionists/${id}`, {
+    const res = await apiFetch(`/admin/receptionists/${id}`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
@@ -895,7 +904,7 @@ export const adminService = {
   },
 
   updateReceptionistStatus: async (id, status) => {
-    const res = await fetch(`/admin/receptionists/${id}/status`, {
+    const res = await apiFetch(`/admin/receptionists/${id}/status`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
@@ -907,7 +916,7 @@ export const adminService = {
   },
 
   resetReceptionistPassword: async (id, newPassword) => {
-    const res = await fetch(`/admin/receptionists/${id}/reset-password`, {
+    const res = await apiFetch(`/admin/receptionists/${id}/reset-password`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
@@ -919,11 +928,11 @@ export const adminService = {
   },
 
   getPharmacists: async () => {
-    const res = await fetch('/admin/pharmacists', { method: 'GET', headers: { ...getAuthHeaders() } });
+    const res = await apiFetch('/admin/pharmacists', { method: 'GET', headers: { ...getAuthHeaders() } });
     return handleResponse(res);
   },
   createPharmacist: async (data) => {
-    const res = await fetch('/admin/pharmacists', {
+    const res = await apiFetch('/admin/pharmacists', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
       body: JSON.stringify(data)
@@ -931,7 +940,7 @@ export const adminService = {
     return handleResponse(res);
   },
   updatePharmacist: async (id, data) => {
-    const res = await fetch(`/admin/pharmacists/${id}`, {
+    const res = await apiFetch(`/admin/pharmacists/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
       body: JSON.stringify(data)
@@ -939,7 +948,7 @@ export const adminService = {
     return handleResponse(res);
   },
   updatePharmacistStatus: async (id, status) => {
-    const res = await fetch(`/admin/pharmacists/${id}/status`, {
+    const res = await apiFetch(`/admin/pharmacists/${id}/status`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
       body: JSON.stringify({ status })
@@ -947,7 +956,7 @@ export const adminService = {
     return handleResponse(res);
   },
   resetPharmacistPassword: async (id, newPassword) => {
-    const res = await fetch(`/admin/pharmacists/${id}/reset-password`, {
+    const res = await apiFetch(`/admin/pharmacists/${id}/reset-password`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
       body: JSON.stringify({ newPassword })
@@ -958,11 +967,11 @@ export const adminService = {
 
 export const pharmacyService = {
   getMedicines: async (includeArchived = false) => {
-    const res = await fetch(`/pharmacy/medicines?includeArchived=${includeArchived}`, { headers: { ...getAuthHeaders() } });
+    const res = await apiFetch(`/pharmacy/medicines?includeArchived=${includeArchived}`, { headers: { ...getAuthHeaders() } });
     return handleResponse(res);
   },
   createMedicine: async (data) => {
-    const res = await fetch('/pharmacy/medicines', {
+    const res = await apiFetch('/pharmacy/medicines', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
       body: JSON.stringify(data)
@@ -970,7 +979,7 @@ export const pharmacyService = {
     return handleResponse(res);
   },
   updateMedicine: async (id, data) => {
-    const res = await fetch(`/pharmacy/medicines/${id}`, {
+    const res = await apiFetch(`/pharmacy/medicines/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
       body: JSON.stringify(data)
@@ -978,7 +987,7 @@ export const pharmacyService = {
     return handleResponse(res);
   },
   archiveMedicine: async (id, isArchived) => {
-    const res = await fetch(`/pharmacy/medicines/${id}/archive`, {
+    const res = await apiFetch(`/pharmacy/medicines/${id}/archive`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
       body: JSON.stringify({ isArchived })
@@ -986,11 +995,11 @@ export const pharmacyService = {
     return handleResponse(res);
   },
   getBatches: async () => {
-    const res = await fetch('/pharmacy/batches', { headers: { ...getAuthHeaders() } });
+    const res = await apiFetch('/pharmacy/batches', { headers: { ...getAuthHeaders() } });
     return handleResponse(res);
   },
   addBatch: async (data) => {
-    const res = await fetch('/pharmacy/batches', {
+    const res = await apiFetch('/pharmacy/batches', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
       body: JSON.stringify(data)
@@ -998,7 +1007,7 @@ export const pharmacyService = {
     return handleResponse(res);
   },
   adjustBatchStock: async (id, payload) => {
-    const res = await fetch(`/pharmacy/batches/${id}/adjust`, {
+    const res = await apiFetch(`/pharmacy/batches/${id}/adjust`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
       body: JSON.stringify(payload)
@@ -1006,19 +1015,19 @@ export const pharmacyService = {
     return handleResponse(res);
   },
   getStockMovements: async () => {
-    const res = await fetch('/pharmacy/stock-movements', { headers: { ...getAuthHeaders() } });
+    const res = await apiFetch('/pharmacy/stock-movements', { headers: { ...getAuthHeaders() } });
     return handleResponse(res);
   },
   getIncomingPrescriptions: async () => {
-    const res = await fetch('/pharmacy/prescriptions', { headers: { ...getAuthHeaders() } });
+    const res = await apiFetch('/pharmacy/prescriptions', { headers: { ...getAuthHeaders() } });
     return handleResponse(res);
   },
   getPrescriptionDetails: async (id) => {
-    const res = await fetch(`/pharmacy/prescriptions/${id}`, { headers: { ...getAuthHeaders() } });
+    const res = await apiFetch(`/pharmacy/prescriptions/${id}`, { headers: { ...getAuthHeaders() } });
     return handleResponse(res);
   },
   dispensePrescription: async (id, payload) => {
-    const res = await fetch(`/pharmacy/prescriptions/${id}/dispense`, {
+    const res = await apiFetch(`/pharmacy/prescriptions/${id}/dispense`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
       body: JSON.stringify(payload)
@@ -1026,7 +1035,7 @@ export const pharmacyService = {
     return handleResponse(res);
   },
   markUnavailable: async (id, payload) => {
-    const res = await fetch(`/pharmacy/prescriptions/${id}/unavailable`, {
+    const res = await apiFetch(`/pharmacy/prescriptions/${id}/unavailable`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
       body: JSON.stringify(payload)
@@ -1034,7 +1043,7 @@ export const pharmacyService = {
     return handleResponse(res);
   },
   requestSubstitution: async (id, payload) => {
-    const res = await fetch(`/pharmacy/prescriptions/${id}/request-substitution`, {
+    const res = await apiFetch(`/pharmacy/prescriptions/${id}/request-substitution`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
       body: JSON.stringify(payload)
@@ -1042,14 +1051,14 @@ export const pharmacyService = {
     return handleResponse(res);
   },
   markCollected: async (id) => {
-    const res = await fetch(`/pharmacy/prescriptions/${id}/mark-collected`, {
+    const res = await apiFetch(`/pharmacy/prescriptions/${id}/mark-collected`, {
       method: 'PATCH',
       headers: { ...getAuthHeaders() }
     });
     return handleResponse(res);
   },
   updatePrescriptionStatus: async (id, pharmacyStatus) => {
-    const res = await fetch(`/pharmacy/prescriptions/${id}/status`, {
+    const res = await apiFetch(`/pharmacy/prescriptions/${id}/status`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
       body: JSON.stringify({ pharmacyStatus })
@@ -1057,11 +1066,11 @@ export const pharmacyService = {
     return handleResponse(res);
   },
   getBills: async () => {
-    const res = await fetch('/pharmacy/bills', { headers: { ...getAuthHeaders() } });
+    const res = await apiFetch('/pharmacy/bills', { headers: { ...getAuthHeaders() } });
     return handleResponse(res);
   },
   payBill: async (id, payload) => {
-    const res = await fetch(`/pharmacy/bills/${id}/pay`, {
+    const res = await apiFetch(`/pharmacy/bills/${id}/pay`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
       body: JSON.stringify(payload)
@@ -1069,7 +1078,7 @@ export const pharmacyService = {
     return handleResponse(res);
   },
   refundBill: async (id, reason = '') => {
-    const res = await fetch(`/pharmacy/bills/${id}/refund`, {
+    const res = await apiFetch(`/pharmacy/bills/${id}/refund`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
       body: JSON.stringify({ reason })
@@ -1081,14 +1090,14 @@ export const pharmacyService = {
     if (from) params.append('from', from);
     if (to) params.append('to', to);
     const qs = params.toString() ? `?${params.toString()}` : '';
-    const res = await fetch(`/pharmacy/reports${qs}`, { headers: { ...getAuthHeaders() } });
+    const res = await apiFetch(`/pharmacy/reports${qs}`, { headers: { ...getAuthHeaders() } });
     return handleResponse(res);
   }
 };
 
 export const notificationService = {
   getNotifications: async () => {
-    const res = await fetch('/notifications', {
+    const res = await apiFetch('/notifications', {
       method: 'GET',
       headers: { ...getAuthHeaders() }
     });
@@ -1096,7 +1105,7 @@ export const notificationService = {
   },
 
   markAsRead: async (id) => {
-    const res = await fetch(`/notifications/${id}/read`, {
+    const res = await apiFetch(`/notifications/${id}/read`, {
       method: 'PUT',
       headers: { ...getAuthHeaders() }
     });
@@ -1104,7 +1113,7 @@ export const notificationService = {
   },
 
   markAllAsRead: async () => {
-    const res = await fetch('/notifications/read-all', {
+    const res = await apiFetch('/notifications/read-all', {
       method: 'PUT',
       headers: { ...getAuthHeaders() }
     });
@@ -1114,7 +1123,7 @@ export const notificationService = {
 
 export const medicineReminderService = {
   getPreferences: async () => {
-    const res = await fetch('/medicine-reminders/preferences', {
+    const res = await apiFetch('/medicine-reminders/preferences', {
       method: 'GET',
       headers: { ...getAuthHeaders() }
     });
@@ -1122,7 +1131,7 @@ export const medicineReminderService = {
   },
 
   updatePreferences: async (prefs) => {
-    const res = await fetch('/medicine-reminders/preferences', {
+    const res = await apiFetch('/medicine-reminders/preferences', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
       body: JSON.stringify(prefs)
@@ -1135,7 +1144,7 @@ export const medicineReminderService = {
     if (params.prescriptionId) query.set('prescriptionId', params.prescriptionId);
     if (params.status) query.set('status', params.status);
     const qs = query.toString();
-    const res = await fetch(`/medicine-reminders/schedules${qs ? `?${qs}` : ''}`, {
+    const res = await apiFetch(`/medicine-reminders/schedules${qs ? `?${qs}` : ''}`, {
       method: 'GET',
       headers: { ...getAuthHeaders() }
     });
@@ -1143,7 +1152,7 @@ export const medicineReminderService = {
   },
 
   requestTiming: async (prescriptionId) => {
-    const res = await fetch(`/medicine-reminders/prescriptions/${prescriptionId}/request-timing`, {
+    const res = await apiFetch(`/medicine-reminders/prescriptions/${prescriptionId}/request-timing`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...getAuthHeaders() }
     });
@@ -1151,7 +1160,7 @@ export const medicineReminderService = {
   },
 
   submitPatientTimings: async (prescriptionId, payload) => {
-    const res = await fetch(`/medicine-reminders/prescriptions/${prescriptionId}/submit-timings`, {
+    const res = await apiFetch(`/medicine-reminders/prescriptions/${prescriptionId}/submit-timings`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
       body: JSON.stringify(payload)
@@ -1160,7 +1169,7 @@ export const medicineReminderService = {
   },
 
   reviewSchedule: async (scheduleId, payload) => {
-    const res = await fetch(`/medicine-reminders/schedules/${scheduleId}/review`, {
+    const res = await apiFetch(`/medicine-reminders/schedules/${scheduleId}/review`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
       body: JSON.stringify(payload)
@@ -1174,7 +1183,7 @@ export const medicineReminderService = {
     if (params.prescriptionId) query.set('prescriptionId', params.prescriptionId);
     if (params.dueOnly) query.set('dueOnly', 'true');
     const qs = query.toString();
-    const res = await fetch(`/medicine-reminders/my${qs ? `?${qs}` : ''}`, {
+    const res = await apiFetch(`/medicine-reminders/my${qs ? `?${qs}` : ''}`, {
       method: 'GET',
       headers: { ...getAuthHeaders() }
     });
@@ -1182,7 +1191,7 @@ export const medicineReminderService = {
   },
 
   recordAction: async (reminderId, payload) => {
-    const res = await fetch(`/medicine-reminders/${reminderId}/action`, {
+    const res = await apiFetch(`/medicine-reminders/${reminderId}/action`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
       body: JSON.stringify(payload)
@@ -1191,7 +1200,7 @@ export const medicineReminderService = {
   },
 
   getDoctorMonitoring: async () => {
-    const res = await fetch('/medicine-reminders/doctor/monitoring', {
+    const res = await apiFetch('/medicine-reminders/doctor/monitoring', {
       method: 'GET',
       headers: { ...getAuthHeaders() }
     });
