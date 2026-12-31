@@ -163,6 +163,16 @@ export default function ReceptionistLogin() {
         </form>
 
         <div className="mt-8 pt-6 border-t border-black/5 dark:border-white/5 space-y-4">
+          <p className="text-center text-[15px] text-gray-600 dark:text-slate-300 font-medium">
+            New receptionist?{' '}
+            <Link
+              to="/register?role=receptionist"
+              className="font-bold text-rose-600 dark:text-rose-400 underline underline-offset-4"
+            >
+              Register as Receptionist
+            </Link>
+          </p>
+
           <div className="flex flex-wrap justify-center items-center gap-3 text-sm font-bold text-gray-600 dark:text-slate-300">
             <span>Switch Portal:</span>
             <Link

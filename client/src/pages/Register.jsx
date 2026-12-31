@@ -18,7 +18,10 @@ const goalOptions = [
 
 export default function Register() {
   const [searchParams] = useSearchParams();
-  const initialRole = searchParams.get('role') === 'doctor' ? 'doctor' : 'patient';
+  const paramRole = searchParams.get('role');
+  const initialRole = ['patient', 'doctor', 'receptionist', 'pharmacist'].includes(paramRole)
+    ? paramRole
+    : 'patient';
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -100,8 +103,16 @@ export default function Register() {
 
       const res = await register(payload);
       setSuccess('Account registered successfully! Redirecting...');
+      const targetPath =
+        res.role === 'doctor'
+          ? '/doctor'
+          : res.role === 'receptionist'
+            ? '/receptionist'
+            : res.role === 'pharmacist'
+              ? '/pharmacy/dashboard'
+              : '/';
       setTimeout(() => {
-        navigate(res.role === 'doctor' ? '/doctor' : '/', { replace: true });
+        navigate(targetPath, { replace: true });
       }, 600);
     } catch (err) {
       setError(err.message || 'Server error during registration');
@@ -153,29 +164,26 @@ export default function Register() {
 
         <form onSubmit={handleRegister} className="space-y-6">
           {/* Role selector */}
-          <div className="flex p-1 rounded-2xl bg-day-bg dark:bg-night-bg/60 border border-black/10 dark:border-white/10 gap-1">
-            <button
-              type="button"
-              onClick={() => setRole('patient')}
-              className={`flex-1 py-2.5 px-2 rounded-xl text-sm font-bold transition-all ${
-                role === 'patient'
-                  ? 'bg-white dark:bg-night-card shadow-sm text-violet-700 dark:text-night-primary'
-                  : 'text-gray-600 dark:text-slate-300 hover:text-day-text dark:hover:text-night-text'
-              }`}
-            >
-              Patient Sign Up
-            </button>
-            <button
-              type="button"
-              onClick={() => setRole('doctor')}
-              className={`flex-1 py-2.5 px-2 rounded-xl text-sm font-bold transition-all ${
-                role === 'doctor'
-                  ? 'bg-white dark:bg-night-card shadow-sm text-violet-700 dark:text-night-primary'
-                  : 'text-gray-600 dark:text-slate-300 hover:text-day-text dark:hover:text-night-text'
-              }`}
-            >
-              Doctor Registration
-            </button>
+          <div className="grid grid-cols-2 sm:grid-cols-4 p-1 rounded-2xl bg-day-bg dark:bg-night-bg/60 border border-black/10 dark:border-white/10 gap-1">
+            {[
+              { id: 'patient', label: 'Patient' },
+              { id: 'doctor', label: 'Doctor' },
+              { id: 'receptionist', label: 'Receptionist' },
+              { id: 'pharmacist', label: 'Pharmacist' }
+            ].map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setRole(item.id)}
+                className={`py-2.5 px-2 rounded-xl text-sm font-bold transition-all ${
+                  role === item.id
+                    ? 'bg-white dark:bg-night-card shadow-sm text-violet-700 dark:text-night-primary'
+                    : 'text-gray-600 dark:text-slate-300 hover:text-day-text dark:hover:text-night-text'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
           </div>
 
           {/* Name & Email */}
@@ -371,9 +379,13 @@ export default function Register() {
                 Submitting Registration...
               </>
             ) : (
-              role === 'doctor' 
-                ? 'Create Doctor Account' 
-                : 'Create Patient Account'
+              role === 'doctor'
+                ? 'Create Doctor Account'
+                : role === 'receptionist'
+                  ? 'Create Receptionist Account'
+                  : role === 'pharmacist'
+                    ? 'Create Pharmacist Account'
+                    : 'Create Patient Account'
             )}
           </button>
 

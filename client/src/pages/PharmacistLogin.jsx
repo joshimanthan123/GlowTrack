@@ -209,8 +209,14 @@ export default function PharmacistLogin() {
         )}
 
         <div className="mt-8 pt-6 border-t border-black/5 dark:border-white/5 space-y-4">
-          <p className="text-center text-xs text-gray-600 dark:text-slate-300 font-medium">
-            Pharmacist accounts are provisioned by System Administration.
+          <p className="text-center text-[15px] text-gray-600 dark:text-slate-300 font-medium">
+            New pharmacist?{' '}
+            <Link
+              to="/register?role=pharmacist"
+              className="font-bold text-emerald-700 dark:text-emerald-400 underline underline-offset-4"
+            >
+              Register as Pharmacist
+            </Link>
           </p>
           <div className="flex flex-wrap justify-center items-center gap-3 text-sm font-bold text-gray-600 dark:text-slate-300">
             <span>Switch Portal:</span>

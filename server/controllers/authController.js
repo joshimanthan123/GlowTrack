@@ -43,14 +43,14 @@ const registerUser = async (req, res) => {
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
 
-    if (['developer', 'admin', 'receptionist', 'pharmacist'].includes(role)) {
+    if (['developer', 'admin'].includes(role)) {
       return res.status(403).json({
-        message: 'Public registration for staff or administrator roles is disabled.'
+        message: 'Public registration for administrator or developer roles is disabled.'
       });
     }
 
-    // Both Patient and Doctor accounts are active immediately without approval
-    const userRole = role === 'doctor' ? 'doctor' : 'patient';
+    const ALLOWED_PUBLIC_ROLES = ['patient', 'doctor', 'receptionist', 'pharmacist'];
+    const userRole = ALLOWED_PUBLIC_ROLES.includes(role) ? role : 'patient';
     const status = 'active';
 
     // Create user
