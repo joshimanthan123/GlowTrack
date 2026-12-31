@@ -187,7 +187,7 @@ const forgotPassword = async (req, res) => {
       process.env.JWT_SECRET || 'supersecretglowtracktokenkey123!',
       { expiresIn: '30m' }
     );
-    const clientUrl = process.env.CLIENT_URL || 'http://localhost:5173';
+    const clientUrl = process.env.CLIENT_URL || process.env.RENDER_EXTERNAL_URL || 'http://localhost:5173';
     const resetUrl = `${clientUrl}/reset-password?token=${resetToken}`;
     const tpl = emailTemplates.passwordReset({
       name: user.name,

@@ -1,4 +1,4 @@
-const getClientUrl = () => process.env.CLIENT_URL || 'http://localhost:5173';
+const getClientUrl = () => process.env.CLIENT_URL || process.env.RENDER_EXTERNAL_URL || 'http://localhost:5173';
 const isLocalClientUrl = () => /localhost|127\.0\.0\.1/i.test(getClientUrl());
 
 const escapeHtml = (str = '') =>

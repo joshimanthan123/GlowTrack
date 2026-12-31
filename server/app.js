@@ -1,16 +1,75 @@
 const express = require('express');
 const cors = require('cors');
+const fs = require('fs');
 const path = require('path');
 
 const app = express();
+const clientDistPath = path.resolve(__dirname, '../client/dist');
+const clientIndexPath = path.join(clientDistPath, 'index.html');
 
-// Middleware
-app.use(cors());
+// Trust Render / reverse-proxy headers so req.protocol and req.ip are accurate
+app.set('trust proxy', 1);
+app.disable('x-powered-by');
+
+// Security headers (compatible with Google OAuth popups)
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+  next();
+});
+
+// CORS configuration (supports same-origin Render domain + configured origins)
+const allowedOrigins = new Set(
+  [
+    process.env.CLIENT_URL,
+    process.env.RENDER_EXTERNAL_URL,
+    ...(process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',').map((o) => o.trim()) : []),
+    ...(process.env.NODE_ENV !== 'production' ? ['http://localhost:5173', 'http://127.0.0.1:5173'] : [])
+  ].filter(Boolean)
+);
+
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.size === 0 || allowedOrigins.has(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error('Not allowed by CORS'));
+    },
+    credentials: true
+  })
+);
 app.use(express.json({ limit: '25mb' }));
 app.use(express.urlencoded({ limit: '25mb', extended: true }));
 
 // Serve static file uploads (fallback storage)
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+
+// Health-check endpoint (always returns JSON, even for browser requests)
+app.get('/health', (req, res) => {
+  res.status(200).json({ status: 'healthy', app: 'GlowTrack Full-Stack Clinic Portal' });
+});
+
+// Serve production frontend build from ../client/dist
+app.use(express.static(clientDistPath));
+
+// Serve React SPA for browser HTML navigations on routes shared with API prefixes
+app.use((req, res, next) => {
+  if (
+    req.method === 'GET' &&
+    req.path !== '/health' &&
+    !req.path.startsWith('/api') &&
+    !req.path.startsWith('/uploads') &&
+    req.headers.accept &&
+    req.headers.accept.includes('text/html') &&
+    fs.existsSync(clientIndexPath)
+  ) {
+    return res.sendFile(clientIndexPath);
+  }
+  return next();
+});
 
 // Register API Routes
 // Note: Mounted to align precisely with user-requested endpoints
@@ -48,9 +107,19 @@ app.use('/api/developer', require('./routes/developerRoutes'));
 const { getClinicSettings } = require('./controllers/adminController');
 app.get('/clinic-settings', protect, getClinicSettings);
 
-// Base route for status check
-app.get('/health', (req, res) => {
-  res.json({ status: 'healthy', app: 'GlowTrack Full-Stack Clinic Portal' });
+// React Router SPA fallback for any non-API GET route
+app.get('*', (req, res, next) => {
+  if (
+    req.path === '/health' ||
+    req.path.startsWith('/api') ||
+    req.path.startsWith('/uploads')
+  ) {
+    return next();
+  }
+  if (fs.existsSync(clientIndexPath)) {
+    return res.sendFile(clientIndexPath);
+  }
+  return next();
 });
 
 // Global Error Handler
