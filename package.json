@@ -2,6 +2,9 @@
   "name": "glowtrack-root",
   "version": "1.0.0",
   "description": "GlowTrack - AI-Powered Skin Care Progress Tracker",
+  "engines": {
+    "node": ">=22.0.0"
+  },
   "main": "server/server.js",
   "scripts": {
     "install:all": "npm install --prefix server && npm install --prefix client",

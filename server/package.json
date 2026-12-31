@@ -2,6 +2,9 @@
   "name": "glowtrack-server",
   "version": "1.0.0",
   "description": "GlowTrack Backend Server",
+  "engines": {
+    "node": ">=22.0.0"
+  },
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

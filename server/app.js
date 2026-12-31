@@ -125,8 +125,10 @@ app.use((err, req, res, next) => {
       severity: 'error'
     }).catch(() => {});
   }
-  res.status(err.status || 500).json({
-    message: err.message || 'An internal server error occurred'
+  const statusCode = err.name === 'MulterError' ? 400 : (err.status || 500);
+  const isProdInternalError = process.env.NODE_ENV === 'production' && statusCode >= 500;
+  res.status(statusCode).json({
+    message: isProdInternalError ? 'An internal server error occurred' : (err.message || 'An internal server error occurred')
   });
 });
 
