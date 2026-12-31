@@ -106,7 +106,7 @@ export default function DeveloperDashboard() {
               Live Ledger
             </span>
           </div>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="p-4 rounded-2xl bg-slate-50 dark:bg-night-bg/60">
               <div className="text-xs font-bold text-gray-500 uppercase">Clinic</div>
               <div className="text-xl font-black mt-1">₹{(revenue.clinicRevenue || 0).toFixed(2)}</div>

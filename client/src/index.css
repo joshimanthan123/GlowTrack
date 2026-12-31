@@ -29,8 +29,17 @@ html.dark {
 }
 
 @layer base {
+  html, body {
+    overflow-x: clip;
+    max-width: 100%;
+  }
+
   body {
     @apply font-sans text-base leading-relaxed text-day-text dark:text-night-text transition-colors duration-500 ease-in-out;
+  }
+
+  canvas {
+    max-width: 100% !important;
   }
   
   h1, h2, h3, h4, h5, h6 {
@@ -93,7 +102,7 @@ html.dark {
   }
 
   .gt-input {
-    @apply w-full px-4 py-3 rounded-xl bg-white dark:bg-night-bg/60 border border-gray-300 dark:border-white/15 text-base text-day-text dark:text-night-text placeholder:text-gray-500 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-day-primary dark:focus:ring-night-primary transition-all;
+    @apply w-full min-w-0 px-4 py-3 rounded-xl bg-white dark:bg-night-bg/60 border border-gray-300 dark:border-white/15 text-base text-day-text dark:text-night-text placeholder:text-gray-500 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-day-primary dark:focus:ring-night-primary transition-all;
   }
 }
 

@@ -45,7 +45,7 @@ const userSchema = new mongoose.Schema({
   },
   isApproved: {
     type: Boolean,
-    default: function() { return this.role !== 'doctor'; }
+    default: true
   },
   isVerified: {
     type: Boolean,
@@ -58,7 +58,7 @@ const userSchema = new mongoose.Schema({
   status: {
     type: String,
     enum: ['active', 'suspended', 'pending'],
-    default: function() { return this.role === 'doctor' ? 'pending' : 'active'; }
+    default: 'active'
   },
   age: {
     type: Number

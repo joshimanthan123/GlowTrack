@@ -61,7 +61,7 @@ export default function DoctorLogin() {
         return setError('Doctor account not found.');
       }
 
-      navigate('/', { replace: true });
+      navigate('/doctor', { replace: true });
     } catch (err) {
       setError(err.message || 'Invalid credentials');
     } finally {
@@ -78,7 +78,7 @@ export default function DoctorLogin() {
       const idToken = credentialResponse.credential;
       // Send Google token and specify 'doctor' role
       await googleLogin(idToken, 'doctor');
-      navigate('/');
+      navigate('/doctor', { replace: true });
     } catch (err) {
       // Show specific requirements errors e.g. "Doctor account not found."
       setError(err.message || 'Google Authentication failed');
@@ -88,7 +88,7 @@ export default function DoctorLogin() {
   };
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center px-4 py-12 bg-gradient-to-tr from-[#F8FAFC] via-[#F1F5F9] to-[#E2E8F0] dark:from-[#0F172A] dark:via-[#1E293B] dark:to-[#0F172A] theme-transition relative">
+    <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center px-4 py-8 sm:py-12 bg-gradient-to-tr from-[#F8FAFC] via-[#F1F5F9] to-[#E2E8F0] dark:from-[#0F172A] dark:via-[#1E293B] dark:to-[#0F172A] theme-transition relative overflow-hidden">
       
       {/* Decorative Orbs */}
       <div className="absolute top-20 left-10 w-72 h-72 bg-indigo-500/10 dark:bg-indigo-500/5 rounded-full filter blur-3xl" />
@@ -98,7 +98,7 @@ export default function DoctorLogin() {
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6 }}
-        className="w-full max-w-md p-8 sm:p-10 rounded-3xl bg-white dark:bg-night-card shadow-soft-lg border border-black/5 dark:border-white/5 relative z-10"
+        className="w-full max-w-md p-6 sm:p-10 rounded-3xl bg-white dark:bg-night-card shadow-soft-lg border border-black/5 dark:border-white/5 relative z-10"
       >
         {/* Brand Header */}
         <div className="flex flex-col items-center text-center mb-8">

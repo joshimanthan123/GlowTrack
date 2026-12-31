@@ -26,16 +26,16 @@ export default function LandingPage() {
         </div>
 
         {/* Buttons */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           <Link 
             to="/login"
-            className="px-4 py-2.5 rounded-xl border border-gray-300 dark:border-white/15 hover:bg-black/5 dark:hover:bg-white/5 text-[15px] font-bold text-day-text dark:text-night-text transition-all"
+            className="px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl border border-gray-300 dark:border-white/15 hover:bg-black/5 dark:hover:bg-white/5 text-sm sm:text-[15px] font-bold text-day-text dark:text-night-text transition-all whitespace-nowrap"
           >
             Sign In
           </Link>
           <Link 
             to="/register"
-            className="px-4 py-2.5 rounded-xl bg-day-hover hover:bg-violet-700 dark:bg-night-primary dark:hover:bg-night-hover text-white dark:text-slate-900 text-[15px] font-bold shadow-md transition-all flex items-center gap-1.5"
+            className="px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl bg-day-hover hover:bg-violet-700 dark:bg-night-primary dark:hover:bg-night-hover text-white dark:text-slate-900 text-sm sm:text-[15px] font-bold shadow-md transition-all flex items-center gap-1 sm:gap-1.5 whitespace-nowrap"
           >
             Register <ArrowRight className="w-4 h-4" />
           </Link>

@@ -67,6 +67,26 @@ const getHomePathForRole = (role) => {
   return '/';
 };
 
+// Redirect already-authenticated users away from public auth pages to their dashboard
+const PublicAuthRoute = ({ children }) => {
+  const { user, loading } = useAuth();
+  const token = localStorage.getItem('glowtrack_token');
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-day-bg dark:bg-night-bg">
+        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-day-primary dark:border-night-primary" />
+      </div>
+    );
+  }
+
+  if (token && user?.role) {
+    return <Navigate to={getHomePathForRole(user.role)} replace />;
+  }
+
+  return children;
+};
+
 // Protected Route wrapper component
 const ProtectedRoute = ({ children, allowedRoles }) => {
   const { user, loading } = useAuth();
@@ -111,13 +131,13 @@ const DashboardRouter = () => {
     return <Navigate to="/developer" replace />;
   }
   if (user.role === 'doctor') {
-    return <DoctorDashboard />;
+    return <Navigate to="/doctor" replace />;
   }
   if (user.role === 'receptionist') {
     return <Navigate to="/receptionist" replace />;
   }
   if (user.role === 'pharmacist') {
-    return <PharmacyPortal view="overview" />;
+    return <Navigate to="/pharmacy/dashboard" replace />;
   }
   return <Dashboard />; // Patient
 };
@@ -211,14 +231,16 @@ function AppContent() {
         >
         <Routes>
             {/* Public Auth Routes */}
-            <Route path="/login" element={<PatientLogin />} />
-            <Route path="/doctor/login" element={<DoctorLogin />} />
-            <Route path="/receptionist/login" element={<ReceptionistLogin />} />
-            <Route path="/pharmacy/login" element={<PharmacistLogin />} />
-            <Route path="/register" element={<Register />} />
+            <Route path="/login" element={<PublicAuthRoute><PatientLogin /></PublicAuthRoute>} />
+            <Route path="/doctor/login" element={<PublicAuthRoute><DoctorLogin /></PublicAuthRoute>} />
+            <Route path="/receptionist/login" element={<PublicAuthRoute><ReceptionistLogin /></PublicAuthRoute>} />
+            <Route path="/pharmacy/login" element={<PublicAuthRoute><PharmacistLogin /></PublicAuthRoute>} />
+            <Route path="/register" element={<PublicAuthRoute><Register /></PublicAuthRoute>} />
 
-            {/* Private Developer Auth Route */}
-            <Route path="/developer-access" element={<DeveloperLogin />} />
+            {/* Private Developer / Admin Auth Route */}
+            <Route path="/developer-access" element={<PublicAuthRoute><DeveloperLogin /></PublicAuthRoute>} />
+            <Route path="/admin/login" element={<Navigate to="/developer-access" replace />} />
+            <Route path="/admin" element={<Navigate to="/developer" replace />} />
 
             {/* Dashboard or Landing Page Selector */}
             <Route path="/" element={<RootRouter />} />

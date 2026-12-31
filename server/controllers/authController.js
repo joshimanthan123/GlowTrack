@@ -32,8 +32,9 @@ const registerUser = async (req, res) => {
       return res.status(400).json({ message: 'Please add all required fields' });
     }
 
-    // Check if user exists
-    const userExists = await User.findOne({ email });
+    // Check if user exists (normalize email)
+    const normalizedEmail = String(email).trim().toLowerCase();
+    const userExists = await User.findOne({ email: normalizedEmail });
     if (userExists) {
       return res.status(400).json({ message: 'User already exists' });
     }
@@ -44,22 +45,23 @@ const registerUser = async (req, res) => {
 
     if (['developer', 'admin', 'receptionist', 'pharmacist'].includes(role)) {
       return res.status(403).json({
-        message: 'Public registration for staff or developer roles is disabled.'
+        message: 'Public registration for staff or administrator roles is disabled.'
       });
     }
 
-    // Determine status (Doctors require approval)
+    // Both Patient and Doctor accounts are active immediately without approval
     const userRole = role === 'doctor' ? 'doctor' : 'patient';
-    const status = userRole === 'doctor' ? 'pending' : 'active';
+    const status = 'active';
 
     // Create user
     const user = await User.create({
       name,
-      email,
+      email: normalizedEmail,
       password: hashedPassword,
       mobileNumber: mobileNumber || '',
       role: userRole,
       status,
+      isApproved: true,
       age: age ? Number(age) : undefined,
       gender,
       skinType: skinType || 'Normal',
@@ -115,24 +117,33 @@ const loginUser = async (req, res) => {
       return res.status(400).json({ message: 'Please add email and password' });
     }
 
-    // Check for user email
-    const user = await User.findOne({ email });
+    // Check for user email (case-insensitive via lowercase schema)
+    const normalizedEmail = String(email).trim().toLowerCase();
+    const user = await User.findOne({ email: normalizedEmail });
     if (!user) {
       return res.status(401).json({ message: 'Invalid credentials' });
     }
 
-    // Check if account is suspended or pending
+    // Check if account is suspended
     if (user.status === 'suspended') {
       return res.status(403).json({ message: 'Your account has been suspended. Please contact administration.' });
     }
-    if (user.status === 'pending') {
-      return res.status(403).json({ message: 'Your account is pending verification. Please wait for clinic approval.' });
+
+    if (!user.password) {
+      return res.status(401).json({ message: 'This account uses Google Sign-In. Please continue with Google.' });
     }
 
     // Verify password
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
       return res.status(401).json({ message: 'Invalid credentials' });
+    }
+
+    // Auto-activate any legacy pending accounts (approval requirement removed)
+    if (user.status === 'pending' || user.isApproved === false) {
+      user.status = 'active';
+      user.isApproved = true;
+      await user.save();
     }
 
     if (user.role === 'developer') {
@@ -302,105 +313,16 @@ const updateUserProfile = async (req, res) => {
   }
 };
 
-// @desc    Register or Login with Google Identity
+// @desc    Legacy Google Auth endpoint - requires verified Google ID token
 // @route   POST /google-auth
 // @access  Public
 const googleAuth = async (req, res) => {
-  try {
-    const { name, email, googleId, role, mobileNumber, skinType, specialization, licenseNumber } = req.body;
-
-    if (!email || !googleId) {
-      return res.status(400).json({ message: 'Google Auth requires email and googleId' });
-    }
-
-    // Find if user already exists
-    let user = await User.findOne({ email });
-
-    if (user) {
-      // If user exists, check status
-      if (user.status === 'suspended') {
-        return res.status(403).json({ message: 'Your account has been suspended. Please contact administration.' });
-      }
-      if (user.status === 'pending') {
-        return res.status(403).json({ message: 'Your account is pending verification. Please wait for Admin approval.' });
-      }
-
-      // If googleId is not linked, link it now
-      if (!user.googleId) {
-        user.googleId = googleId;
-        await user.save();
-      }
-
-      return res.json({
-        _id: user.id,
-        name: user.name,
-        email: user.email,
-        mobileNumber: user.mobileNumber,
-        role: user.role,
-        status: user.status,
-        skinType: user.skinType,
-        walletBalance: user.walletBalance,
-        token: generateToken(user.id)
-      });
-    }
-
-    // User does not exist, so register them! (Only patient or doctor allowed publicly)
-    const userRole = role === 'doctor' ? 'doctor' : 'patient';
-    const status = userRole === 'doctor' ? 'pending' : 'active';
-
-    // Generate a secure random password for Google-authenticated users
-    const randomPassword = Math.random().toString(36).slice(-10) + 'A1!';
-    const salt = await bcrypt.genSalt(10);
-    const hashedPassword = await bcrypt.hash(randomPassword, salt);
-
-    // Create user
-    user = await User.create({
-      name: name || email.split('@')[0],
-      email,
-      password: hashedPassword,
-      mobileNumber: mobileNumber || '',
-      role: userRole,
-      status,
-      googleId,
-      skinType: skinType || 'Normal',
-      skinGoals: [],
-      skinConcerns: userRole === 'doctor' ? [specialization || 'Dermatologist'] : [],
-      allergies: userRole === 'doctor' ? [licenseNumber || 'LIC-GOOGLE-TEMP'] : []
-    });
-
-    if (user) {
-      if (user.email) {
-        const tpl = emailTemplates.welcomePatient({ patientName: user.name, email: user.email });
-        sendEmail({
-          to: user.email,
-          subject: tpl.subject,
-          html: tpl.html,
-          text: tpl.text,
-          template: tpl.template,
-          eventKey: `welcome_${user._id}`,
-          metadata: { userId: user._id.toString(), role: user.role }
-        }).catch((err) => console.error('Welcome email error:', err.message));
-      }
-
-      res.status(201).json({
-        _id: user.id,
-        name: user.name,
-        email: user.email,
-        mobileNumber: user.mobileNumber,
-        role: user.role,
-        status: user.status,
-        skinType: user.skinType,
-        walletBalance: user.walletBalance,
-        token: generateToken(user.id)
-      });
-    } else {
-      res.status(400).json({ message: 'Invalid user data during Google Auth' });
-    }
-
-  } catch (error) {
-    console.error('Google Auth Error:', error.message);
-    res.status(500).json({ message: 'Server error during Google Authentication' });
+  if (req.body && req.body.idToken) {
+    return googleLogin(req, res);
   }
+  return res.status(400).json({
+    message: 'Verified Google ID Token (idToken) is required for Google authentication.'
+  });
 };
 
 // @desc    Get active doctors list for patients
@@ -408,7 +330,7 @@ const googleAuth = async (req, res) => {
 // @access  Private (Authenticated)
 const getActiveDoctors = async (req, res) => {
   try {
-    const doctors = await User.find({ role: 'doctor', status: 'active' })
+    const doctors = await User.find({ role: 'doctor', status: { $ne: 'suspended' } })
       .select('name email mobileNumber skinConcerns allergies status');
     res.json(doctors);
   } catch (error) {
@@ -482,12 +404,12 @@ const registerWalkInPatient = async (req, res) => {
 };
 
 
-// @desc    Register or Login with Verified Google ID Token
+// @desc    Register or Login with Verified Google ID Token for all 5 roles
 // @route   POST /google-login
 // @access  Public
 const googleLogin = async (req, res) => {
   try {
-    const { idToken, role: targetRole = 'patient' } = req.body;
+    const { idToken, role: rawTargetRole } = req.body;
 
     if (!idToken) {
       return res.status(400).json({ message: 'Google ID Token is required' });
@@ -495,55 +417,54 @@ const googleLogin = async (req, res) => {
 
     // Verify token with Google's API
     const payload = await verifyGoogleToken(idToken);
-    if (!payload) {
+    if (!payload || !payload.email) {
       return res.status(400).json({ message: 'Invalid ID Token payload' });
     }
 
-    const { sub: googleId, email, name, picture, email_verified } = payload;
+    const { sub: googleId, name, picture, email_verified } = payload;
+    const normalizedEmail = String(payload.email).trim().toLowerCase();
 
-    // Search for existing user
-    let user = await User.findOne({ email });
+    if (email_verified === false) {
+      return res.status(403).json({ message: 'Google account email must be verified.' });
+    }
+
+    // Normalize optional portal hint ('admin' maps to 'developer' in this codebase)
+    const normalizedTargetRole = rawTargetRole
+      ? (String(rawTargetRole).trim().toLowerCase() === 'admin' ? 'developer' : String(rawTargetRole).trim().toLowerCase())
+      : null;
+
+    const ALLOWED_ROLES = ['patient', 'doctor', 'receptionist', 'pharmacist', 'developer'];
+    if (normalizedTargetRole && !ALLOWED_ROLES.includes(normalizedTargetRole)) {
+      return res.status(400).json({ message: 'Invalid portal role specified.' });
+    }
+
+    // Search for existing user by verified Google email
+    const user = await User.findOne({ email: normalizedEmail });
 
     if (user) {
-      // Existing User Logic
-      
-      // If user exists, enforce targeted role validations
-      if (targetRole === 'patient' && user.role !== 'patient') {
-        return res.status(403).json({ message: 'This email is registered as clinic staff. Please use the Doctor or Receptionist login portal.' });
+      // Never allow changing role via Google login; validate portal match if portal specified
+      if (normalizedTargetRole && user.role !== normalizedTargetRole) {
+        const portalLabels = {
+          patient: 'Patient Portal (/login)',
+          doctor: 'Doctor Hub (/doctor/login)',
+          receptionist: 'Receptionist Login (/receptionist/login)',
+          pharmacist: 'Pharmacy Portal (/pharmacy/login)',
+          developer: 'Developer/Admin Console (/developer-access)'
+        };
+        return res.status(403).json({
+          message: `This email is registered as ${user.role}. Please sign in through the ${portalLabels[user.role] || 'appropriate portal'}.`
+        });
       }
 
-      if (targetRole === 'doctor' && user.role !== 'doctor') {
-        return res.status(404).json({ message: 'Doctor account not found.' });
-      }
-
-      if (targetRole === 'receptionist' && user.role !== 'receptionist') {
-        return res.status(403).json({ message: 'Access Denied.' });
-      }
-
-      if (targetRole === 'developer') {
-        return res.status(403).json({ message: 'Access Denied.' });
-      }
-
-      if (targetRole === 'pharmacist' && user.role !== 'pharmacist') {
-        return res.status(403).json({ message: 'Access Denied: Pharmacist account required.' });
-      }
-
-      // Check status checks
       if (user.status === 'suspended') {
         return res.status(403).json({ message: 'Your account has been suspended. Please contact administration.' });
       }
 
-      if (user.role === 'doctor') {
-        // Double check approval
-        if (!user.isApproved || user.status === 'pending') {
-          return res.status(403).json({ message: 'Your account is awaiting admin approval.' });
-        }
-      }
-
-      // Update provider to google if it was local, link googleId if missing
+      // Link Google identity & auto-activate any legacy pending accounts (approval removed)
       let needsSave = false;
-      if (user.provider !== 'google') {
-        user.provider = 'google';
+      if (user.status === 'pending' || user.isApproved === false) {
+        user.status = 'active';
+        user.isApproved = true;
         needsSave = true;
       }
       if (!user.googleId) {
@@ -562,6 +483,18 @@ const googleLogin = async (req, res) => {
         await user.save();
       }
 
+      if (user.role === 'developer') {
+        await recordAuditLog({
+          req,
+          actor: user,
+          action: 'DEVELOPER_GOOGLE_LOGIN',
+          targetType: 'Auth',
+          targetId: user._id.toString(),
+          details: 'Developer authenticated via Google Sign-In.',
+          severity: 'info'
+        });
+      }
+
       return res.json({
         _id: user.id,
         name: user.name,
@@ -569,61 +502,78 @@ const googleLogin = async (req, res) => {
         mobileNumber: user.mobileNumber || '',
         role: user.role,
         status: user.status,
+        mustChangePassword: Boolean(user.mustChangePassword),
         provider: user.provider,
-        profileImage: user.profileImage,
-        isApproved: user.isApproved,
+        profileImage: user.profileImage || '',
+        isApproved: true,
         isVerified: user.isVerified,
+        skinType: user.skinType,
+        skinGoals: user.skinGoals,
         walletBalance: user.walletBalance,
         token: generateToken(user.id)
       });
+    }
 
-    } else {
-      // User does not exist in collection
-      if (targetRole === 'doctor') {
-        return res.status(404).json({ message: 'Doctor account not found.' });
-      }
-
-      if (targetRole === 'receptionist' || targetRole === 'developer') {
-        return res.status(403).json({ message: 'Access Denied.' });
-      }
-
-      if (targetRole === 'pharmacist') {
-        return res.status(403).json({ message: 'Access Denied: Pharmacist account not found. Please contact System Administration.' });
-      }
-
-      // Automatically create Patient account
-      // Create user with nullable password
-      const newPatient = await User.create({
-        name: name || email.split('@')[0],
-        email,
-        googleId,
-        provider: 'google',
-        role: 'patient',
-        profileImage: picture || '',
-        isApproved: true,
-        isVerified: email_verified || true,
-        status: 'active'
-      });
-
-      return res.status(201).json({
-        _id: newPatient.id,
-        name: newPatient.name,
-        email: newPatient.email,
-        mobileNumber: '',
-        role: newPatient.role,
-        status: newPatient.status,
-        provider: newPatient.provider,
-        profileImage: newPatient.profileImage,
-        isApproved: newPatient.isApproved,
-        isVerified: newPatient.isVerified,
-        walletBalance: newPatient.walletBalance,
-        token: generateToken(newPatient.id)
+    // No existing account in MongoDB
+    // Never auto-create privileged or staff accounts (doctor, receptionist, pharmacist, developer/admin)
+    if (normalizedTargetRole && normalizedTargetRole !== 'patient') {
+      const roleErrorMessages = {
+        doctor: 'Doctor account not found. Please register as a Doctor first.',
+        receptionist: 'No authorized Receptionist account found for this email. Please contact administration.',
+        pharmacist: 'No authorized Pharmacist account found for this email. Please contact administration.',
+        developer: 'No authorized Admin/Developer account found for this email.'
+      };
+      return res.status(404).json({
+        message: roleErrorMessages[normalizedTargetRole] || 'Authorized account not found.'
       });
     }
 
+    // Automatically create Patient account only
+    const newPatient = await User.create({
+      name: name || normalizedEmail.split('@')[0],
+      email: normalizedEmail,
+      googleId,
+      provider: 'google',
+      role: 'patient',
+      profileImage: picture || '',
+      isApproved: true,
+      isVerified: Boolean(email_verified),
+      status: 'active'
+    });
+
+    if (newPatient.email) {
+      const tpl = emailTemplates.welcomePatient({ patientName: newPatient.name, email: newPatient.email });
+      sendEmail({
+        to: newPatient.email,
+        subject: tpl.subject,
+        html: tpl.html,
+        text: tpl.text,
+        template: tpl.template,
+        eventKey: `welcome_${newPatient._id}`,
+        metadata: { userId: newPatient._id.toString(), role: newPatient.role }
+      }).catch((err) => console.error('Welcome email error:', err.message));
+    }
+
+    return res.status(201).json({
+      _id: newPatient.id,
+      name: newPatient.name,
+      email: newPatient.email,
+      mobileNumber: '',
+      role: newPatient.role,
+      status: newPatient.status,
+      mustChangePassword: false,
+      provider: newPatient.provider,
+      profileImage: newPatient.profileImage,
+      isApproved: true,
+      isVerified: newPatient.isVerified,
+      skinType: newPatient.skinType,
+      skinGoals: newPatient.skinGoals,
+      walletBalance: newPatient.walletBalance,
+      token: generateToken(newPatient.id)
+    });
   } catch (error) {
     console.error('Google login error:', error.message);
-    return res.status(500).json({ message: error.message || 'Server error during Google Authentication' });
+    return res.status(401).json({ message: error.message || 'Google authentication failed' });
   }
 };
 

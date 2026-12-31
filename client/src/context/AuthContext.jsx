@@ -112,7 +112,7 @@ export const AuthProvider = ({ children }) => {
     setLoading(true);
     try {
       const data = await authService.register(userData);
-      if (data.token && data.status !== 'pending') {
+      if (data.token) {
         setUser(data);
       }
       return data;

@@ -60,8 +60,7 @@ export const authService = {
       body: JSON.stringify(userData)
     });
     const data = await handleResponse(res);
-    // Don't auto-login if account is pending (like Doctors)
-    if (data.token && data.status !== 'pending') {
+    if (data.token) {
       localStorage.setItem('glowtrack_token', data.token);
       localStorage.setItem('glowtrack_user', JSON.stringify(data));
     }
@@ -89,7 +88,7 @@ export const authService = {
       body: JSON.stringify(googleData)
     });
     const data = await handleResponse(res);
-    if (data.token && data.status !== 'pending') {
+    if (data.token) {
       localStorage.setItem('glowtrack_token', data.token);
       localStorage.setItem('glowtrack_user', JSON.stringify(data));
     }

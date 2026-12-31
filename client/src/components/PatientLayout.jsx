@@ -392,7 +392,7 @@ export const PatientLayout = ({ children }) => {
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Utility Header */}
-        <header className="sticky top-0 z-20 h-16 bg-white/90 dark:bg-night-card/90 backdrop-blur-md border-b border-slate-200 dark:border-white/10 px-4 sm:px-6 flex items-center justify-between gap-3">
+        <header className="sticky top-0 z-20 h-16 bg-white/90 dark:bg-night-card/90 backdrop-blur-md border-b border-slate-200 dark:border-white/10 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-3">
           <div className="flex items-center gap-2.5 md:hidden">
             <Link to="/" className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-blue-600 to-emerald-500 flex items-center justify-center shadow-sm">
@@ -424,7 +424,7 @@ export const PatientLayout = ({ children }) => {
               </button>
 
               {showNotifs && (
-                <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl bg-white dark:bg-night-card border border-slate-200 dark:border-white/10 shadow-2xl z-50 overflow-hidden">
+                <div className="fixed sm:absolute left-3 right-3 sm:left-auto sm:right-0 top-16 sm:top-auto sm:mt-2 sm:w-96 rounded-2xl bg-white dark:bg-night-card border border-slate-200 dark:border-white/10 shadow-2xl z-50 overflow-hidden">
                   <div className="px-4 py-3 border-b border-slate-100 dark:border-white/10 flex items-center justify-between bg-slate-50 dark:bg-slate-800/60">
                     <span className="text-sm font-bold text-gray-900 dark:text-white">
                       Notifications {unreadCount > 0 ? `(${unreadCount} unread)` : ''}

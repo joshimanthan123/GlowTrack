@@ -188,7 +188,7 @@ const getBookedSlots = async (req, res) => {
       return res.status(400).json({ message: 'doctorId and date are required' });
     }
 
-    const doctor = await User.findOne({ _id: doctorId, role: 'doctor', status: 'active' }).select(
+    const doctor = await User.findOne({ _id: doctorId, role: 'doctor', status: { $ne: 'suspended' } }).select(
       'name consultationFee availableDays availableSlots isAcceptingBookings'
     );
     if (!doctor) {
@@ -243,7 +243,7 @@ const bookAppointment = async (req, res) => {
       return res.status(400).json({ message: 'Doctor, date, time slot, and consultation reason are required' });
     }
 
-    const doctor = await User.findOne({ _id: doctorId, role: 'doctor', status: 'active' });
+    const doctor = await User.findOne({ _id: doctorId, role: 'doctor', status: { $ne: 'suspended' } });
     if (!doctor) {
       return res.status(404).json({ message: 'Selected doctor not found or not active' });
     }
@@ -1368,7 +1368,7 @@ const getAdminAppointmentsAndPayments = async (req, res) => {
       .populate('collectedBy', 'name')
       .sort({ createdAt: -1 });
 
-    const doctors = await User.find({ role: 'doctor', status: 'active' }).select('name email');
+    const doctors = await User.find({ role: 'doctor', status: { $ne: 'suspended' } }).select('name email');
 
     const todayStr = new Date().toISOString().split('T')[0];
     let totalOnlineRevenue = 0;

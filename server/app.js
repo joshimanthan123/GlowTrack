@@ -60,6 +60,21 @@ app.get('/health', (req, res) => {
 // Serve production frontend build from ../client/dist
 app.use(express.static(clientDistPath));
 
+// Serve SPA index.html for browser page navigations/refreshes on routes that share prefixes with APIs
+app.use((req, res, next) => {
+  if (
+    req.method === 'GET' &&
+    req.path !== '/health' &&
+    !req.path.startsWith('/api') &&
+    !req.path.startsWith('/uploads') &&
+    (req.headers['sec-fetch-mode'] === 'navigate' || (req.headers.accept || '').includes('text/html')) &&
+    fs.existsSync(clientIndexPath)
+  ) {
+    return res.sendFile(clientIndexPath);
+  }
+  return next();
+});
+
 // Register API Routes
 // Note: Mounted to align precisely with user-requested endpoints
 app.use('/', require('./routes/authRoutes'));             // POST /register, POST /login, GET /profile, POST /google-login

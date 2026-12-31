@@ -83,7 +83,7 @@ export default function ReceptionistLogin() {
   };
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center px-4 py-12 bg-gradient-to-tr from-[#FFF5F5] via-[#FAFAFA] to-[#F1F5F9] dark:from-[#1E1B1B] dark:via-[#0F172A] dark:to-[#1E293B] theme-transition relative">
+    <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center px-4 py-8 sm:py-12 bg-gradient-to-tr from-[#FFF5F5] via-[#FAFAFA] to-[#F1F5F9] dark:from-[#1E1B1B] dark:via-[#0F172A] dark:to-[#1E293B] theme-transition relative overflow-hidden">
       <div className="absolute top-20 left-10 w-72 h-72 bg-rose-500/10 dark:bg-rose-500/5 rounded-full filter blur-3xl" />
       <div className="absolute bottom-20 right-10 w-80 h-80 bg-slate-500/10 dark:bg-slate-500/5 rounded-full filter blur-3xl" />
 
@@ -91,7 +91,7 @@ export default function ReceptionistLogin() {
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6 }}
-        className="w-full max-w-md p-8 sm:p-10 rounded-3xl bg-white dark:bg-night-card shadow-soft-lg border border-black/5 dark:border-white/5 relative z-10"
+        className="w-full max-w-md p-6 sm:p-10 rounded-3xl bg-white dark:bg-night-card shadow-soft-lg border border-black/5 dark:border-white/5 relative z-10"
       >
         <div className="flex flex-col items-center text-center mb-8">
           <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-rose-500 to-rose-400 dark:from-rose-600 dark:to-rose-400 flex items-center justify-center shadow-md mb-4">

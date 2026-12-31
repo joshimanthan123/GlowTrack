@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import { GoogleLogin } from '@react-oauth/google';
 import { useAuth } from '../context/AuthContext';
 import { authService } from '../services/api';
 import { Mail, Lock, Eye, EyeOff, Loader2, Terminal, AlertCircle, CheckCircle, Shield } from 'lucide-react';
@@ -13,7 +14,7 @@ export default function DeveloperLogin() {
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const { user, login, setUser } = useAuth();
+  const { user, login, googleLogin, setUser } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -50,6 +51,20 @@ export default function DeveloperLogin() {
       navigate('/developer', { replace: true });
     } catch (err) {
       setError(err.message || 'Invalid credentials');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const onGoogleSuccess = async (credentialResponse) => {
+    setLoading(true);
+    setError('');
+    setSuccess('');
+    try {
+      await googleLogin(credentialResponse.credential, 'developer');
+      navigate('/developer', { replace: true });
+    } catch (err) {
+      setError(err.message || 'Google Authentication failed');
     } finally {
       setLoading(false);
     }
@@ -153,6 +168,32 @@ export default function DeveloperLogin() {
               'Access Developer Console'
             )}
           </button>
+
+          <div className="relative flex items-center justify-center my-4">
+            <div className="absolute inset-0 flex items-center">
+              <div className="w-full border-t border-slate-700/80" />
+            </div>
+            <span className="relative px-3 bg-slate-900 text-xs uppercase font-bold text-slate-400">
+              Or continue with
+            </span>
+          </div>
+
+          {import.meta.env.VITE_GOOGLE_CLIENT_ID && import.meta.env.VITE_GOOGLE_CLIENT_ID !== 'your_google_client_id_here' ? (
+            <div className="w-full flex justify-center GoogleLoginWrapper">
+              <GoogleLogin
+                onSuccess={onGoogleSuccess}
+                onError={() => setError('Google Sign In failed.')}
+                theme="filled_blue"
+                shape="pill"
+                size="large"
+                width="100%"
+              />
+            </div>
+          ) : (
+            <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs font-semibold text-center">
+              Google Sign-In is disabled: set VITE_GOOGLE_CLIENT_ID in client/.env
+            </div>
+          )}
         </form>
       </motion.div>
     </div>
