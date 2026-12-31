@@ -49,27 +49,16 @@ app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // Health-check endpoint (always returns JSON, even for browser requests)
 app.get('/health', (req, res) => {
-  res.status(200).json({ status: 'healthy', app: 'GlowTrack Full-Stack Clinic Portal' });
+  const databaseReady = require('mongoose').connection.readyState === 1;
+  res.status(databaseReady ? 200 : 503).json({
+    status: databaseReady ? 'healthy' : 'unavailable',
+    database: databaseReady ? 'connected' : 'disconnected',
+    app: 'GlowTrack Full-Stack Clinic Portal'
+  });
 });
 
 // Serve production frontend build from ../client/dist
 app.use(express.static(clientDistPath));
-
-// Serve React SPA for browser HTML navigations on routes shared with API prefixes
-app.use((req, res, next) => {
-  if (
-    req.method === 'GET' &&
-    req.path !== '/health' &&
-    !req.path.startsWith('/api') &&
-    !req.path.startsWith('/uploads') &&
-    req.headers.accept &&
-    req.headers.accept.includes('text/html') &&
-    fs.existsSync(clientIndexPath)
-  ) {
-    return res.sendFile(clientIndexPath);
-  }
-  return next();
-});
 
 // Register API Routes
 // Note: Mounted to align precisely with user-requested endpoints
