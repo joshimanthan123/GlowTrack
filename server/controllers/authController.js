@@ -415,6 +415,12 @@ const googleLogin = async (req, res) => {
       return res.status(400).json({ message: 'Google ID Token is required' });
     }
 
+    if (rawTargetRole && String(rawTargetRole).trim().toLowerCase() !== 'patient') {
+      return res.status(403).json({
+        message: 'Google Sign-In is only available for Patient accounts. Please sign in with your email and password.'
+      });
+    }
+
     // Verify token with Google's API
     const payload = await verifyGoogleToken(idToken);
     if (!payload || !payload.email) {
@@ -428,31 +434,13 @@ const googleLogin = async (req, res) => {
       return res.status(403).json({ message: 'Google account email must be verified.' });
     }
 
-    // Normalize optional portal hint ('admin' maps to 'developer' in this codebase)
-    const normalizedTargetRole = rawTargetRole
-      ? (String(rawTargetRole).trim().toLowerCase() === 'admin' ? 'developer' : String(rawTargetRole).trim().toLowerCase())
-      : null;
-
-    const ALLOWED_ROLES = ['patient', 'doctor', 'receptionist', 'pharmacist', 'developer'];
-    if (normalizedTargetRole && !ALLOWED_ROLES.includes(normalizedTargetRole)) {
-      return res.status(400).json({ message: 'Invalid portal role specified.' });
-    }
-
     // Search for existing user by verified Google email
     const user = await User.findOne({ email: normalizedEmail });
 
     if (user) {
-      // Never allow changing role via Google login; validate portal match if portal specified
-      if (normalizedTargetRole && user.role !== normalizedTargetRole) {
-        const portalLabels = {
-          patient: 'Patient Portal (/login)',
-          doctor: 'Doctor Hub (/doctor/login)',
-          receptionist: 'Receptionist Login (/receptionist/login)',
-          pharmacist: 'Pharmacy Portal (/pharmacy/login)',
-          developer: 'Developer/Admin Console (/developer-access)'
-        };
+      if (user.role !== 'patient') {
         return res.status(403).json({
-          message: `This email is registered as ${user.role}. Please sign in through the ${portalLabels[user.role] || 'appropriate portal'}.`
+          message: 'Google Sign-In is only available for Patient accounts. Please sign in with your email and password.'
         });
       }
 
@@ -460,7 +448,7 @@ const googleLogin = async (req, res) => {
         return res.status(403).json({ message: 'Your account has been suspended. Please contact administration.' });
       }
 
-      // Link Google identity & auto-activate any legacy pending accounts (approval removed)
+      // Link Google identity & normalize legacy pending status if any
       let needsSave = false;
       if (user.status === 'pending' || user.isApproved === false) {
         user.status = 'active';
@@ -483,18 +471,6 @@ const googleLogin = async (req, res) => {
         await user.save();
       }
 
-      if (user.role === 'developer') {
-        await recordAuditLog({
-          req,
-          actor: user,
-          action: 'DEVELOPER_GOOGLE_LOGIN',
-          targetType: 'Auth',
-          targetId: user._id.toString(),
-          details: 'Developer authenticated via Google Sign-In.',
-          severity: 'info'
-        });
-      }
-
       return res.json({
         _id: user.id,
         name: user.name,
@@ -511,20 +487,6 @@ const googleLogin = async (req, res) => {
         skinGoals: user.skinGoals,
         walletBalance: user.walletBalance,
         token: generateToken(user.id)
-      });
-    }
-
-    // No existing account in MongoDB
-    // Never auto-create privileged or staff accounts (doctor, receptionist, pharmacist, developer/admin)
-    if (normalizedTargetRole && normalizedTargetRole !== 'patient') {
-      const roleErrorMessages = {
-        doctor: 'Doctor account not found. Please register as a Doctor first.',
-        receptionist: 'No authorized Receptionist account found for this email. Please contact administration.',
-        pharmacist: 'No authorized Pharmacist account found for this email. Please contact administration.',
-        developer: 'No authorized Admin/Developer account found for this email.'
-      };
-      return res.status(404).json({
-        message: roleErrorMessages[normalizedTargetRole] || 'Authorized account not found.'
       });
     }
 

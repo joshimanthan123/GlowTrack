@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { GoogleLogin } from '@react-oauth/google';
 import { useAuth } from '../context/AuthContext';
@@ -17,12 +17,15 @@ const goalOptions = [
 ];
 
 export default function Register() {
+  const [searchParams] = useSearchParams();
+  const initialRole = searchParams.get('role') === 'doctor' ? 'doctor' : 'patient';
+
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [mobileNumber, setMobileNumber] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [role, setRole] = useState('patient'); // patient, doctor, admin
+  const [role, setRole] = useState(initialRole); // patient, doctor
   
   // Patient Fields
   const [skinType, setSkinType] = useState('Normal');
@@ -45,7 +48,7 @@ export default function Register() {
     setError('');
     setSuccess('');
     try {
-      const data = await googleLogin(credentialResponse.credential, role);
+      const data = await googleLogin(credentialResponse.credential, 'patient');
       navigate(data.role === 'doctor' ? '/doctor' : '/', { replace: true });
     } catch (err) {
       setError(err.message || 'Google Sign Up failed');
@@ -374,32 +377,36 @@ export default function Register() {
             )}
           </button>
 
-          {/* Divider */}
-          <div className="relative flex items-center justify-center my-4">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-black/5 dark:border-white/5" />
-            </div>
-            <span className="relative px-3 bg-white dark:bg-night-card text-xs uppercase font-bold text-gray-600 dark:text-slate-300">
-              Or continue with
-            </span>
-          </div>
+          {role === 'patient' && (
+            <>
+              {/* Divider */}
+              <div className="relative flex items-center justify-center my-4">
+                <div className="absolute inset-0 flex items-center">
+                  <div className="w-full border-t border-black/5 dark:border-white/5" />
+                </div>
+                <span className="relative px-3 bg-white dark:bg-night-card text-xs uppercase font-bold text-gray-600 dark:text-slate-300">
+                  Or continue with
+                </span>
+              </div>
 
-          {/* Google Button */}
-          {import.meta.env.VITE_GOOGLE_CLIENT_ID && import.meta.env.VITE_GOOGLE_CLIENT_ID !== 'your_google_client_id_here' ? (
-            <div className="w-full flex justify-center GoogleLoginWrapper">
-              <GoogleLogin
-                onSuccess={onGoogleSuccess}
-                onError={() => setError('Google Sign Up failed. Please try again.')}
-                theme={resolvedTheme === 'dark' ? 'filled_blue' : 'outline'}
-                shape="pill"
-                size="large"
-                width="100%"
-              />
-            </div>
-          ) : (
-            <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-800 dark:text-amber-300 text-sm font-semibold text-center leading-relaxed">
-              Google Sign-In is currently disabled: Please set a valid VITE_GOOGLE_CLIENT_ID in client/.env
-            </div>
+              {/* Google Button (Patients only) */}
+              {import.meta.env.VITE_GOOGLE_CLIENT_ID && import.meta.env.VITE_GOOGLE_CLIENT_ID !== 'your_google_client_id_here' ? (
+                <div className="w-full flex justify-center GoogleLoginWrapper">
+                  <GoogleLogin
+                    onSuccess={onGoogleSuccess}
+                    onError={() => setError('Google Sign Up failed. Please try again.')}
+                    theme={resolvedTheme === 'dark' ? 'filled_blue' : 'outline'}
+                    shape="pill"
+                    size="large"
+                    width="300"
+                  />
+                </div>
+              ) : (
+                <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-800 dark:text-amber-300 text-sm font-semibold text-center leading-relaxed">
+                  Google Sign-In is currently disabled: Please set a valid VITE_GOOGLE_CLIENT_ID in client/.env
+                </div>
+              )}
+            </>
           )}
         </form>
 

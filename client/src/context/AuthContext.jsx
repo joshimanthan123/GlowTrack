@@ -98,38 +98,23 @@ export const AuthProvider = ({ children }) => {
   }, [syncAuthFromStorage]);
 
   const login = async (credentials) => {
-    setLoading(true);
-    try {
-      const data = await authService.login(credentials);
-      setUser(data);
-      return data;
-    } finally {
-      setLoading(false);
-    }
+    const data = await authService.login(credentials);
+    setUser(data);
+    return data;
   };
 
   const register = async (userData) => {
-    setLoading(true);
-    try {
-      const data = await authService.register(userData);
-      if (data.token) {
-        setUser(data);
-      }
-      return data;
-    } finally {
-      setLoading(false);
+    const data = await authService.register(userData);
+    if (data.token) {
+      setUser(data);
     }
+    return data;
   };
 
-  const googleLogin = async (idToken, role) => {
-    setLoading(true);
-    try {
-      const data = await authService.googleLogin(idToken, role);
-      setUser(data);
-      return data;
-    } finally {
-      setLoading(false);
-    }
+  const googleLogin = async (idToken, role, options = {}) => {
+    const data = await authService.googleLogin(idToken, role, options);
+    setUser(data);
+    return data;
   };
 
   const logout = (redirectTo) => {

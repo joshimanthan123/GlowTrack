@@ -95,11 +95,11 @@ export const authService = {
     return data;
   },
 
-  googleLogin: async (idToken, role) => {
+  googleLogin: async (idToken, role, options = {}) => {
     const res = await fetch('/google-login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ idToken, role })
+      body: JSON.stringify({ idToken, role, ...options })
     });
     const data = await handleResponse(res);
     if (data.token) {

@@ -1,9 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { GoogleLogin } from '@react-oauth/google';
 import { useAuth } from '../context/AuthContext';
-import { useTheme } from '../components/ThemeProvider';
 import { authService } from '../services/api';
 import {
   Mail,
@@ -28,8 +26,7 @@ export default function PharmacistLogin() {
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const { login, googleLogin, setUser } = useAuth();
-  const { resolvedTheme } = useTheme();
+  const { login, setUser } = useAuth();
   const navigate = useNavigate();
 
   React.useEffect(() => {
@@ -39,20 +36,6 @@ export default function PharmacistLogin() {
       sessionStorage.removeItem('gt_logout_msg');
     }
   }, []);
-
-  const onGoogleSuccess = async (credentialResponse) => {
-    setLoading(true);
-    setError('');
-    setSuccess('');
-    try {
-      await googleLogin(credentialResponse.credential, 'pharmacist');
-      navigate('/pharmacy/dashboard');
-    } catch (err) {
-      setError(err.message || 'Google Sign-In failed');
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -222,32 +205,6 @@ export default function PharmacistLogin() {
               {loading && <Loader2 className="w-4 h-4 animate-spin" />}
               Pharmacy Sign In
             </button>
-
-            <div className="relative flex items-center justify-center my-4">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-black/5 dark:border-white/5" />
-              </div>
-              <span className="relative px-3 bg-white dark:bg-night-card text-xs uppercase font-bold text-gray-600 dark:text-slate-300">
-                Or continue with
-              </span>
-            </div>
-
-            {import.meta.env.VITE_GOOGLE_CLIENT_ID && import.meta.env.VITE_GOOGLE_CLIENT_ID !== 'your_google_client_id_here' ? (
-              <div className="w-full flex justify-center GoogleLoginWrapper">
-                <GoogleLogin
-                  onSuccess={onGoogleSuccess}
-                  onError={() => setError('Google Sign In failed.')}
-                  theme={resolvedTheme === 'dark' ? 'filled_blue' : 'outline'}
-                  shape="pill"
-                  size="large"
-                  width="100%"
-                />
-              </div>
-            ) : (
-              <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-800 dark:text-amber-300 text-sm font-semibold text-center leading-relaxed">
-                Google Sign-In is currently disabled: Please set a valid VITE_GOOGLE_CLIENT_ID in client/.env
-              </div>
-            )}
           </form>
         )}
 

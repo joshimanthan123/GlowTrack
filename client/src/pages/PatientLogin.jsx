@@ -257,7 +257,7 @@ export default function PatientLogin() {
                     theme={resolvedTheme === 'dark' ? 'filled_blue' : 'outline'}
                     shape="pill"
                     size="large"
-                    width="100%"
+                    width="300"
                   />
                 </div>
               ) : (
