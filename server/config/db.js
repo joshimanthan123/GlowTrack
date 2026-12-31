@@ -4,12 +4,16 @@ const { migrateAdminToReceptionist, ensureDeveloperAccount } = require('../utils
 const connectDB = async () => {
   const mongoUri = process.env.MONGODB_URI || (process.env.NODE_ENV === 'production' ? '' : 'mongodb://localhost:27017/glowtrack');
   if (!mongoUri) {
+    console.log('[Startup Error] MongoDB Connection Error: MONGODB_URI is required in production.');
     console.error('MongoDB Connection Error: MONGODB_URI is required in production.');
     setTimeout(() => process.exit(1), 150);
     return;
   }
 
   try {
+    const scheme = mongoUri.startsWith('mongodb+srv://') ? 'mongodb+srv' : 'mongodb';
+    const hostMatch = mongoUri.match(/@([^/?]+)/) || mongoUri.match(/mongodb:\/\/([^/?]+)/);
+    console.log(`[Startup] Connecting to MongoDB (${scheme}://${hostMatch ? hostMatch[1] : 'unknown'})...`);
     const conn = await mongoose.connect(mongoUri);
     console.log(`MongoDB Connected: ${conn.connection.host}`);
 
@@ -25,6 +29,7 @@ const connectDB = async () => {
       await ensureDeveloperAccount();
     }
   } catch (error) {
+    console.log(`[Startup Error] MongoDB Connection Error: ${error.message}`);
     console.error(`MongoDB Connection Error: ${error.message}`);
     setTimeout(() => process.exit(1), 150);
   }
