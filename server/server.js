@@ -2,7 +2,6 @@ const path = require('path');
 const dotenv = require('dotenv');
 
 // Load environment variables from server/.env regardless of CWD (no-op on Render)
-// Must run before requiring app, db, or services that read process.env on module load
 dotenv.config({ path: path.resolve(__dirname, '.env') });
 
 const mongoose = require('mongoose');
@@ -21,44 +20,74 @@ if (process.env.NODE_ENV === 'production') {
   }
 }
 
-// Connect to Database
-connectDB();
-
 const PORT = process.env.PORT || 5000;
+let server = null;
 let reminderInterval = null;
 let isProcessingReminders = false;
+let isShuttingDown = false;
 
-const server = app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT} (${process.env.NODE_ENV || 'development'})`);
-  if (process.env.NODE_ENV !== 'production') {
-    verifySmtpConnection().catch(() => {});
-  }
-  if (process.env.NODE_ENV !== 'test') {
-    reminderInterval = setInterval(async () => {
-      if (isProcessingReminders) return;
-      isProcessingReminders = true;
-      try {
-        await processDueReminders();
-      } catch (err) {
-        console.error('Reminder Scheduler Error:', err.message);
-      } finally {
-        isProcessingReminders = false;
-      }
-    }, 30 * 1000);
-  }
-});
+const startServer = async () => {
+  // Do not accept requests until MongoDB and startup initialization are complete.
+  await connectDB();
+
+  server = app.listen(PORT, () => {
+    console.log(`Server running on port ${PORT} (${process.env.NODE_ENV || 'development'})`);
+
+    if (process.env.NODE_ENV !== 'production') {
+      verifySmtpConnection().catch(() => {});
+    }
+
+    if (process.env.NODE_ENV !== 'test') {
+      reminderInterval = setInterval(async () => {
+        if (isProcessingReminders || isShuttingDown) return;
+        isProcessingReminders = true;
+        try {
+          await processDueReminders();
+        } catch (err) {
+          console.error('Reminder Scheduler Error:', err.message);
+        } finally {
+          isProcessingReminders = false;
+        }
+      }, 30 * 1000);
+    }
+  });
+
+  server.on('error', (err) => {
+    console.error('HTTP Server Error:', err);
+    process.exit(1);
+  });
+};
 
 const shutdown = (signal) => {
+  if (isShuttingDown) return;
+  isShuttingDown = true;
   console.log(`${signal} received. Shutting down gracefully...`);
+
   if (reminderInterval) {
     clearInterval(reminderInterval);
+    reminderInterval = null;
   }
-  server.close(() => {
-    mongoose.connection.close(false).then(() => {
-      process.exit(0);
-    }).catch(() => process.exit(0));
-  });
+
+  const closeDatabase = () => {
+    mongoose.connection.close(false)
+      .then(() => process.exit(0))
+      .catch((err) => {
+        console.error('MongoDB shutdown error:', err.message);
+        process.exit(0);
+      });
+  };
+
+  if (server) {
+    server.close(closeDatabase);
+  } else {
+    closeDatabase();
+  }
 };
 
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));
+
+startServer().catch((err) => {
+  console.error('Fatal Startup Error:', err.message);
+  process.exit(1);
+});
