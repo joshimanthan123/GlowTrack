@@ -1160,6 +1160,23 @@ export const medicineReminderService = {
     return handleResponse(res);
   },
 
+  updateScheduleByPatient: async (scheduleId, payload) => {
+    const res = await fetch(`/medicine-reminders/schedules/${scheduleId}/patient-update`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+      body: JSON.stringify(payload)
+    });
+    return handleResponse(res);
+  },
+
+  getPatientPreferredSchedule: async (patientId) => {
+    const res = await fetch(`/medicine-reminders/patient/${patientId}/preferred-schedule`, {
+      method: 'GET',
+      headers: { ...getAuthHeaders() }
+    });
+    return handleResponse(res);
+  },
+
   getMyReminders: async (params = {}) => {
     const query = new URLSearchParams();
     if (params.status) query.set('status', params.status);

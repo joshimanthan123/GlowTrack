@@ -350,8 +350,10 @@ export default function DoctorMedicineReminders() {
                     </td>
                     <td className="py-3 font-extrabold">{s.stats?.adherencePercent ?? 100}%</td>
                     <td className="py-3">
-                      <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${statusBadgeClass(s.status)}`}>
-                        {s.status}
+                      <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
+                        s.isPaused ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300' : statusBadgeClass(s.status)
+                      }`}>
+                        {s.isPaused ? 'PAUSED BY PATIENT' : s.status}
                       </span>
                     </td>
                   </tr>
@@ -360,6 +362,68 @@ export default function DoctorMedicineReminders() {
             </table>
           </div>
         )}
+      </div>
+
+      {/* Patient Schedule Change History */}
+      <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-night-card shadow-soft border border-black/5 dark:border-white/10 space-y-4">
+        <h2 className="gt-card-title">Patient Schedule Changes &amp; Audit History</h2>
+        {(() => {
+          const allChanges = activeSchedules
+            .flatMap((s) =>
+              (s.changeHistory || []).map((ch, idx) => ({
+                key: `${s._id}_${idx}`,
+                patientName: s.patientId?.name || 'Patient',
+                medicineName: s.medicineName,
+                ...ch
+              }))
+            )
+            .sort((a, b) => new Date(b.changedAt) - new Date(a.changedAt));
+
+          if (allChanges.length === 0) {
+            return (
+              <p className="text-sm text-gray-500 dark:text-slate-400">
+                No schedule modifications recorded yet.
+              </p>
+            );
+          }
+
+          return (
+            <div className="overflow-x-auto max-h-72 overflow-y-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b border-black/10 dark:border-white/10 text-xs font-bold uppercase text-gray-500 dark:text-slate-400">
+                    <th className="py-2.5">When</th>
+                    <th className="py-2.5">Patient</th>
+                    <th className="py-2.5">Medicine</th>
+                    <th className="py-2.5">Change</th>
+                    <th className="py-2.5">Previous → New Times</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-black/10 dark:divide-white/10">
+                  {allChanges.slice(0, 50).map((ch) => (
+                    <tr key={ch.key}>
+                      <td className="py-2.5 text-xs text-gray-500 whitespace-nowrap">
+                        {new Date(ch.changedAt).toLocaleString()}
+                      </td>
+                      <td className="py-2.5 font-semibold">{ch.patientName}</td>
+                      <td className="py-2.5 font-bold">{ch.medicineName}</td>
+                      <td className="py-2.5">
+                        <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-violet-500/15 text-violet-700 dark:text-night-primary">
+                          {ch.changeType}
+                        </span>
+                      </td>
+                      <td className="py-2.5 text-xs text-gray-600 dark:text-slate-300">
+                        {(ch.previousSlots || []).map((sl) => `${sl.period} ${sl.time}`).join(', ') || '—'}
+                        {' → '}
+                        {(ch.newSlots || []).map((sl) => `${sl.period} ${sl.time}`).join(', ') || '—'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          );
+        })()}
       </div>
 
       {/* Recent Medication Intake History */}

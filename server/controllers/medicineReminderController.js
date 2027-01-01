@@ -1,4 +1,5 @@
 const Prescription = require('../models/Prescription');
+const Appointment = require('../models/Appointment');
 const MedicineSchedule = require('../models/MedicineSchedule');
 const MedicineReminder = require('../models/MedicineReminder');
 const MedicationIntake = require('../models/MedicationIntake');
@@ -8,6 +9,7 @@ const {
   normalizeTimezone,
   createSchedulesForPrescription,
   generateRemindersForSchedule,
+  regenerateFutureRemindersForSchedule,
   processDueReminders
 } = require('../services/medicineReminderService');
 
@@ -358,10 +360,23 @@ const reviewSchedule = async (req, res) => {
       return res.status(400).json({ message: 'No proposed or approved time slots available' });
     }
 
+    const previousSlots = (schedule.approvedSlots && schedule.approvedSlots.length > 0)
+      ? schedule.approvedSlots
+      : (schedule.proposedSlots || []);
+
     schedule.approvedSlots = finalSlots;
     schedule.status = 'ACTIVE';
     schedule.approvedAt = new Date();
     schedule.doctorComment = String(comment || '').trim();
+    schedule.changeHistory.push({
+      changedBy: req.user.id,
+      changedByRole: 'doctor',
+      changeType: 'DOCTOR_REVIEW',
+      previousSlots,
+      newSlots: finalSlots,
+      timezone: schedule.timezone,
+      reason: schedule.doctorComment || `Doctor ${upperDecision.toLowerCase()}d schedule`
+    });
     await schedule.save();
 
     const createdRemindersCount = await generateRemindersForSchedule(schedule, {
@@ -560,6 +575,183 @@ const getDoctorMonitoring = async (req, res) => {
   }
 };
 
+// @desc    Patient updates preferred reminder times or pauses/resumes an individual medicine schedule
+// @route   PATCH /medicine-reminders/schedules/:scheduleId/patient-update
+// @access  Private (Patient only)
+const updateScheduleByPatient = async (req, res) => {
+  try {
+    const { slots, timezone, isPaused, reason = '' } = req.body;
+    const schedule = await MedicineSchedule.findById(req.params.scheduleId);
+    if (!schedule) {
+      return res.status(404).json({ message: 'Medicine schedule not found' });
+    }
+    if (schedule.patientId.toString() !== req.user.id) {
+      return res.status(403).json({ message: 'Not authorized to update this schedule' });
+    }
+    if (['CANCELLED', 'COMPLETED'].includes(schedule.status)) {
+      return res.status(400).json({ message: `Cannot update a ${schedule.status.toLowerCase()} schedule` });
+    }
+
+    const previousSlots = (schedule.approvedSlots && schedule.approvedSlots.length > 0)
+      ? schedule.approvedSlots
+      : (schedule.proposedSlots || []);
+    let didUpdateTimes = false;
+    let didChangePause = false;
+
+    if (timezone) {
+      const tz = normalizeTimezone(timezone);
+      schedule.timezone = tz;
+      await NotificationPreferences.findOneAndUpdate(
+        { userId: req.user.id },
+        { $set: { timezone: tz } },
+        { upsert: true }
+      );
+    }
+
+    if (Array.isArray(slots) && slots.length > 0) {
+      const periodMap = new Map();
+      for (const slot of slots) {
+        const p = String(slot.period || '').toLowerCase();
+        const t = String(slot.time || '').trim();
+        if (!schedule.prescribedPeriods.includes(p)) {
+          return res.status(400).json({
+            message: `Period "${p}" is not prescribed for ${schedule.medicineName}. Contact your doctor to change prescribed frequency.`
+          });
+        }
+        if (!HHMM_REGEX.test(t)) {
+          return res.status(400).json({
+            message: `Invalid time "${t}" for ${p}. Use HH:mm format.`
+          });
+        }
+        periodMap.set(p, t);
+      }
+
+      for (const reqPeriod of schedule.prescribedPeriods) {
+        if (!periodMap.has(reqPeriod)) {
+          return res.status(400).json({
+            message: `Please provide a time for ${reqPeriod} dose of ${schedule.medicineName}`
+          });
+        }
+      }
+
+      const newSlots = schedule.prescribedPeriods.map((p) => ({
+        period: p,
+        time: periodMap.get(p)
+      }));
+      schedule.proposedSlots = newSlots;
+      if (schedule.status === 'ACTIVE') {
+        schedule.approvedSlots = newSlots;
+      }
+      didUpdateTimes = true;
+    }
+
+    if (typeof isPaused === 'boolean' && isPaused !== Boolean(schedule.isPaused)) {
+      schedule.isPaused = isPaused;
+      schedule.pausedAt = isPaused ? new Date() : null;
+      didChangePause = true;
+    }
+
+    if (!didUpdateTimes && !didChangePause) {
+      return res.status(400).json({ message: 'No schedule time or pause changes provided' });
+    }
+
+    const currentSlots = (schedule.approvedSlots && schedule.approvedSlots.length > 0)
+      ? schedule.approvedSlots
+      : schedule.proposedSlots;
+
+    if (didUpdateTimes) {
+      schedule.changeHistory.push({
+        changedBy: req.user.id,
+        changedByRole: 'patient',
+        changeType: 'PATIENT_TIME_UPDATE',
+        previousSlots,
+        newSlots: currentSlots,
+        timezone: schedule.timezone,
+        reason: String(reason || 'Patient updated preferred reminder times').trim()
+      });
+    }
+
+    if (didChangePause) {
+      schedule.changeHistory.push({
+        changedBy: req.user.id,
+        changedByRole: 'patient',
+        changeType: schedule.isPaused ? 'PAUSED' : 'RESUMED',
+        previousSlots: currentSlots,
+        newSlots: currentSlots,
+        timezone: schedule.timezone,
+        reason: String(reason || (schedule.isPaused ? 'Patient paused reminders' : 'Patient resumed reminders')).trim()
+      });
+    }
+
+    await schedule.save();
+
+    if (schedule.status === 'ACTIVE') {
+      await regenerateFutureRemindersForSchedule(schedule);
+    }
+
+    await Notification.create({
+      userId: schedule.doctorId,
+      title: didChangePause
+        ? `Patient ${schedule.isPaused ? 'Paused' : 'Resumed'} Medicine Reminder`
+        : 'Patient Updated Reminder Times',
+      message: `${req.user.name || 'Your patient'} ${
+        didChangePause
+          ? (schedule.isPaused ? 'paused' : 'resumed')
+          : 'updated preferred reminder times for'
+      } ${schedule.medicineName}.`,
+      type: 'MedicineReminder',
+      link: '/doctor/medicine-reminders'
+    });
+
+    res.json({
+      message: didChangePause
+        ? `Reminders ${schedule.isPaused ? 'paused' : 'resumed'} for ${schedule.medicineName}`
+        : `Preferred reminder times updated for ${schedule.medicineName}`,
+      schedule
+    });
+  } catch (error) {
+    console.error('Patient Update Schedule Error:', error.message);
+    res.status(500).json({ message: 'Server error updating medicine schedule' });
+  }
+};
+
+// @desc    Doctor fetches a patient's current preferred medicine schedules
+// @route   GET /medicine-reminders/patient/:patientId/preferred-schedule
+// @access  Private (Doctor only)
+const getPatientPreferredSchedule = async (req, res) => {
+  try {
+    if (req.user.role !== 'developer') {
+      const [hasAppt, hasRx] = await Promise.all([
+        Appointment.exists({ doctorId: req.user.id, patientId: req.params.patientId }),
+        Prescription.exists({ doctorId: req.user.id, patientId: req.params.patientId })
+      ]);
+      if (!hasAppt && !hasRx) {
+        return res.status(403).json({ message: 'Not authorized to view this patient schedule' });
+      }
+    }
+
+    const [schedules, prefs] = await Promise.all([
+      MedicineSchedule.find({
+        patientId: req.params.patientId,
+        status: { $in: ['ACTIVE', 'PENDING_APPROVAL', 'AWAITING_PATIENT', 'COMPLETED'] }
+      })
+        .select('medicineName dosage frequency prescribedPeriods proposedSlots approvedSlots timezone status isPaused updatedAt')
+        .sort({ updatedAt: -1 })
+        .limit(10)
+        .lean(),
+      NotificationPreferences.findOne({ userId: req.params.patientId }).select('timezone').lean()
+    ]);
+
+    res.json({
+      timezone: prefs?.timezone || 'UTC',
+      schedules
+    });
+  } catch (error) {
+    console.error('Get Patient Preferred Schedule Error:', error.message);
+    res.status(500).json({ message: 'Server error fetching patient preferred schedule' });
+  }
+};
+
 // @desc    Trigger due & missed reminder processing
 // @route   POST /medicine-reminders/process-due
 // @access  Private
@@ -584,5 +776,7 @@ module.exports = {
   getMyReminders,
   recordReminderAction,
   getDoctorMonitoring,
+  updateScheduleByPatient,
+  getPatientPreferredSchedule,
   triggerProcessDue
 };

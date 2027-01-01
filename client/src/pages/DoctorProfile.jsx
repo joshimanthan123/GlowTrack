@@ -170,7 +170,7 @@ export default function DoctorProfile() {
               <div className="pt-2 border-t border-black/5 dark:border-white/5 text-xs space-y-1">
                 <div className="flex items-center gap-1.5 font-bold">
                   <Clock className="w-3.5 h-3.5 text-day-primaryText dark:text-night-primary" />
-                  Fee: ${(availability.consultationFee ?? 50).toFixed(2)}
+                  Fee: ₹{(availability.consultationFee ?? 50).toFixed(2)}
                 </div>
                 <div className="text-gray-600 dark:text-slate-300">
                   Days: {(availability.availableDays || []).join(', ')}

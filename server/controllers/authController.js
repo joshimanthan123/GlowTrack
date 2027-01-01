@@ -31,6 +31,9 @@ const registerUser = async (req, res) => {
     if (!name || !email || !password) {
       return res.status(400).json({ message: 'Please add all required fields' });
     }
+    if (typeof password !== 'string' || password.length < 6) {
+      return res.status(400).json({ message: 'Password must be at least 6 characters long' });
+    }
 
     // Check if user exists (normalize email)
     const normalizedEmail = String(email).trim().toLowerCase();
@@ -183,10 +186,11 @@ const loginUser = async (req, res) => {
 // @access  Public
 const forgotPassword = async (req, res) => {
   try {
-    const { email } = req.body;
-    if (!email) {
-      return res.status(400).json({ message: 'Email is required' });
+    const rawEmail = req.body?.email;
+    if (typeof rawEmail !== 'string' || !rawEmail.trim()) {
+      return res.status(400).json({ message: 'Valid email is required' });
     }
+    const email = rawEmail.trim().toLowerCase();
 
     const user = await User.findOne({ email });
     if (!user) {

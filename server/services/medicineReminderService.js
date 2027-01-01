@@ -100,7 +100,9 @@ const zonedTimeToUtc = (dateStr, timeStr, timeZone = 'UTC') => {
   return new Date(utcGuess.getTime() - offsetMs);
 };
 
-const createSchedulesForPrescription = async (prescription, { notifyPatient = true } = {}) => {
+const HHMM_REGEX = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+const createSchedulesForPrescription = async (prescription, { notifyPatient = true, rawItems = [] } = {}) => {
   if (!prescription || prescription.status !== 'FINALIZED') {
     return [];
   }
@@ -126,9 +128,36 @@ const createSchedulesForPrescription = async (prescription, { notifyPatient = tr
   const tz = normalizeTimezone(prefs?.timezone || 'UTC');
 
   const created = [];
-  for (const item of itemsWithPeriods) {
+  let allDoctorConfigured = true;
+
+  for (let idx = 0; idx < itemsWithPeriods.length; idx += 1) {
+    const item = itemsWithPeriods[idx];
     const periods = item.administrationPeriods.filter((p) => VALID_PERIODS.includes(p));
     if (!periods.length) continue;
+
+    // Check if doctor provided pre-configured reminderSlots in rawItems
+    const rawMatch = (Array.isArray(rawItems) ? rawItems : []).find(
+      (r) =>
+        r &&
+        String(r.medicineName || '').trim().toLowerCase() === String(item.medicineName || '').trim().toLowerCase()
+    );
+    const rawSlots = Array.isArray(rawMatch?.reminderSlots) ? rawMatch.reminderSlots : [];
+    const slotMap = new Map();
+    for (const s of rawSlots) {
+      const p = String(s?.period || '').toLowerCase();
+      const t = String(s?.time || '').trim();
+      if (periods.includes(p) && HHMM_REGEX.test(t)) {
+        slotMap.set(p, t);
+      }
+    }
+    const hasAllDoctorSlots = periods.every((p) => slotMap.has(p));
+    const configuredSlots = hasAllDoctorSlots
+      ? periods.map((p) => ({ period: p, time: slotMap.get(p) }))
+      : [];
+
+    if (!hasAllDoctorSlots) {
+      allDoctorConfigured = false;
+    }
 
     const durationDays = parseDurationDays(item.duration, item.durationDays);
     const schedule = await MedicineSchedule.create({
@@ -142,23 +171,50 @@ const createSchedulesForPrescription = async (prescription, { notifyPatient = tr
       durationDays,
       instructions: item.instructions || '',
       prescribedPeriods: periods,
-      timezone: tz,
-      status: 'AWAITING_PATIENT'
+      proposedSlots: configuredSlots,
+      approvedSlots: configuredSlots,
+      timezone: normalizeTimezone(rawMatch?.timezone || tz),
+      status: hasAllDoctorSlots ? 'ACTIVE' : 'AWAITING_PATIENT',
+      approvedAt: hasAllDoctorSlots ? new Date() : null,
+      changeHistory: hasAllDoctorSlots
+        ? [{
+            changedBy: prescription.doctorId,
+            changedByRole: 'doctor',
+            changeType: 'CREATED',
+            previousSlots: [],
+            newSlots: configuredSlots,
+            timezone: normalizeTimezone(rawMatch?.timezone || tz),
+            reason: 'Doctor configured initial reminder schedule'
+          }]
+        : []
     });
+
+    if (hasAllDoctorSlots) {
+      await generateRemindersForSchedule(schedule);
+    }
     created.push(schedule);
   }
 
   if (created.length > 0) {
-    prescription.timingStatus = 'AWAITING_PATIENT';
-    prescription.timingRequestedAt = new Date();
+    if (allDoctorConfigured) {
+      prescription.timingStatus = 'APPROVED';
+      prescription.timingApprovedAt = new Date();
+      prescription.startDate = created[0].startDate;
+      prescription.endDate = created[0].endDate;
+    } else {
+      prescription.timingStatus = 'AWAITING_PATIENT';
+      prescription.timingRequestedAt = new Date();
+    }
     await prescription.save();
 
     if (notifyPatient) {
       await Notification.create({
         userId: prescription.patientId,
-        title: 'Select Your Medicine Reminder Times',
-        message: `Your doctor prescribed ${created.length} medicine(s) (${prescription.prescriptionCode || 'New Rx'}). Please choose your preferred daily reminder times.`,
-        type: 'TimingRequest',
+        title: allDoctorConfigured ? 'Medicine Reminders Scheduled' : 'Select Your Medicine Reminder Times',
+        message: allDoctorConfigured
+          ? `Your doctor scheduled reminders for ${created.length} medicine(s) (${prescription.prescriptionCode || 'New Rx'}). You can adjust your preferred reminder times anytime.`
+          : `Your doctor prescribed ${created.length} medicine(s) (${prescription.prescriptionCode || 'New Rx'}). Please choose your preferred daily reminder times.`,
+        type: allDoctorConfigured ? 'MedicineReminder' : 'TimingRequest',
         link: '/medicine-reminders'
       });
     }
@@ -226,6 +282,74 @@ const generateRemindersForSchedule = async (schedule, { startDateOverride = null
   return ops.length;
 };
 
+const regenerateFutureRemindersForSchedule = async (schedule) => {
+  const now = new Date();
+  // Remove future PENDING/SNOOZED reminders so they are regenerated with new times; keep past history intact
+  await MedicineReminder.deleteMany({
+    scheduleId: schedule._id,
+    status: { $in: ['PENDING', 'SNOOZED'] },
+    scheduledAt: { $gte: now }
+  });
+
+  if (schedule.isPaused || schedule.status !== 'ACTIVE') {
+    return 0;
+  }
+
+  const tz = normalizeTimezone(schedule.timezone || 'UTC');
+  const todayLocalStr = getLocalDateStr(now, tz);
+  const startBase = schedule.startDate || now;
+  const endDate = schedule.endDate || new Date(startBase.getTime() + (schedule.durationDays || 7) * 86400000);
+  const endLocalStr = getLocalDateStr(endDate, tz);
+
+  const slots = Array.isArray(schedule.approvedSlots) && schedule.approvedSlots.length > 0
+    ? schedule.approvedSlots
+    : schedule.proposedSlots;
+
+  if (!slots || slots.length === 0) return 0;
+
+  const ops = [];
+  const totalDays = Math.max(1, Number(schedule.durationDays) || 7);
+  for (let dayOffset = 0; dayOffset < totalDays; dayOffset += 1) {
+    const localDate = addDaysToDateStr(todayLocalStr, dayOffset);
+    if (localDate > endLocalStr && dayOffset > 0) break;
+
+    for (const slot of slots) {
+      const scheduledAt = zonedTimeToUtc(localDate, slot.time, tz);
+      if (scheduledAt < now) continue;
+
+      const dedupeKey = `${schedule._id}_${slot.period}_${localDate}_${slot.time}`;
+      ops.push({
+        updateOne: {
+          filter: { dedupeKey },
+          update: {
+            $setOnInsert: {
+              scheduleId: schedule._id,
+              prescriptionId: schedule.prescriptionId,
+              patientId: schedule.patientId,
+              doctorId: schedule.doctorId,
+              medicineName: schedule.medicineName,
+              dosage: schedule.dosage || '',
+              instructions: schedule.instructions || '',
+              period: slot.period,
+              scheduledTimeLabel: slot.time,
+              timezone: tz,
+              scheduledAt,
+              status: 'PENDING',
+              dedupeKey
+            }
+          },
+          upsert: true
+        }
+      });
+    }
+  }
+
+  if (ops.length > 0) {
+    await MedicineReminder.bulkWrite(ops, { ordered: false });
+  }
+  return ops.length;
+};
+
 const cancelSchedulesForPrescription = async (prescriptionId) => {
   await Promise.all([
     MedicineSchedule.updateMany(
@@ -266,8 +390,12 @@ const processDueReminders = async ({ now = new Date() } = {}) => {
   let missedCount = 0;
   let completedCount = 0;
 
-  // 1. Trigger due PENDING or SNOOZED reminders
+  // 1. Trigger due PENDING or SNOOZED reminders (skip paused schedules)
+  const pausedSchedules = await MedicineSchedule.find({ isPaused: true }).select('_id').lean();
+  const pausedScheduleIds = pausedSchedules.map((s) => s._id);
+
   const dueCandidates = await MedicineReminder.find({
+    ...(pausedScheduleIds.length > 0 ? { scheduleId: { $nin: pausedScheduleIds } } : {}),
     $or: [
       { status: 'PENDING', scheduledAt: { $lte: now } },
       { status: 'SNOOZED', snoozedUntil: { $lte: now } }
@@ -396,6 +524,7 @@ module.exports = {
   zonedTimeToUtc,
   createSchedulesForPrescription,
   generateRemindersForSchedule,
+  regenerateFutureRemindersForSchedule,
   cancelSchedulesForPrescription,
   processDueReminders
 };

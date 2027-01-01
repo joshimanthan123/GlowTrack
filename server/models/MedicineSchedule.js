@@ -13,6 +13,44 @@ const timeSlotSchema = new mongoose.Schema({
   }
 }, { _id: false });
 
+const scheduleChangeSchema = new mongoose.Schema({
+  changedBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    required: true
+  },
+  changedByRole: {
+    type: String,
+    enum: ['patient', 'doctor', 'developer'],
+    required: true
+  },
+  changeType: {
+    type: String,
+    enum: ['CREATED', 'PATIENT_TIME_UPDATE', 'DOCTOR_REVIEW', 'PAUSED', 'RESUMED'],
+    required: true
+  },
+  previousSlots: {
+    type: [timeSlotSchema],
+    default: []
+  },
+  newSlots: {
+    type: [timeSlotSchema],
+    default: []
+  },
+  timezone: {
+    type: String,
+    default: 'UTC'
+  },
+  reason: {
+    type: String,
+    default: ''
+  },
+  changedAt: {
+    type: Date,
+    default: Date.now
+  }
+}, { _id: false });
+
 const medicineScheduleSchema = new mongoose.Schema({
   prescriptionId: {
     type: mongoose.Schema.Types.ObjectId,
@@ -108,6 +146,19 @@ const medicineScheduleSchema = new mongoose.Schema({
   approvedAt: {
     type: Date,
     default: null
+  },
+  isPaused: {
+    type: Boolean,
+    default: false,
+    index: true
+  },
+  pausedAt: {
+    type: Date,
+    default: null
+  },
+  changeHistory: {
+    type: [scheduleChangeSchema],
+    default: []
   }
 }, {
   timestamps: true

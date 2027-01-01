@@ -1,6 +1,21 @@
 import React, { useState, useEffect } from 'react';
-import { prescriptionService, pharmacyService, appointmentService } from '../../services/api';
-import { Plus, Trash2, FileText, Loader2, CheckCircle2, Save } from 'lucide-react';
+import { prescriptionService, pharmacyService, appointmentService, medicineReminderService } from '../../services/api';
+import { Plus, Trash2, FileText, Loader2, CheckCircle2, Save, Clock } from 'lucide-react';
+
+const DEFAULT_PERIOD_TIMES = {
+  morning: '08:00',
+  afternoon: '13:00',
+  evening: '18:00',
+  night: '21:30'
+};
+
+const FREQUENCY_PRESETS = [
+  { label: 'Once Daily (Morning)', frequency: 'Once daily', periods: ['morning'] },
+  { label: 'Once Daily (Night)', frequency: 'Once daily at night', periods: ['night'] },
+  { label: 'Twice Daily (AM/PM)', frequency: 'Twice daily', periods: ['morning', 'night'] },
+  { label: 'Three Times Daily', frequency: 'Three times daily', periods: ['morning', 'afternoon', 'night'] },
+  { label: 'Four Times Daily', frequency: 'Four times daily', periods: ['morning', 'afternoon', 'evening', 'night'] }
+];
 
 const emptyMed = () => ({
   medicineId: '',
@@ -10,7 +25,9 @@ const emptyMed = () => ({
   duration: '',
   quantity: 1,
   instructions: '',
-  administrationPeriods: []
+  administrationPeriods: [],
+  configureTimesNow: true,
+  reminderTimes: { ...DEFAULT_PERIOD_TIMES }
 });
 
 const PERIOD_OPTIONS = [
@@ -41,11 +58,61 @@ export const PrescriptionForm = ({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [patientScheduleInfo, setPatientScheduleInfo] = useState({ timezone: 'UTC', schedules: [] });
 
   useEffect(() => {
     pharmacyService.getMedicines().then((list) => setPharmacyMeds(Array.isArray(list) ? list : [])).catch(() => {});
     appointmentService.getAppointments().then((appts) => setPatientAppts(Array.isArray(appts) ? appts : [])).catch(() => {});
   }, []);
+
+  useEffect(() => {
+    const activePid = patientId || initialPatientId;
+    if (!activePid) {
+      setPatientScheduleInfo({ timezone: 'UTC', schedules: [] });
+      return;
+    }
+    medicineReminderService
+      .getPatientPreferredSchedule(activePid)
+      .then((res) => setPatientScheduleInfo(res || { timezone: 'UTC', schedules: [] }))
+      .catch(() => setPatientScheduleInfo({ timezone: 'UTC', schedules: [] }));
+  }, [patientId, initialPatientId]);
+
+  const applyPreferredTimesToMed = (idx) => {
+    const preferredByPeriod = { ...DEFAULT_PERIOD_TIMES };
+    (patientScheduleInfo.schedules || []).forEach((s) => {
+      const slots = (s.approvedSlots && s.approvedSlots.length > 0) ? s.approvedSlots : (s.proposedSlots || []);
+      slots.forEach((sl) => {
+        if (sl.period && sl.time) preferredByPeriod[sl.period] = sl.time;
+      });
+    });
+    setMedRows((prev) =>
+      prev.map((row, i) =>
+        i === idx ? { ...row, configureTimesNow: true, reminderTimes: preferredByPeriod } : row
+      )
+    );
+  };
+
+  const applyFrequencyPreset = (idx, presetLabel) => {
+    const preset = FREQUENCY_PRESETS.find((p) => p.label === presetLabel);
+    if (!preset) return;
+    setMedRows((prev) =>
+      prev.map((row, i) =>
+        i === idx
+          ? { ...row, frequency: preset.frequency, administrationPeriods: [...preset.periods] }
+          : row
+      )
+    );
+  };
+
+  const updateMedTime = (idx, period, timeVal) => {
+    setMedRows((prev) =>
+      prev.map((row, i) =>
+        i === idx
+          ? { ...row, reminderTimes: { ...(row.reminderTimes || DEFAULT_PERIOD_TIMES), [period]: timeVal } }
+          : row
+      )
+    );
+  };
 
   const updateMed = (idx, field, val) => {
     setMedRows((prev) => prev.map((row, i) => (i === idx ? { ...row, [field]: val } : row)));
@@ -108,16 +175,28 @@ export const PrescriptionForm = ({
 
     const structuredItems = medRows
       .filter((m) => (m.medicineName || '').trim())
-      .map((m) => ({
-        medicineId: m.medicineId || null,
-        medicineName: m.medicineName.trim(),
-        dosage: m.dosage.trim(),
-        frequency: m.frequency.trim(),
-        duration: m.duration.trim(),
-        quantity: Math.max(1, Number(m.quantity) || 1),
-        instructions: m.instructions.trim(),
-        administrationPeriods: Array.isArray(m.administrationPeriods) ? m.administrationPeriods : []
-      }));
+      .map((m) => {
+        const periods = Array.isArray(m.administrationPeriods) ? m.administrationPeriods : [];
+        const reminderSlots =
+          m.configureTimesNow && periods.length > 0
+            ? periods.map((p) => ({
+                period: p,
+                time: (m.reminderTimes && m.reminderTimes[p]) || DEFAULT_PERIOD_TIMES[p] || '08:00'
+              }))
+            : [];
+        return {
+          medicineId: m.medicineId || null,
+          medicineName: m.medicineName.trim(),
+          dosage: m.dosage.trim(),
+          frequency: m.frequency.trim(),
+          duration: m.duration.trim(),
+          quantity: Math.max(1, Number(m.quantity) || 1),
+          instructions: m.instructions.trim(),
+          administrationPeriods: periods,
+          reminderSlots,
+          timezone: patientScheduleInfo.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+        };
+      });
 
     const parseList = (str) =>
       str
@@ -238,6 +317,33 @@ export const PrescriptionForm = ({
         </div>
       </div>
 
+      {/* Patient's Current Preferred Schedule Preview */}
+      {patientScheduleInfo.schedules?.length > 0 && (
+        <div className="p-4 rounded-2xl bg-violet-500/10 border border-violet-500/20 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-extrabold uppercase tracking-wider text-violet-700 dark:text-night-primary flex items-center gap-1.5">
+              <Clock className="w-3.5 h-3.5" />
+              Patient&apos;s Preferred Medication Schedule ({patientScheduleInfo.timezone || 'UTC'})
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {patientScheduleInfo.schedules.slice(0, 4).map((s) => {
+              const slots = (s.approvedSlots && s.approvedSlots.length > 0) ? s.approvedSlots : (s.proposedSlots || []);
+              return (
+                <div key={s._id} className="px-3 py-1.5 rounded-xl bg-white dark:bg-night-card text-xs border border-black/5 dark:border-white/10">
+                  <span className="font-bold">{s.medicineName}:</span>{' '}
+                  <span className="text-gray-600 dark:text-slate-300">
+                    {slots.length > 0
+                      ? slots.map((sl) => `${sl.period} ${sl.time}`).join(', ')
+                      : (s.prescribedPeriods || []).join(', ')}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Medications */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
@@ -325,27 +431,88 @@ export const PrescriptionForm = ({
                 onChange={(e) => updateMed(idx, 'instructions', e.target.value)}
                 className="gt-input py-2 text-sm sm:col-span-6"
               />
-              <div className="sm:col-span-6 flex flex-wrap items-center gap-2 pt-1">
-                <span className="text-xs font-bold text-gray-500 dark:text-slate-400">
-                  Reminder Periods (sends timing request to patient):
-                </span>
-                {PERIOD_OPTIONS.map((p) => {
-                  const selected = (row.administrationPeriods || []).includes(p.id);
-                  return (
+              <div className="sm:col-span-6 space-y-2.5 pt-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-bold text-gray-500 dark:text-slate-400">
+                    Frequency Preset:
+                  </span>
+                  <select
+                    defaultValue=""
+                    onChange={(e) => {
+                      applyFrequencyPreset(idx, e.target.value);
+                      e.target.value = '';
+                    }}
+                    className="gt-input py-1.5 px-2.5 text-xs w-auto"
+                  >
+                    <option value="">Choose frequency preset...</option>
+                    {FREQUENCY_PRESETS.map((p) => (
+                      <option key={p.label} value={p.label}>{p.label}</option>
+                    ))}
+                  </select>
+                  {patientScheduleInfo.schedules?.length > 0 && (
                     <button
-                      key={p.id}
                       type="button"
-                      onClick={() => togglePeriod(idx, p.id)}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-colors ${
-                        selected
-                          ? 'bg-violet-600 text-white border-violet-600'
-                          : 'bg-white dark:bg-night-card text-gray-700 dark:text-slate-300 border-black/10 dark:border-white/10 hover:bg-black/5'
-                      }`}
+                      onClick={() => applyPreferredTimesToMed(idx)}
+                      className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-violet-500/15 text-violet-700 dark:text-night-primary hover:bg-violet-500/25"
                     >
-                      {p.label}
+                      Use Patient&apos;s Preferred Times
                     </button>
-                  );
-                })}
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-bold text-gray-500 dark:text-slate-400">
+                    Reminder Periods:
+                  </span>
+                  {PERIOD_OPTIONS.map((p) => {
+                    const selected = (row.administrationPeriods || []).includes(p.id);
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => togglePeriod(idx, p.id)}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-colors ${
+                          selected
+                            ? 'bg-violet-600 text-white border-violet-600'
+                            : 'bg-white dark:bg-night-card text-gray-700 dark:text-slate-300 border-black/10 dark:border-white/10 hover:bg-black/5'
+                        }`}
+                      >
+                        {p.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {(row.administrationPeriods || []).length > 0 && (
+                  <div className="p-3 rounded-xl bg-white dark:bg-night-card border border-black/5 dark:border-white/10 space-y-2">
+                    <label className="flex items-center gap-2 text-xs font-bold text-day-text dark:text-night-text cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(row.configureTimesNow)}
+                        onChange={(e) => updateMed(idx, 'configureTimesNow', e.target.checked)}
+                        className="rounded"
+                      />
+                      Configure exact reminder times now (uncheck to let patient choose times first)
+                    </label>
+                    {row.configureTimesNow && (
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        {(row.administrationPeriods || []).map((period) => (
+                          <div key={period} className="space-y-1">
+                            <span className="text-[11px] font-bold uppercase text-gray-500 dark:text-slate-400">
+                              {period}
+                            </span>
+                            <input
+                              type="time"
+                              value={(row.reminderTimes && row.reminderTimes[period]) || DEFAULT_PERIOD_TIMES[period] || '08:00'}
+                              onChange={(e) => updateMedTime(idx, period, e.target.value)}
+                              className="gt-input py-1.5 px-2 text-xs"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           ))}

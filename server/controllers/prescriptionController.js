@@ -223,7 +223,7 @@ const createPrescription = async (req, res) => {
         doctorName: doctor?.name || 'Your Dermatologist'
       });
       if (req.body.requestTiming !== false) {
-        await createSchedulesForPrescription(prescription, { notifyPatient: true });
+        await createSchedulesForPrescription(prescription, { notifyPatient: true, rawItems: items });
       }
     }
 

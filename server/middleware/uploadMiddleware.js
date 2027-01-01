@@ -18,12 +18,13 @@ const storage = multer.diskStorage({
   }
 });
 
-// File filter to accept image formats only
+// File filter to accept safe raster image formats only (excludes SVG to prevent stored XSS)
+const ALLOWED_UPLOAD_MIMES = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif']);
 const fileFilter = (req, file, cb) => {
-  if (file.mimetype.startsWith('image/')) {
+  if (ALLOWED_UPLOAD_MIMES.has(String(file.mimetype || '').toLowerCase())) {
     cb(null, true);
   } else {
-    cb(new Error('Only image files are supported!'), false);
+    cb(new Error('Only JPG, PNG, WebP, or GIF image files are supported!'), false);
   }
 };
 

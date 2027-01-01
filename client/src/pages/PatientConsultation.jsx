@@ -1105,12 +1105,12 @@ export default function PatientConsultation() {
                                 </div>
                                 <p className="text-day-text dark:text-night-text">Reason: "{appt.reason || appt.notes || 'None'}"</p>
                                 <p className="text-xs font-semibold text-gray-600 dark:text-slate-300">
-                                  {appt.consultationType || 'Video Consultation'} · Fee: ${(appt.consultationFee ?? 50).toFixed(2)}
+                                  {appt.consultationType || 'Video Consultation'} · Fee: ₹{(appt.consultationFee ?? 50).toFixed(2)}
                                   {payMethod !== 'NONE' ? ` · Method: ${payMethod.replace(/_/g, ' ')}` : ''}
                                 </p>
                                 {isClinicDue && (
                                   <p className="text-xs font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 px-2.5 py-1.5 rounded-lg border border-amber-200 dark:border-amber-500/20 mt-1">
-                                    Payment Pending at Clinic: Please pay ${(appt.consultationFee ?? 50).toFixed(2)} (Cash, UPI, or Card) at reception 15 mins before your visit.
+                                    Payment Pending at Clinic: Please pay ₹{(appt.consultationFee ?? 50).toFixed(2)} (Cash, UPI, or Card) at reception 15 mins before your visit.
                                   </p>
                                 )}
                                 {statusUpper === 'REJECTED' && appt.rejectionReason && (
@@ -1292,7 +1292,7 @@ export default function PatientConsultation() {
                             <div key={bill._id} className="p-4 rounded-2xl bg-white dark:bg-night-card border border-black/10 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                               <div>
                                 <div className="font-bold text-sm">
-                                  {bill.billNumber} &bull; ${Number(bill.totalAmount || 0).toFixed(2)}
+                                  {bill.billNumber} &bull; ₹{Number(bill.totalAmount || 0).toFixed(2)}
                                 </div>
                                 <div className="text-gray-600 dark:text-slate-300">
                                   Rx: {bill.prescriptionId?.prescriptionCode || '—'} &bull; Payment: {bill.paymentStatus} ({bill.paymentMethod})
@@ -1522,7 +1522,7 @@ export default function PatientConsultation() {
                 </h3>
               </div>
               <span className="text-xl font-black text-emerald-600">
-                ${Number(paymentModal.gatewayOrder.amount).toFixed(2)}
+                ₹{Number(paymentModal.gatewayOrder.amount).toFixed(2)}
               </span>
             </div>
             <div className="p-4 rounded-2xl bg-slate-50 dark:bg-night-bg text-xs text-gray-700 dark:text-slate-300 space-y-1">
@@ -1537,7 +1537,7 @@ export default function PatientConsultation() {
                 onClick={handleAuthorizeSandboxPayment}
                 className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm"
               >
-                Authorize & Pay ${Number(paymentModal.gatewayOrder.amount).toFixed(2)}
+                Authorize & Pay ₹{Number(paymentModal.gatewayOrder.amount).toFixed(2)}
               </button>
               <button
                 type="button"
@@ -1623,7 +1623,7 @@ export default function PatientConsultation() {
               <p><strong>Patient:</strong> {receiptModal.patient?.name}</p>
               <p><strong>Doctor:</strong> Dr. {receiptModal.doctor?.name}</p>
               <p><strong>Slot:</strong> {receiptModal.date} at {receiptModal.time} ({receiptModal.consultationType})</p>
-              <p><strong>Amount Paid:</strong> ${Number(receiptModal.amount).toFixed(2)} ({receiptModal.paymentStatus})</p>
+              <p><strong>Amount Paid:</strong> ₹{Number(receiptModal.amount).toFixed(2)} ({receiptModal.paymentStatus})</p>
               <p><strong>Payment ID:</strong> {receiptModal.gatewayPaymentId}</p>
               <p><strong>Paid At:</strong> {receiptModal.paidAt ? new Date(receiptModal.paidAt).toLocaleString() : 'N/A'}</p>
             </div>

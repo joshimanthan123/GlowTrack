@@ -30,13 +30,13 @@ import PatientConsultation from './pages/PatientConsultation';
 import DoctorDashboard from './pages/DoctorDashboard';
 import PatientProgress from './pages/PatientProgress';
 import DoctorAppointments from './pages/DoctorAppointments';
+import DoctorMedicineReminders from './pages/DoctorMedicineReminders';
+import PatientMedicineReminders from './pages/PatientMedicineReminders';
 const DoctorRecords = lazy(() => import('./pages/DoctorRecords'));
 const DoctorPrescriptions = lazy(() => import('./pages/DoctorPrescriptions'));
 const DoctorTreatments = lazy(() => import('./pages/DoctorTreatments'));
 const DoctorNotifications = lazy(() => import('./pages/DoctorNotifications'));
 const DoctorProfile = lazy(() => import('./pages/DoctorProfile'));
-const DoctorMedicineReminders = lazy(() => import('./pages/DoctorMedicineReminders'));
-const PatientMedicineReminders = lazy(() => import('./pages/PatientMedicineReminders'));
 
 // Receptionist & Developer Pages
 import ReceptionistDashboard from './pages/ReceptionistDashboard';
@@ -205,6 +205,38 @@ const AppShell = ({ children }) => {
   );
 };
 
+class RouteErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, message: '' };
+  }
+
+  static getDerivedStateFromError(error) {
+    return { hasError: true, message: error?.message || 'Unexpected rendering error' };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-[60vh] flex items-center justify-center p-6">
+          <div className="max-w-md w-full p-6 rounded-3xl bg-white dark:bg-night-card border border-black/10 dark:border-white/10 shadow-soft text-center space-y-4">
+            <h2 className="text-xl font-extrabold text-day-text dark:text-night-text">Something went wrong</h2>
+            <p className="text-sm text-gray-600 dark:text-slate-300">{this.state.message}</p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="px-5 py-2.5 rounded-xl bg-day-hover text-white text-sm font-bold"
+            >
+              Reload Page
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 function AppContent() {
   const [showSplash, setShowSplash] = React.useState(() => {
     return !sessionStorage.getItem('glowtrack_splash_viewed');
@@ -222,6 +254,7 @@ function AppContent() {
   return (
     <Router>
       <AppShell>
+        <RouteErrorBoundary>
         <Suspense
           fallback={
             <div className="min-h-[60vh] flex items-center justify-center">
@@ -515,6 +548,7 @@ function AppContent() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Suspense>
+        </RouteErrorBoundary>
       </AppShell>
     </Router>
   );
