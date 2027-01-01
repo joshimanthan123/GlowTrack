@@ -109,7 +109,7 @@ const createMedicine = async (req, res) => {
       description = ''
     } = req.body;
 
-    if (!name || unitPrice === undefined || Number(unitPrice) < 0) {
+    if (!name || unitPrice === undefined || !Number.isFinite(Number(unitPrice)) || Number(unitPrice) < 0) {
       return res.status(400).json({ message: 'Medicine name and a valid unit price are required' });
     }
 
@@ -250,6 +250,9 @@ const addBatch = async (req, res) => {
     }
 
     const qty = Number(quantity);
+    if (!Number.isFinite(qty) || qty <= 0) {
+      return res.status(400).json({ message: 'Quantity must be a positive number' });
+    }
     const batch = await MedicineBatch.create({
       medicineId,
       batchNumber: String(batchNumber).trim(),
@@ -508,7 +511,7 @@ const dispensePrescription = async (req, res) => {
 
       for (const reqLine of items) {
         const qty = Number(reqLine.quantity || 0);
-        if (qty <= 0) continue;
+        if (!Number.isFinite(qty) || qty <= 0) continue;
 
         const rxItem = rx.items.id(reqLine.prescriptionItemId);
         if (!rxItem) {
@@ -764,7 +767,7 @@ const requestSubstitution = async (req, res) => {
     const rx = await Prescription.findById(req.params.id);
     if (!rx) return res.status(404).json({ message: 'Prescription not found' });
     if (rx.status !== 'FINALIZED') {
-      return res.status(400).json({ message: 'Only finalized prescriptions can be marked as collected' });
+      return res.status(400).json({ message: 'Only finalized prescriptions can request substitution' });
     }
 
     const med = await Medicine.findById(suggestedMedicineId);
@@ -825,9 +828,6 @@ const updatePharmacyStatus = async (req, res) => {
     const rx = await Prescription.findById(req.params.id);
     if (!rx) return res.status(404).json({ message: 'Prescription not found' });
     if (rx.status !== 'FINALIZED') {
-      return res.status(400).json({ message: 'Only finalized prescriptions can be marked as collected' });
-    }
-    if (rx.status !== 'FINALIZED') {
       return res.status(400).json({ message: 'Only FINALIZED prescriptions can transition in pharmacy' });
     }
 
@@ -836,6 +836,13 @@ const updatePharmacyStatus = async (req, res) => {
       return res.status(400).json({
         message: `Invalid status transition from ${rx.pharmacyStatus} to ${nextStatus}`
       });
+    }
+
+    if (nextStatus === 'READY_FOR_COLLECTION') {
+      const hasDispensed = (rx.items || []).some((i) => (i.dispensedQuantity || 0) > 0);
+      if (!hasDispensed) {
+        return res.status(400).json({ message: 'Dispense at least one item before marking ready for collection' });
+      }
     }
 
     rx.pharmacyStatus = nextStatus;
@@ -866,6 +873,9 @@ const markCollected = async (req, res) => {
     if (!rx) return res.status(404).json({ message: 'Prescription not found' });
     if (rx.status !== 'FINALIZED') {
       return res.status(400).json({ message: 'Only finalized prescriptions can be marked as collected' });
+    }
+    if (rx.pharmacyStatus !== 'READY_FOR_COLLECTION') {
+      return res.status(400).json({ message: 'Only prescriptions ready for collection can be marked as collected' });
     }
     rx.pharmacyStatus = 'DISPENSED';
     await rx.save();
@@ -926,6 +936,9 @@ const payBill = async (req, res) => {
 
     const txRef = String(paymentRef).trim() || `${paymentMethod}-${String(Date.now()).slice(-6)}`;
     const remainingDue = Math.max(0, Math.round((bill.totalAmount - (bill.paidAmount || 0)) * 100) / 100);
+    if (amount !== undefined && (!Number.isFinite(Number(amount)) || Number(amount) < 0)) {
+      return res.status(400).json({ message: 'Payment amount must be a valid non-negative number' });
+    }
     const payAmt = amount !== undefined ? Math.max(0, Number(amount)) : remainingDue;
 
     // Never mark a failed online transaction as paid

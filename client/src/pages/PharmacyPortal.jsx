@@ -259,7 +259,6 @@ export default function PharmacyPortal({ view = 'overview' }) {
       await loadAll();
     } catch (err) {
       setError(err.message || 'Payment recording failed');
-      await loadAll();
     } finally {
       setSubmitting(false);
     }
@@ -919,7 +918,7 @@ export default function PharmacyPortal({ view = 'overview' }) {
                 );
               })}
             </div>
-            <button type="button" onClick={() => logout('/login')} className="px-4 py-2 rounded-xl bg-rose-500/10 text-rose-700 text-xs font-bold flex items-center gap-1.5">
+            <button type="button" onClick={() => logout('/pharmacy/login')} className="px-4 py-2 rounded-xl bg-rose-500/10 text-rose-700 text-xs font-bold flex items-center gap-1.5">
               <LogOut className="w-3.5 h-3.5" /> Sign Out
             </button>
           </div>
@@ -1044,7 +1043,7 @@ export default function PharmacyPortal({ view = 'overview' }) {
           <form onSubmit={handlePayBill} className="w-full max-w-md rounded-3xl bg-white dark:bg-night-card p-6 space-y-4">
             <div className="flex justify-between items-center"><h3 className="font-bold text-lg">Record Payment ({payTarget.billNumber})</h3><button type="button" onClick={() => setPayTarget(null)}><X className="w-4 h-4" /></button></div>
             <div className="text-sm font-bold">
-              Remaining Due: ${Math.max(0, Number(payTarget.totalAmount || 0) - Number(payTarget.paidAmount || 0)).toFixed(2)} (Total: ${Number(payTarget.totalAmount || 0).toFixed(2)})
+              Remaining Due: ₹{Math.max(0, Number(payTarget.totalAmount || 0) - Number(payTarget.paidAmount || 0)).toFixed(2)} (Total: ₹{Number(payTarget.totalAmount || 0).toFixed(2)})
             </div>
             <select value={payMethod} onChange={(e) => setPayMethod(e.target.value)} className="gt-input text-sm">
               <option value="CASH">Cash</option>

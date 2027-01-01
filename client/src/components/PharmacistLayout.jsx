@@ -118,7 +118,7 @@ export const PharmacistLayout = ({ children }) => {
         }`}
       >
         <div className="h-16 px-4 flex items-center justify-between border-b border-black/5 dark:border-white/5">
-          <Link to="/" className="flex items-center gap-2.5 min-w-0">
+          <Link to="/pharmacy/dashboard" className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-500 flex items-center justify-center text-white shadow-sm shrink-0">
               <Pill className="w-5 h-5" />
             </div>
@@ -176,9 +176,9 @@ export const PharmacistLayout = ({ children }) => {
 
           <div className="flex items-center gap-2 sm:gap-3">
             <Link
-              to="/pharmacy/prescriptions"
+              to="/pharmacy/notifications"
               className="relative p-2 rounded-xl bg-black/5 dark:bg-white/5 hover:bg-black/10"
-              title="Incoming prescriptions"
+              title="Notifications"
             >
               <Bell className="w-4 h-4" />
               {unreadCount > 0 && (
