@@ -7,39 +7,51 @@ const isValidEmailAddress = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(
 
 const isDev = () => process.env.NODE_ENV !== 'production';
 
+let cachedTransporter = null;
+let cachedCredentialsKey = '';
+
 const getEmailCredentials = () => {
   const user = (process.env.EMAIL_USER || process.env.SMTP_USER || '').trim();
-  const host = (process.env.SMTP_HOST || 'smtp.gmail.com').trim().toLowerCase();
-  const port = Number(process.env.SMTP_PORT || 465);
-  const secret = process.env.EMAIL_PASS || process.env.SMTP_PASS || '';
-  // Google displays app passwords in groups of four.
-  const pass = host === 'smtp.gmail.com' ? secret.replace(/\s/g, '') : secret;
+  const pass = (process.env.EMAIL_PASS || process.env.SMTP_PASS || '').trim();
   // For Gmail SMTP, keep From/Reply-To aligned with the authenticated EMAIL_USER
-  const configuredFrom = (process.env.EMAIL_FROM || process.env.SMTP_FROM || '').trim();
+  const configuredFrom = (process.env.EMAIL_FROM || '').trim();
   const fromAddress = configuredFrom && configuredFrom.toLowerCase() === user.toLowerCase()
     ? configuredFrom
     : user;
-  return { user, pass, fromAddress, host, port };
+  return { user, pass, fromAddress };
 };
 
 const isEmailConfigured = () => {
-  const { user, pass, host, port } = getEmailCredentials();
-  if (!user || !pass || !host || !Number.isInteger(port) || port < 1 || port > 65535) return false;
-  return host !== 'smtp.gmail.com' || pass.length === 16;
+  const { user, pass } = getEmailCredentials();
+  return Boolean(user && pass);
 };
 
+/**
+ * Lazily creates or returns the cached Nodemailer Gmail SMTP transporter.
+ */
 const getTransporter = () => {
-  const { user, pass, host, port } = getEmailCredentials();
-  return nodemailer.createTransport({
-    host,
-    port,
-    secure: port === 465,
-    requireTLS: port !== 465,
-    connectionTimeout: 10000,
-    greetingTimeout: 10000,
-    socketTimeout: 30000,
-    auth: { user, pass }
+  const { user, pass } = getEmailCredentials();
+  if (!user || !pass) {
+    return null;
+  }
+
+  const credKey = `${user}:${pass.length}`;
+  if (cachedTransporter && cachedCredentialsKey === credKey) {
+    return cachedTransporter;
+  }
+
+  cachedTransporter = nodemailer.createTransport({
+    service: 'gmail',
+    host: 'smtp.gmail.com',
+    port: 465,
+    secure: true,
+    auth: {
+      user,
+      pass
+    }
   });
+  cachedCredentialsKey = credKey;
+  return cachedTransporter;
 };
 
 /**
@@ -49,7 +61,7 @@ const verifySmtpConnection = async () => {
   const { user } = getEmailCredentials();
   if (!isEmailConfigured()) {
     if (isDev()) {
-      console.warn('[EmailService] Gmail SMTP not configured (set EMAIL_USER and a Google App Password in EMAIL_PASS in server/.env). Emails will be skipped.');
+      console.warn('[EmailService] Gmail SMTP not configured (set EMAIL_USER and EMAIL_PASS in server/.env). Emails will be skipped.');
     }
     return { ok: false, reason: 'email_not_configured' };
   }
@@ -94,8 +106,6 @@ const sendEmail = async ({
   maxRetries = 2
 }) => {
   const recipient = (to || '').trim().toLowerCase();
-  // Reset codes belong only in the outgoing message, never in stored mail or retries.
-  const logBody = template === 'password_reset' ? {} : { html, text };
   if (!recipient || !subject) {
     return { sent: false, reason: 'missing_recipient_or_subject' };
   }
@@ -107,7 +117,7 @@ const sendEmail = async ({
       eventKey,
       status: 'failed',
       error: 'Invalid recipient email address format',
-      ...logBody,
+      text,
       metadata
     }).catch(() => {});
     return { sent: false, reason: 'invalid_recipient_email' };
@@ -154,7 +164,7 @@ const sendEmail = async ({
       eventKey,
       status: 'skipped',
       error: 'EMAIL_USER or EMAIL_PASS not configured',
-      ...logBody,
+      text,
       metadata
     }).catch(() => {});
     if (isDev()) {
@@ -172,16 +182,15 @@ const sendEmail = async ({
     template,
     eventKey,
     status: 'pending',
-    ...logBody,
+    html,
+    text,
     metadata
   }).catch(() => null);
 
   let lastError = null;
-  let attempts = 0;
   const totalAttempts = Math.max(1, maxRetries + 1);
 
   for (let attempt = 1; attempt <= totalAttempts; attempt += 1) {
-    attempts = attempt;
     try {
       const info = await transporter.sendMail({
         from: { name: 'GlowTrack', address: fromAddress },
@@ -221,12 +230,10 @@ const sendEmail = async ({
     }
   }
 
-  const errorMessage = template === 'password_reset'
-    ? 'Password reset delivery failed (' + (lastError?.code || 'SMTP') + ')'
-    : lastError?.message || 'Unknown SMTP delivery error';
+  const errorMessage = lastError?.message || 'Unknown SMTP delivery error';
   if (logDoc) {
     logDoc.status = 'failed';
-    logDoc.attempts = attempts;
+    logDoc.attempts = totalAttempts;
     logDoc.error = errorMessage;
     await logDoc.save().catch(() => {});
   }
@@ -246,9 +253,6 @@ const retryEmailLog = async (logId) => {
   const existing = await EmailLog.findById(logId);
   if (!existing) {
     throw new Error('Email log record not found');
-  }
-  if (existing.template === 'password_reset') {
-    return { sent: false, skipped: true, message: 'Request a new code from the sign-in page.' };
   }
   if (existing.status === 'sent') {
     return { sent: false, skipped: true, duplicatePrevented: true, message: 'Email was already sent successfully' };
@@ -281,7 +285,7 @@ const getEmailLogs = async ({ status, limit = 50 } = {}) => {
     query.status = status;
   }
   return EmailLog.find(query)
-    .select('-html -text')
+    .select('-html')
     .sort({ createdAt: -1 })
     .limit(Math.min(200, Math.max(1, Number(limit) || 50)))
     .lean();

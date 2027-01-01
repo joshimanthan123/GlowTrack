@@ -144,7 +144,7 @@ const getAdminStats = async (req, res) => {
     const activeDoctorsCount = await User.countDocuments({ role: 'doctor', status: 'active' });
     const pendingDoctorsCount = await User.countDocuments({ role: 'doctor', status: 'pending' });
     const appointmentsCount = await Appointment.countDocuments({ status: { $ne: 'cancelled' } });
-    const catalogUsers = await User.find({ role: { $in: ['admin', 'doctor'] } }).select('_id');
+    const catalogUsers = await User.find({ role: { $in: ['receptionist', 'doctor', 'developer'] } }).select('_id');
     const catalogUserIds = catalogUsers.map(u => u._id);
     const productsCount = await Product.countDocuments({ userId: { $in: catalogUserIds } });
 
@@ -170,22 +170,36 @@ const deleteUser = async (req, res) => {
     if (!user) {
       return res.status(404).json({ message: 'User not found' });
     }
+    if (req.user.role === 'receptionist' && user.role !== 'patient') {
+      return res.status(403).json({ message: 'Receptionists can only manage patient accounts' });
+    }
+    if (user._id.toString() === req.user._id.toString()) {
+      return res.status(400).json({ message: 'You cannot delete your own account' });
+    }
     await User.findByIdAndDelete(req.params.id);
     res.json({ message: 'User account removed successfully', userId: req.params.id });
   } catch (error) {
-    console.error('Admin Delete User Error:', error.message);
+    console.error('Delete User Error:', error.message);
     res.status(500).json({ message: 'Server error deleting user profile' });
   }
 };
 
 // @desc    Edit user account details
-// @route   PUT /admin/users/:id/edit
-// @access  Private (Admin only)
+// @route   PUT /receptionist/users/:id/edit
+// @access  Private (Receptionist or Developer)
 const editUserProfile = async (req, res) => {
   try {
     const user = await User.findById(req.params.id);
     if (!user) {
       return res.status(404).json({ message: 'User not found' });
+    }
+    if (req.user.role === 'receptionist') {
+      if (user.role !== 'patient') {
+        return res.status(403).json({ message: 'Receptionists can only edit patient profiles' });
+      }
+      if (req.body.role && req.body.role !== user.role) {
+        return res.status(403).json({ message: 'Receptionists cannot change user roles' });
+      }
     }
 
     user.name = req.body.name || user.name;
@@ -193,7 +207,9 @@ const editUserProfile = async (req, res) => {
     user.mobileNumber = req.body.mobileNumber || user.mobileNumber;
     user.age = req.body.age !== undefined ? Number(req.body.age) : user.age;
     user.gender = req.body.gender || user.gender;
-    user.role = req.body.role || user.role;
+    if (req.user.role === 'developer' && req.body.role) {
+      user.role = req.body.role;
+    }
     user.status = req.body.status || user.status;
     
     // Maintain isApproved sync
@@ -326,7 +342,7 @@ const sendTestEmail = async (req, res) => {
     if (process.env.NODE_ENV === 'production') {
       return res.status(403).json({ message: 'Test email endpoint is disabled in production' });
     }
-    const recipient = (req.body?.to || process.env.EMAIL_USER || process.env.SMTP_USER || req.user?.email || '').trim();
+    const recipient = (req.body?.to || req.user?.email || process.env.EMAIL_USER || '').trim();
     if (!recipient) {
       return res.status(400).json({ message: 'Recipient email address is required' });
     }
@@ -642,7 +658,7 @@ const resetPharmacistPassword = async (req, res) => {
 const getAdminInventory = async (req, res) => {
   try {
     const { filter, search } = req.query;
-    const catalogUsers = await User.find({ role: { $in: ['admin', 'doctor'] } }).select('_id');
+    const catalogUsers = await User.find({ role: { $in: ['receptionist', 'doctor', 'developer'] } }).select('_id');
     const catalogUserIds = catalogUsers.map(u => u._id);
 
     const products = await Product.find({

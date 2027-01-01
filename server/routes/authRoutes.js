@@ -4,8 +4,10 @@ const {
   registerUser, 
   loginUser, 
   logoutUser,
+  forgotPassword, 
   getUserProfile, 
   updateUserProfile, 
+  googleAuth, 
   googleLogin, 
   getActiveDoctors, 
   getActivePatients,
@@ -14,9 +16,7 @@ const {
   deleteProfilePhoto
 } = require('../controllers/authController');
 const { protect } = require('../middleware/authMiddleware');
-const { forgotPassword, resetPassword } = require('../controllers/passwordResetController');
 const { rateLimit } = require('../middleware/rateLimitMiddleware');
-const { getGoogleClientId } = require('../config/googleAuth');
 const { avatarUpload } = require('../middleware/uploadMiddleware');
 
 const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 100 });
@@ -24,13 +24,9 @@ const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 100 });
 router.post('/register', authLimiter, registerUser);
 router.post('/login', authLimiter, loginUser);
 router.post('/logout', protect, logoutUser);
-router.get('/api/auth/google-config', (req, res) => {
-  res.set('Cache-Control', 'no-store').json({ clientId: getGoogleClientId() });
-});
-router.post('/google-auth', authLimiter, googleLogin);
+router.post('/google-auth', authLimiter, googleAuth);
 router.post('/google-login', authLimiter, googleLogin);
-router.post('/forgot-password', rateLimit({ max: 10 }), forgotPassword);
-router.post('/reset-password', rateLimit({ max: 30 }), resetPassword);
+router.post('/forgot-password', authLimiter, forgotPassword);
 router.get('/profile', protect, getUserProfile);
 router.put('/profile', protect, updateUserProfile);
 router.post('/profile/photo', protect, avatarUpload.single('photo'), uploadProfilePhoto);

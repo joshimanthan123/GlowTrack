@@ -15,12 +15,12 @@ const { upload } = require('../middleware/uploadMiddleware');
 
 router.get('/catalog', protect, getGlobalCatalog);
 router.get('/catalog/:id', protect, getCatalogProductById);
-router.post('/', protect, authorize('admin', 'doctor'), upload.single('image'), addProduct);
+router.post('/', protect, authorize('receptionist', 'doctor', 'developer'), upload.single('image'), addProduct);
 router.get('/', protect, getProducts);
-router.patch('/:id/stock', protect, authorize('admin', 'doctor'), updateProductStock);
-router.put('/:id', protect, authorize('admin', 'doctor'), upload.single('image'), updateProduct);
-router.put('/', protect, authorize('admin', 'doctor'), upload.single('image'), updateProduct);
-router.delete('/:id', protect, authorize('admin', 'doctor'), deleteProduct);
-router.delete('/', protect, authorize('admin', 'doctor'), deleteProduct);
+router.patch('/:id/stock', protect, authorize('receptionist', 'doctor', 'developer'), updateProductStock);
+router.put('/:id', protect, authorize('receptionist', 'doctor', 'developer'), upload.single('image'), updateProduct);
+router.put('/', protect, authorize('receptionist', 'doctor', 'developer'), upload.single('image'), updateProduct);
+router.delete('/:id', protect, authorize('receptionist', 'doctor', 'developer'), deleteProduct);
+router.delete('/', protect, authorize('receptionist', 'doctor', 'developer'), deleteProduct);
 
 module.exports = router;

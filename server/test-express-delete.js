@@ -1,4 +1,3 @@
-process.env.JWT_SECRET ||= require('node:crypto').randomBytes(32).toString('hex');
 const express = require('express');
 const mongoose = require('mongoose');
 const jwt = require('jsonwebtoken');
@@ -36,7 +35,7 @@ const runTest = async () => {
     status: 'active'
   });
   
-  const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, { expiresIn: '1d' });
+  const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET || 'supersecretglowtracktokenkey123!', { expiresIn: '1d' });
   console.log('Test user & token created.');
 
   // Start listening on port 5999

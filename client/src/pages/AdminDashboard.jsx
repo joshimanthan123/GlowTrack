@@ -1069,7 +1069,7 @@ export default function AdminDashboard({ activeTab: initialTab = 'stats' }) {
                               {log.error || log.messageId || '—'}
                             </td>
                             <td className="p-3 text-right">
-                              {log.status === 'failed' && log.template !== 'password_reset' ? (
+                              {log.status === 'failed' ? (
                                 <button
                                   type="button"
                                   disabled={retryingLogId === log._id}

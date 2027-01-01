@@ -55,7 +55,7 @@ const run = async () => {
     const hash = await bcrypt.hash('TestPass123!', salt);
 
     const [adminUser, doctorUser, patientUser] = await User.create([
-      { name: 'Test Admin', email: `e2e_admin_${ts}@test.com`, password: hash, role: 'admin', status: 'active', isApproved: true },
+      { name: 'Test Dev', email: `e2e_dev_${ts}@test.com`, password: hash, role: 'developer', status: 'active', isApproved: true },
       { name: 'Test Doctor', email: `e2e_doc_${ts}@test.com`, password: hash, role: 'doctor', status: 'active', isApproved: true },
       { name: 'Test Patient', email: `e2e_pat_${ts}@test.com`, password: hash, role: 'patient', status: 'active', isApproved: true }
     ]);
@@ -82,11 +82,12 @@ const run = async () => {
     });
     assert.strictEqual(pubPharm.status, 403, 'Public pharmacist registration must be rejected');
 
-    const createPharm = await req('POST', '/admin/pharmacists', {
+    const createPharm = await req('POST', '/developer/users', {
       name: 'Test Pharmacist',
       email: `e2e_pharm_${ts}@test.com`,
       password: 'TempPass123!',
-      mobileNumber: '9998887776'
+      mobileNumber: '9998887776',
+      role: 'pharmacist'
     }, adminToken);
     assert.strictEqual(createPharm.status, 201, `Admin create pharmacist failed: ${JSON.stringify(createPharm.data)}`);
     assert.strictEqual(createPharm.data.mustChangePassword, true);

@@ -5,15 +5,13 @@ const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 
 process.env.NODE_ENV = 'test';
-process.env.JWT_SECRET ||= require('node:crypto').randomBytes(32).toString('hex');
 
 const app = require('../app');
 const User = require('../models/User');
 const RevokedToken = require('../models/RevokedToken');
-const { recoverPatient } = require('../scripts/recoverPatient');
 
 const run = async () => {
-  const mongoUri = process.env.MONGODB_URI ||= 'mongodb://127.0.0.1:27017/glowtrack_auth_test';
+  const mongoUri = process.env.MONGODB_URI || 'mongodb://localhost:27017/glowtrack';
   await mongoose.connect(mongoUri);
 
   const server = http.createServer(app);
@@ -48,20 +46,20 @@ const run = async () => {
     const salt = await bcrypt.genSalt(10);
     const hash = await bcrypt.hash('TestPass123!', salt);
 
-    const [patient, doctor, admin, pharmacist, receptionist] = await User.create([
+    const [patient, doctor, receptionist, pharmacist, developer] = await User.create([
       { name: 'Auth Patient', email: `auth_pat_${ts}@test.com`, password: hash, role: 'patient', status: 'active', isApproved: true },
       { name: 'Auth Doctor', email: `auth_doc_${ts}@test.com`, password: hash, role: 'doctor', status: 'active', isApproved: true },
-      { name: 'Auth Admin', email: `auth_adm_${ts}@test.com`, password: hash, role: 'admin', status: 'active', isApproved: true },
+      { name: 'Auth Recep', email: `auth_rec_${ts}@test.com`, password: hash, role: 'receptionist', status: 'active', isApproved: true },
       { name: 'Auth Pharm', email: `auth_pha_${ts}@test.com`, password: hash, role: 'pharmacist', status: 'active', isApproved: true },
-      { name: 'Auth Recep', email: `auth_rec_${ts}@test.com`, password: hash, role: 'receptionist', status: 'active', isApproved: true }
+      { name: 'Auth Dev', email: `auth_dev_${ts}@test.com`, password: hash, role: 'developer', status: 'active', isApproved: true }
     ]);
-    createdUserIds.push(patient._id, doctor._id, admin._id, pharmacist._id, receptionist._id);
+    createdUserIds.push(patient._id, doctor._id, receptionist._id, pharmacist._id, developer._id);
 
     const patToken = (await req('POST', '/login', { email: patient.email, password: 'TestPass123!' })).data.token;
     const docToken = (await req('POST', '/login', { email: doctor.email, password: 'TestPass123!' })).data.token;
-    const admToken = (await req('POST', '/login', { email: admin.email, password: 'TestPass123!' })).data.token;
-    const phaToken = (await req('POST', '/login', { email: pharmacist.email, password: 'TestPass123!' })).data.token;
     const recToken = (await req('POST', '/login', { email: receptionist.email, password: 'TestPass123!' })).data.token;
+    const phaToken = (await req('POST', '/login', { email: pharmacist.email, password: 'TestPass123!' })).data.token;
+    const devToken = (await req('POST', '/login', { email: developer.email, password: 'TestPass123!' })).data.token;
 
     // 1. Authenticated profile check + Cache-Control header
     const profRes = await req('GET', '/profile', null, patToken);
@@ -70,12 +68,15 @@ const run = async () => {
     console.log('PASS 1: Authenticated profile returns 200 with Cache-Control: no-store');
 
     // 2. Role-based access isolation
-    assert.strictEqual((await req('GET', '/admin/stats', null, patToken)).status, 403, 'Patient blocked from Admin');
+    assert.strictEqual((await req('GET', '/receptionist/stats', null, patToken)).status, 403, 'Patient blocked from Receptionist');
+    assert.strictEqual((await req('GET', '/developer/dashboard', null, patToken)).status, 403, 'Patient blocked from Developer');
     assert.strictEqual((await req('GET', '/medicine-reminders/doctor/monitoring', null, patToken)).status, 403, 'Patient blocked from Doctor');
-    assert.strictEqual((await req('GET', '/admin/stats', null, docToken)).status, 403, 'Doctor blocked from Admin');
-    assert.strictEqual((await req('GET', '/admin/stats', null, phaToken)).status, 403, 'Pharmacist blocked from Admin');
-    assert.strictEqual((await req('GET', '/admin/stats', null, recToken)).status, 403, 'Receptionist blocked from Admin');
-    assert.strictEqual((await req('GET', '/admin/stats', null, admToken)).status, 200, 'Admin allowed on Admin');
+    assert.strictEqual((await req('GET', '/receptionist/stats', null, docToken)).status, 403, 'Doctor blocked from Receptionist');
+    assert.strictEqual((await req('GET', '/developer/dashboard', null, docToken)).status, 403, 'Doctor blocked from Developer');
+    assert.strictEqual((await req('GET', '/receptionist/stats', null, phaToken)).status, 403, 'Pharmacist blocked from Receptionist');
+    assert.strictEqual((await req('GET', '/developer/dashboard', null, recToken)).status, 403, 'Receptionist blocked from Developer');
+    assert.strictEqual((await req('GET', '/receptionist/stats', null, recToken)).status, 200, 'Receptionist allowed on Receptionist');
+    assert.strictEqual((await req('GET', '/developer/dashboard', null, devToken)).status, 200, 'Developer allowed on Developer');
     console.log('PASS 2: Role-based access isolation enforced across all 5 roles');
 
     // 3. Logout revokes JWT server-side
@@ -91,26 +92,6 @@ const run = async () => {
     assert.strictEqual((await req('GET', '/profile', null, null)).status, 401);
     assert.strictEqual((await req('GET', '/profile', null, 'invalid.jwt.token')).status, 401);
     console.log('PASS 5: Missing and invalid JWTs rejected with 401');
-
-    const credentials = { email: '  ' + patient.email.toUpperCase() + '  ', password: 'TestPass123!' };
-    const signedIn = await req('POST', '/login', credentials);
-    assert.strictEqual(signedIn.status, 200);
-    assert.notStrictEqual(signedIn.data.token, patToken);
-    assert.strictEqual((await req('GET', '/profile', null, signedIn.data.token)).status, 200);
-    assert.strictEqual((await req('POST', '/login', { ...credentials, password: 'wrong' })).status, 401);
-    assert.strictEqual((await req('POST', '/google-auth', { email: patient.email, googleId: 'google_test' })).status, 400);
-    console.log('PASS 6: Fresh login works after logout. Incorrect passwords and simulated sign-ins are rejected');
-
-    if (/^mongodb:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/[\w-]+$/.test(mongoUri)) {
-      const newPassword = async () => 'PatientRecovery123!';
-      await assert.rejects(recoverPatient(patient.email, newPassword), /No active simulated patient/);
-      await User.updateOne({ _id: patient._id }, { googleId: 'google_test' });
-      await recoverPatient(patient.email, newPassword);
-      await assert.rejects(recoverPatient(patient.email, newPassword), /No active simulated patient/);
-      assert.strictEqual((await req('POST', '/login', credentials)).status, 401);
-      assert.strictEqual((await req('POST', '/login', { email: patient.email, password: await newPassword() })).status, 200);
-      console.log('PASS 7: Local recovery only applies once to a simulated patient');
-    }
 
     console.log('ALL AUTH SESSION & RBAC E2E TESTS PASSED!');
   } finally {

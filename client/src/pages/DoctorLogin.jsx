@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
-import { GoogleSignIn } from '../components/GoogleSignIn';
+import { motion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
 import { authService } from '../services/api';
 import { 
@@ -28,7 +27,7 @@ export default function DoctorLogin() {
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const { login, googleLogin, setUser } = useAuth();
+  const { login, setUser } = useAuth();
   const navigate = useNavigate();
 
   React.useEffect(() => {
@@ -59,7 +58,7 @@ export default function DoctorLogin() {
         return setError('Doctor account not found.');
       }
 
-      navigate('/', { replace: true });
+      navigate('/doctor', { replace: true });
     } catch (err) {
       setError(err.message || 'Invalid credentials');
     } finally {
@@ -67,26 +66,8 @@ export default function DoctorLogin() {
     }
   };
 
-  const onGoogleSuccess = async (credentialResponse) => {
-    setLoading(true);
-    setError('');
-    setSuccess('');
-
-    try {
-      const idToken = credentialResponse.credential;
-      // Send Google token and specify 'doctor' role
-      await googleLogin(idToken, 'doctor');
-      navigate('/');
-    } catch (err) {
-      // Show specific requirements errors e.g. "Doctor account not found."
-      setError(err.message || 'Google Authentication failed');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   return (
-    <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center px-4 py-12 bg-gradient-to-tr from-[#F8FAFC] via-[#F1F5F9] to-[#E2E8F0] dark:from-[#0F172A] dark:via-[#1E293B] dark:to-[#0F172A] theme-transition relative">
+    <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center px-4 py-8 sm:py-12 bg-gradient-to-tr from-[#F8FAFC] via-[#F1F5F9] to-[#E2E8F0] dark:from-[#0F172A] dark:via-[#1E293B] dark:to-[#0F172A] theme-transition relative overflow-hidden">
       
       {/* Decorative Orbs */}
       <div className="absolute top-20 left-10 w-72 h-72 bg-indigo-500/10 dark:bg-indigo-500/5 rounded-full filter blur-3xl" />
@@ -96,7 +77,7 @@ export default function DoctorLogin() {
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6 }}
-        className="w-full max-w-md p-8 sm:p-10 rounded-3xl bg-white dark:bg-night-card shadow-soft-lg border border-black/5 dark:border-white/5 relative z-10"
+        className="w-full max-w-md p-6 sm:p-10 rounded-3xl bg-white dark:bg-night-card shadow-soft-lg border border-black/5 dark:border-white/5 relative z-10"
       >
         {/* Brand Header */}
         <div className="flex flex-col items-center text-center mb-8">
@@ -193,12 +174,20 @@ export default function DoctorLogin() {
               'Practitioner Sign In'
             )}
           </button>
-
-          <GoogleSignIn onSuccess={onGoogleSuccess} onError={() => setError('Google sign-in failed. Please try again.')} />
         </form>
 
         {/* Footer switches */}
         <div className="mt-8 pt-6 border-t border-black/5 dark:border-white/5 space-y-4">
+          <p className="text-center text-[15px] text-gray-600 dark:text-slate-300 font-medium">
+            New practitioner?{' '}
+            <Link
+              to="/register?role=doctor"
+              className="font-bold text-indigo-700 dark:text-indigo-400 underline underline-offset-4"
+            >
+              Register as Doctor
+            </Link>
+          </p>
+
           {/* Portal Switcher */}
           <div className="flex justify-center items-center gap-3 text-sm font-bold text-gray-600 dark:text-slate-300">
             <span>Switch Portal:</span>
@@ -210,10 +199,10 @@ export default function DoctorLogin() {
             </Link>
             <span className="opacity-50">|</span>
             <Link 
-              to="/admin/login" 
+              to="/receptionist/login" 
               className="flex items-center gap-1 text-rose-600 dark:text-rose-400 hover:underline"
             >
-              <ShieldAlert className="w-4 h-4" /> Admin
+              <ShieldAlert className="w-4 h-4" /> Receptionist
             </Link>
             <span className="opacity-50">|</span>
             <Link 

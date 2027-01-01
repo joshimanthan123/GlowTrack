@@ -115,12 +115,12 @@ export const Navbar = () => {
       ];
     }
     
-    if (currentUser.role === 'admin') {
+    if (currentUser.role === 'receptionist') {
       return [
-        { path: '/', label: 'Admin Desk', icon: LayoutDashboard },
-        { path: '/admin/appointments', label: 'Clinic Payments', icon: Calendar },
-        { path: '/admin/doctors', label: 'Doctors', icon: Users },
-        { path: '/admin/users', label: 'Users', icon: ShieldAlert }
+        { path: '/receptionist', label: 'Receptionist Desk', icon: LayoutDashboard },
+        { path: '/receptionist/appointments', label: 'Appointments & Payments', icon: Calendar },
+        { path: '/receptionist/doctors', label: 'Doctor Schedules', icon: Users },
+        { path: '/receptionist/users', label: 'Patients', icon: ShieldAlert }
       ];
     }
     
@@ -137,8 +137,8 @@ export const Navbar = () => {
 
   const navItems = getNavItems();
 
-  if (!currentUser || currentUser.role === 'patient' || ['/login', '/register', '/doctor/login', '/admin/login', '/pharmacy/login'].includes(location.pathname)) {
-    return null; // Patient/Doctor/Admin use their respective layouts; auth pages have no navbar
+  if (!currentUser || ['patient', 'doctor', 'receptionist', 'pharmacist', 'developer'].includes(currentUser.role) || ['/login', '/register', '/doctor/login', '/receptionist/login', '/pharmacy/login', '/developer-access'].includes(location.pathname)) {
+    return null; // Portals use their respective layouts; auth pages have no navbar
   }
 
   const toggleTheme = () => {

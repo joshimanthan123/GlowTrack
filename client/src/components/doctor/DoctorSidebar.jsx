@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 
 export const DOCTOR_NAV_ITEMS = [
-  { id: 'dashboard', label: 'Dashboard', to: '/', icon: LayoutDashboard },
+  { id: 'dashboard', label: 'Dashboard', to: '/doctor', icon: LayoutDashboard },
   { id: 'appointments', label: 'Appointments', to: '/doctor/appointments', icon: CalendarCheck },
   { id: 'patients', label: 'My Patients', to: '/doctor/patients', icon: Users },
   { id: 'records', label: 'Patient Records', to: '/doctor/records', icon: FolderHeart },
@@ -42,7 +42,7 @@ export const DoctorSidebar = ({
   const location = useLocation();
 
   const isActive = (to) => {
-    if (to === '/') return location.pathname === '/';
+    if (to === '/doctor') return location.pathname === '/doctor' || location.pathname === '/';
     return location.pathname === to || location.pathname.startsWith(`${to}/`);
   };
 

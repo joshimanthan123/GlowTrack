@@ -17,11 +17,7 @@ const protect = async (req, res, next) => {
       }
 
       // Decode and verify token
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
-
-      if (decoded.purpose) {
-        return res.status(401).json({ message: 'A sign-in token is required.' });
-      }
+      const decoded = jwt.verify(token, process.env.JWT_SECRET || 'supersecretglowtracktokenkey123!');
 
       // Reject revoked/logged-out tokens
       const tokenHash = hashToken(token);
@@ -34,9 +30,6 @@ const protect = async (req, res, next) => {
       req.user = await User.findById(decoded.id).select('-password');
       if (!req.user) {
         return res.status(401).json({ message: 'Not authorized, user not found' });
-      }
-      if ((decoded.sessionVersion ?? 0) !== req.user.sessionVersion) {
-        return res.status(401).json({ message: 'Password reset. Please sign in again.' });
       }
       if (req.user.status === 'suspended') {
         return res.status(403).json({ message: 'Account suspended. Contact administration.' });
@@ -61,11 +54,18 @@ const protect = async (req, res, next) => {
   }
 };
 
-const isAdmin = (req, res, next) => {
-  if (req.user && req.user.role === 'admin') {
+const isReceptionist = (req, res, next) => {
+  if (req.user && ['receptionist', 'developer'].includes(req.user.role)) {
     return next();
   }
-  return res.status(403).json({ message: 'Access denied: Administrator privileges required' });
+  return res.status(403).json({ message: 'Access denied: Receptionist privileges required' });
+};
+
+const isDeveloper = (req, res, next) => {
+  if (req.user && req.user.role === 'developer') {
+    return next();
+  }
+  return res.status(403).json({ message: 'Access denied: Developer privileges required' });
 };
 
 const isDoctor = (req, res, next) => {
@@ -75,4 +75,4 @@ const isDoctor = (req, res, next) => {
   return res.status(403).json({ message: 'Access denied: Medical practitioner privileges required' });
 };
 
-module.exports = { protect, isAdmin, isDoctor };
+module.exports = { protect, isReceptionist, isDeveloper, isDoctor };

@@ -12,7 +12,7 @@ const userSchema = new mongoose.Schema({
     trim: true,
     lowercase: true,
     match: [
-      /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+      /^\w+([\.-]?\w+)*@\w+([\.-]?\w+)*(\.\w{2,})+$/,
       'Please add a valid email'
     ]
   },
@@ -21,23 +21,13 @@ const userSchema = new mongoose.Schema({
     required: function() { return this.provider === 'local'; },
     minlength: 6
   },
-  sessionVersion: { type: Number, default: 0 },
-  passwordReset: {
-    type: new mongoose.Schema({
-      digest: String,
-      expiresAt: Date,
-      resendAt: Date,
-      attemptsLeft: Number
-    }, { _id: false }),
-    select: false
-  },
   mobileNumber: {
     type: String,
     default: ''
   },
   role: {
     type: String,
-    enum: ['patient', 'doctor', 'admin', 'receptionist', 'pharmacist'],
+    enum: ['patient', 'doctor', 'receptionist', 'pharmacist', 'developer'],
     default: 'patient'
   },
   provider: {
@@ -55,7 +45,7 @@ const userSchema = new mongoose.Schema({
   },
   isApproved: {
     type: Boolean,
-    default: function() { return this.role !== 'doctor'; }
+    default: true
   },
   isVerified: {
     type: Boolean,
@@ -68,7 +58,7 @@ const userSchema = new mongoose.Schema({
   status: {
     type: String,
     enum: ['active', 'suspended', 'pending'],
-    default: function() { return this.role === 'doctor' ? 'pending' : 'active'; }
+    default: 'active'
   },
   age: {
     type: Number
@@ -127,19 +117,6 @@ const userSchema = new mongoose.Schema({
   }
 }, {
   timestamps: true
-});
-
-// Local users may have empty or legacy simulator IDs. Only verified links are unique.
-userSchema.index({ googleId: 1 }, {
-  unique: true,
-  partialFilterExpression: { provider: 'google', googleId: { $gt: '' } }
-});
-
-// A password or address change also cancels any outstanding email code.
-userSchema.pre('save', function () {
-  if (!this.isNew && (this.isModified('password') || this.isModified('email'))) {
-    this.passwordReset = undefined;
-  }
 });
 
 module.exports = mongoose.model('User', userSchema);

@@ -157,7 +157,7 @@ const getSchedules = async (req, res) => {
       query.patientId = req.user.id;
     } else if (req.user.role === 'doctor') {
       query.doctorId = req.user.id;
-    } else if (req.user.role !== 'admin') {
+    } else if (req.user.role !== 'developer') {
       return res.status(403).json({ message: 'Not authorized' });
     }
 

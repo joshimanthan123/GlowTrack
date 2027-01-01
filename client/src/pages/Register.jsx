@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import { GoogleLogin } from '@react-oauth/google';
 import { useAuth } from '../context/AuthContext';
-import { PatientGoogleSignIn } from '../components/GoogleSignIn';
+import { useTheme } from '../components/ThemeProvider';
 import { Sparkles, Mail, Lock, User, Loader2, Award, ClipboardList } from 'lucide-react';
 
 const skinTypeOptions = ['Oily', 'Dry', 'Combination', 'Normal', 'Sensitive'];
@@ -16,12 +17,18 @@ const goalOptions = [
 ];
 
 export default function Register() {
+  const [searchParams] = useSearchParams();
+  const paramRole = searchParams.get('role');
+  const initialRole = ['patient', 'doctor', 'receptionist', 'pharmacist'].includes(paramRole)
+    ? paramRole
+    : 'patient';
+
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [mobileNumber, setMobileNumber] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [role, setRole] = useState('patient'); // patient, doctor, admin
+  const [role, setRole] = useState(initialRole); // patient, doctor
   
   // Patient Fields
   const [skinType, setSkinType] = useState('Normal');
@@ -35,8 +42,23 @@ export default function Register() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
+  const { register, googleLogin } = useAuth();
+  const { resolvedTheme } = useTheme();
   const navigate = useNavigate();
-  const { register } = useAuth();
+
+  const onGoogleSuccess = async (credentialResponse) => {
+    setLoading(true);
+    setError('');
+    setSuccess('');
+    try {
+      const data = await googleLogin(credentialResponse.credential, 'patient');
+      navigate(data.role === 'doctor' ? '/doctor' : '/', { replace: true });
+    } catch (err) {
+      setError(err.message || 'Google Sign Up failed');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleGoalToggle = (goalId) => {
     if (skinGoals.includes(goalId)) {
@@ -79,12 +101,19 @@ export default function Register() {
         payload.allergies = [licenseNumber];
       }
 
-      const data = await register(payload);
-      if (data.status === 'pending') {
-        setSuccess('Registration received. You can sign in once an admin approves your account.');
-        return;
-      }
-      navigate('/', { replace: true });
+      const res = await register(payload);
+      setSuccess('Account registered successfully! Redirecting...');
+      const targetPath =
+        res.role === 'doctor'
+          ? '/doctor'
+          : res.role === 'receptionist'
+            ? '/receptionist'
+            : res.role === 'pharmacist'
+              ? '/pharmacy/dashboard'
+              : '/';
+      setTimeout(() => {
+        navigate(targetPath, { replace: true });
+      }, 600);
     } catch (err) {
       setError(err.message || 'Server error during registration');
     } finally {
@@ -135,46 +164,27 @@ export default function Register() {
 
         <form onSubmit={handleRegister} className="space-y-6">
           {/* Role selector */}
-          <div className="flex p-1 rounded-2xl bg-day-bg dark:bg-night-bg/60 border border-black/10 dark:border-white/10 gap-1">
-            <button
-              type="button"
-              onClick={() => setRole('patient')}
-              className={`flex-1 py-2.5 px-2 rounded-xl text-sm font-bold transition-all ${
-                role === 'patient'
-                  ? 'bg-white dark:bg-night-card shadow-sm text-violet-700 dark:text-night-primary'
-                  : 'text-gray-600 dark:text-slate-300 hover:text-day-text dark:hover:text-night-text'
-              }`}
-            >
-              Patient Sign Up
-            </button>
-            <button
-              type="button"
-              onClick={() => setRole('doctor')}
-              className={`flex-1 py-2.5 px-2 rounded-xl text-sm font-bold transition-all ${
-                role === 'doctor'
-                  ? 'bg-white dark:bg-night-card shadow-sm text-violet-700 dark:text-night-primary'
-                  : 'text-gray-600 dark:text-slate-300 hover:text-day-text dark:hover:text-night-text'
-              }`}
-            >
-              Doctor Registration
-            </button>
-            <button
-              type="button"
-              onClick={() => setRole('admin')}
-              className={`flex-1 py-2.5 px-2 rounded-xl text-sm font-bold transition-all ${
-                role === 'admin'
-                  ? 'bg-white dark:bg-night-card shadow-sm text-violet-700 dark:text-night-primary'
-                  : 'text-gray-600 dark:text-slate-300 hover:text-day-text dark:hover:text-night-text'
-              }`}
-            >
-              Admin Registration
-            </button>
+          <div className="grid grid-cols-2 sm:grid-cols-4 p-1 rounded-2xl bg-day-bg dark:bg-night-bg/60 border border-black/10 dark:border-white/10 gap-1">
+            {[
+              { id: 'patient', label: 'Patient' },
+              { id: 'doctor', label: 'Doctor' },
+              { id: 'receptionist', label: 'Receptionist' },
+              { id: 'pharmacist', label: 'Pharmacist' }
+            ].map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setRole(item.id)}
+                className={`py-2.5 px-2 rounded-xl text-sm font-bold transition-all ${
+                  role === item.id
+                    ? 'bg-white dark:bg-night-card shadow-sm text-violet-700 dark:text-night-primary'
+                    : 'text-gray-600 dark:text-slate-300 hover:text-day-text dark:hover:text-night-text'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
           </div>
-
-          {role === 'patient' && (
-            <PatientGoogleSignIn editing={!!(email || password || name)} busy={loading}
-              setBusy={setLoading} onError={message => { setSuccess(''); setError(message); }} />
-          )}
 
           {/* Name & Email */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -352,7 +362,7 @@ export default function Register() {
                 />
               </div>
               <p className="text-[13px] text-gray-600 dark:text-slate-300 italic mt-1">
-                Registered profiles will be cross-referenced with medical databases before approval.
+                Your practitioner profile will be activated immediately upon registration.
               </p>
             </div>
           )}
@@ -369,14 +379,47 @@ export default function Register() {
                 Submitting Registration...
               </>
             ) : (
-              role === 'doctor' 
-                ? 'Submit Credentials' 
-                : role === 'admin' 
-                ? 'Create Admin Account' 
-                : 'Create Patient Account'
+              role === 'doctor'
+                ? 'Create Doctor Account'
+                : role === 'receptionist'
+                  ? 'Create Receptionist Account'
+                  : role === 'pharmacist'
+                    ? 'Create Pharmacist Account'
+                    : 'Create Patient Account'
             )}
           </button>
 
+          {role === 'patient' && (
+            <>
+              {/* Divider */}
+              <div className="relative flex items-center justify-center my-4">
+                <div className="absolute inset-0 flex items-center">
+                  <div className="w-full border-t border-black/5 dark:border-white/5" />
+                </div>
+                <span className="relative px-3 bg-white dark:bg-night-card text-xs uppercase font-bold text-gray-600 dark:text-slate-300">
+                  Or continue with
+                </span>
+              </div>
+
+              {/* Google Button (Patients only) */}
+              {import.meta.env.VITE_GOOGLE_CLIENT_ID && import.meta.env.VITE_GOOGLE_CLIENT_ID !== 'your_google_client_id_here' ? (
+                <div className="w-full flex justify-center GoogleLoginWrapper">
+                  <GoogleLogin
+                    onSuccess={onGoogleSuccess}
+                    onError={() => setError('Google Sign Up failed. Please try again.')}
+                    theme={resolvedTheme === 'dark' ? 'filled_blue' : 'outline'}
+                    shape="pill"
+                    size="large"
+                    width="300"
+                  />
+                </div>
+              ) : (
+                <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-800 dark:text-amber-300 text-sm font-semibold text-center leading-relaxed">
+                  Google Sign-In is currently disabled: Please set a valid VITE_GOOGLE_CLIENT_ID in client/.env
+                </div>
+              )}
+            </>
+          )}
         </form>
 
         {/* Navigation to Login */}
@@ -390,6 +433,7 @@ export default function Register() {
           </Link>
         </p>
       </motion.div>
+
     </div>
   );
 }

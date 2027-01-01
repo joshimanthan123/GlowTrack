@@ -25,7 +25,7 @@ const run = async () => {
   console.log('EMAIL_PASS configured:', Boolean(process.env.EMAIL_PASS));
 
   if (!isEmailConfigured()) {
-    console.error('Set EMAIL_USER and a 16-character Google App Password in EMAIL_PASS in server/.env.');
+    console.error('Error: EMAIL_USER and EMAIL_PASS must be set in server/.env before running this test.');
     process.exit(1);
   }
 

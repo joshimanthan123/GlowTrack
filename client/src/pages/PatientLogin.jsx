@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { PasswordResetForm } from '../components/PasswordResetForm';
-import { PatientGoogleSignIn } from '../components/GoogleSignIn';
+import { GoogleLogin } from '@react-oauth/google';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../components/ThemeProvider';
 import { authService } from '../services/api';
 import { 
   Sparkles, 
@@ -12,6 +12,7 @@ import {
   Eye, 
   EyeOff, 
   Loader2, 
+  ArrowLeft, 
   User, 
   Stethoscope, 
   ShieldAlert,
@@ -30,8 +31,10 @@ export default function PatientLogin() {
 
   // Forgot password flow
   const [isForgotPassword, setIsForgotPassword] = useState(false);
+  const [resetEmail, setResetEmail] = useState('');
 
-  const { login, setUser } = useAuth();
+  const { login, googleLogin, setUser } = useAuth();
+  const { resolvedTheme } = useTheme();
   const navigate = useNavigate();
 
   React.useEffect(() => {
@@ -57,7 +60,7 @@ export default function PatientLogin() {
       if (data.role !== 'patient') {
         authService.logout();
         setUser(null);
-        return setError('This account is not a Patient account. Please use the Doctor, Admin, or Pharmacy portal below.');
+        return setError('This account is not a Patient account. Please use the Doctor or Receptionist portal below.');
       }
       navigate('/', { replace: true });
     } catch (err) {
@@ -67,8 +70,48 @@ export default function PatientLogin() {
     }
   };
 
+  const handleForgotPassword = async (e) => {
+    e.preventDefault();
+    if (!resetEmail) return setError('Please enter your email');
+
+    setLoading(true);
+    setError('');
+    setSuccess('');
+
+    try {
+      const res = await authService.forgotPassword(resetEmail);
+      setSuccess(res.message || 'Password reset link sent!');
+      setResetEmail('');
+    } catch (err) {
+      setError(err.message || 'Error processing request');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const onGoogleSuccess = async (credentialResponse) => {
+    setLoading(true);
+    setError('');
+    setSuccess('');
+
+    try {
+      const idToken = credentialResponse.credential;
+      const data = await googleLogin(idToken, 'patient');
+      if (data.role !== 'patient') {
+        authService.logout();
+        setUser(null);
+        return setError('This account is not a Patient account. Please use the Doctor or Receptionist portal below.');
+      }
+      navigate('/', { replace: true });
+    } catch (err) {
+      setError(err.message || 'Google Authentication failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
-    <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center px-4 py-12 bg-gradient-to-tr from-[#FAF8FC] via-[#FAFAFC] to-[#FDF8FA] dark:from-[#0F172A] dark:via-[#1E293B] dark:to-[#0F172A] theme-transition relative">
+    <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center px-4 py-8 sm:py-12 bg-gradient-to-tr from-[#FAF8FC] via-[#FAFAFC] to-[#FDF8FA] dark:from-[#0F172A] dark:via-[#1E293B] dark:to-[#0F172A] theme-transition relative overflow-hidden">
       
       {/* Decorative Orbs */}
       <div className="absolute top-20 left-10 w-72 h-72 bg-day-primary/10 dark:bg-night-primary/5 rounded-full filter blur-3xl" />
@@ -78,7 +121,7 @@ export default function PatientLogin() {
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6 }}
-        className="w-full max-w-md p-8 sm:p-10 rounded-3xl bg-white dark:bg-night-card shadow-soft-lg border border-black/5 dark:border-white/5 relative z-10"
+        className="w-full max-w-md p-6 sm:p-10 rounded-3xl bg-white dark:bg-night-card shadow-soft-lg border border-black/5 dark:border-white/5 relative z-10"
       >
         {/* Brand Header */}
         <div className="flex flex-col items-center text-center mb-8">
@@ -89,7 +132,7 @@ export default function PatientLogin() {
             {isForgotPassword ? 'Reset Password' : 'Patient Portal'}
           </h2>
           <p className="mt-2 text-[15px] text-gray-600 dark:text-slate-300 font-medium">
-            {isForgotPassword ? 'Use a verification code sent to your email' : "Log in to track your skin's health journey"}
+            {isForgotPassword ? 'Enter your email to request link' : "Log in to track your skin's health journey"}
           </p>
         </div>
 
@@ -127,9 +170,6 @@ export default function PatientLogin() {
               onSubmit={handleLogin} 
               className="space-y-5"
             >
-              <PatientGoogleSignIn editing={!!(email || password)} busy={loading}
-                setBusy={setLoading} onError={message => { setSuccess(''); setError(message); }} />
-
               {/* Email field */}
               <div className="space-y-1.5">
                 <label className="gt-label">
@@ -198,20 +238,88 @@ export default function PatientLogin() {
                 )}
               </button>
 
+              {/* Divider */}
+              <div className="relative flex items-center justify-center my-4">
+                <div className="absolute inset-0 flex items-center">
+                  <div className="w-full border-t border-black/5 dark:border-white/5" />
+                </div>
+                <span className="relative px-3 bg-white dark:bg-night-card text-xs uppercase font-bold text-gray-600 dark:text-slate-300">
+                  Or continue with
+                </span>
+              </div>
+
+              {/* Real Google Button Container */}
+              {import.meta.env.VITE_GOOGLE_CLIENT_ID && import.meta.env.VITE_GOOGLE_CLIENT_ID !== 'your_google_client_id_here' ? (
+                <div className="w-full flex justify-center GoogleLoginWrapper">
+                  <GoogleLogin
+                    onSuccess={onGoogleSuccess}
+                    onError={() => setError('Google Sign In failed. Please try again.')}
+                    theme={resolvedTheme === 'dark' ? 'filled_blue' : 'outline'}
+                    shape="pill"
+                    size="large"
+                    width="300"
+                  />
+                </div>
+              ) : (
+                <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-800 dark:text-amber-300 text-sm font-semibold text-center leading-relaxed">
+                  Google Sign-In is currently disabled: Please set a valid VITE_GOOGLE_CLIENT_ID in client/.env
+                </div>
+              )}
+
             </motion.form>
           ) : (
-            <PasswordResetForm
-              key="reset"
-              initialEmail={email}
-              onBack={() => setIsForgotPassword(false)}
-              onComplete={(address, message) => {
-                setEmail(address);
-                setPassword('');
-                setShowPassword(false);
-                setSuccess(message);
-                setIsForgotPassword(false);
-              }}
-            />
+            /* Forgot Password Form */
+            <motion.form 
+              key="forgot-form"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onSubmit={handleForgotPassword} 
+              className="space-y-5"
+            >
+              <div className="space-y-1.5">
+                <label className="gt-label">
+                  Email Address
+                </label>
+                <div className="relative">
+                  <Mail className="absolute left-4 top-4 w-4 h-4 text-gray-600 dark:text-slate-300" />
+                  <input
+                    type="email"
+                    required
+                    value={resetEmail}
+                    onChange={(e) => setResetEmail(e.target.value)}
+                    placeholder="your.email@example.com"
+                    className="gt-input pl-11 pr-4"
+                  />
+                </div>
+              </div>
+
+              {/* Reset Button */}
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full py-3.5 rounded-2xl bg-day-hover hover:bg-violet-700 dark:bg-night-primary dark:hover:bg-night-hover text-white dark:text-slate-900 text-base font-bold shadow-md hover:shadow-lg transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-55"
+              >
+                {loading ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    Sending Link...
+                  </>
+                ) : (
+                  'Send Reset Link'
+                )}
+              </button>
+
+              {/* Back to Login link */}
+              <button
+                type="button"
+                onClick={() => { setIsForgotPassword(false); setError(''); setSuccess(''); }}
+                className="w-full flex items-center justify-center gap-1.5 text-sm font-bold text-gray-600 dark:text-slate-300 hover:text-day-text dark:hover:text-night-text mt-4 transition-colors bg-transparent border-0 cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                Back to Login
+              </button>
+            </motion.form>
           )}
         </AnimatePresence>
 
@@ -230,7 +338,7 @@ export default function PatientLogin() {
             </p>
 
             {/* Portal Switcher */}
-            <div className="flex justify-center items-center gap-3 text-sm font-bold text-gray-600 dark:text-slate-300">
+            <div className="flex flex-wrap justify-center items-center gap-3 text-sm font-bold text-gray-600 dark:text-slate-300">
               <span>Switch Portal:</span>
               <Link 
                 to="/doctor/login" 
@@ -240,10 +348,10 @@ export default function PatientLogin() {
               </Link>
               <span className="opacity-50">|</span>
               <Link 
-                to="/admin/login" 
+                to="/receptionist/login" 
                 className="flex items-center gap-1 text-rose-600 dark:text-rose-400 hover:underline"
               >
-                <ShieldAlert className="w-4 h-4" /> Admin
+                <ShieldAlert className="w-4 h-4" /> Receptionist
               </Link>
               <span className="opacity-50">|</span>
               <Link 

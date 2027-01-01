@@ -4,7 +4,7 @@ const User = require('../models/User');
 const RevokedToken = require('../models/RevokedToken');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const { getGoogleClientId, verifyGoogleToken } = require('../config/googleAuth');
+const { verifyGoogleToken } = require('../config/googleAuth');
 const { sendEmail } = require('../services/emailService');
 const emailTemplates = require('../utils/emailTemplates');
 const {
@@ -12,23 +12,13 @@ const {
   uploadToCloudOrLocal,
   deleteFromCloudOrLocal
 } = require('../middleware/uploadMiddleware');
+const { recordAuditLog } = require('../utils/systemInit');
 
 // Helper function to generate JWT
-const generateToken = ({ id, sessionVersion }) => {
-  return jwt.sign({ id, sessionVersion }, process.env.JWT_SECRET, {
-    expiresIn: '30d',
-    jwtid: crypto.randomUUID()
+const generateToken = (id) => {
+  return jwt.sign({ id }, process.env.JWT_SECRET || 'supersecretglowtracktokenkey123!', {
+    expiresIn: '30d'
   });
-};
-
-const sendWelcome = user => {
-  const tpl = emailTemplates.welcomePatient({ patientName: user.name, email: user.email });
-  sendEmail({
-    ...tpl,
-    to: user.email,
-    eventKey: 'welcome_' + user.id,
-    metadata: { userId: user.id, role: user.role }
-  }).catch(err => console.error('Welcome email error:', err.message));
 };
 
 // @desc    Register a new user
@@ -42,8 +32,9 @@ const registerUser = async (req, res) => {
       return res.status(400).json({ message: 'Please add all required fields' });
     }
 
-    // Check if user exists
-    const userExists = await User.findOne({ email });
+    // Check if user exists (normalize email)
+    const normalizedEmail = String(email).trim().toLowerCase();
+    const userExists = await User.findOne({ email: normalizedEmail });
     if (userExists) {
       return res.status(400).json({ message: 'User already exists' });
     }
@@ -52,24 +43,25 @@ const registerUser = async (req, res) => {
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
 
-    if (role === 'pharmacist') {
+    if (['developer', 'admin'].includes(role)) {
       return res.status(403).json({
-        message: 'Public pharmacist registration is disabled. Pharmacist accounts are created by Clinic Administration.'
+        message: 'Public registration for administrator or developer roles is disabled.'
       });
     }
 
-    // Determine status (Doctors require admin approval)
-    const userRole = ['doctor', 'admin'].includes(role) ? role : 'patient';
-    const status = userRole === 'doctor' ? 'pending' : 'active';
+    const ALLOWED_PUBLIC_ROLES = ['patient', 'doctor', 'receptionist', 'pharmacist'];
+    const userRole = ALLOWED_PUBLIC_ROLES.includes(role) ? role : 'patient';
+    const status = 'active';
 
     // Create user
     const user = await User.create({
       name,
-      email,
+      email: normalizedEmail,
       password: hashedPassword,
       mobileNumber: mobileNumber || '',
       role: userRole,
       status,
+      isApproved: true,
       age: age ? Number(age) : undefined,
       gender,
       skinType: skinType || 'Normal',
@@ -79,7 +71,18 @@ const registerUser = async (req, res) => {
     });
 
     if (user) {
-      sendWelcome(user);
+      if (user.email) {
+        const tpl = emailTemplates.welcomePatient({ patientName: user.name, email: user.email });
+        sendEmail({
+          to: user.email,
+          subject: tpl.subject,
+          html: tpl.html,
+          text: tpl.text,
+          template: tpl.template,
+          eventKey: `welcome_${user._id}`,
+          metadata: { userId: user._id.toString(), role: user.role }
+        }).catch((err) => console.error('Welcome email error:', err.message));
+      }
 
       res.status(201).json({
         _id: user.id,
@@ -92,7 +95,7 @@ const registerUser = async (req, res) => {
         skinGoals: user.skinGoals,
         profileImage: user.profileImage || '',
         walletBalance: user.walletBalance,
-        token: generateToken(user)
+        token: generateToken(user.id)
       });
     } else {
       res.status(400).json({ message: 'Invalid user data' });
@@ -110,22 +113,49 @@ const loginUser = async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    if (typeof email !== 'string' || !email.trim() || typeof password !== 'string' || !password) {
+    if (!email || !password) {
       return res.status(400).json({ message: 'Please add email and password' });
     }
 
-    // Check for user email
-    const user = await User.findOne({ email: email.trim().toLowerCase() });
-    if (!user?.password || !(await bcrypt.compare(password, user.password))) {
-      return res.status(401).json({ message: 'Incorrect email or password.' });
+    // Check for user email (case-insensitive via lowercase schema)
+    const normalizedEmail = String(email).trim().toLowerCase();
+    const user = await User.findOne({ email: normalizedEmail });
+    if (!user) {
+      return res.status(401).json({ message: 'Invalid credentials' });
     }
 
-    // Check if account is suspended or pending
+    // Check if account is suspended
     if (user.status === 'suspended') {
       return res.status(403).json({ message: 'Your account has been suspended. Please contact administration.' });
     }
-    if (user.status === 'pending') {
-      return res.status(403).json({ message: 'Your account is pending verification. Please wait for Admin approval.' });
+
+    if (!user.password) {
+      return res.status(401).json({ message: 'This account uses Google Sign-In. Please continue with Google.' });
+    }
+
+    // Verify password
+    const isMatch = await bcrypt.compare(password, user.password);
+    if (!isMatch) {
+      return res.status(401).json({ message: 'Invalid credentials' });
+    }
+
+    // Auto-activate any legacy pending accounts (approval requirement removed)
+    if (user.status === 'pending' || user.isApproved === false) {
+      user.status = 'active';
+      user.isApproved = true;
+      await user.save();
+    }
+
+    if (user.role === 'developer') {
+      await recordAuditLog({
+        req,
+        actor: user,
+        action: 'DEVELOPER_LOGIN',
+        targetType: 'Auth',
+        targetId: user._id.toString(),
+        details: 'Developer authenticated via login endpoint.',
+        severity: 'info'
+      });
     }
 
     res.json({
@@ -140,11 +170,61 @@ const loginUser = async (req, res) => {
       skinGoals: user.skinGoals,
       profileImage: user.profileImage || '',
       walletBalance: user.walletBalance,
-      token: generateToken(user)
+      token: generateToken(user.id)
     });
   } catch (error) {
     console.error('Login Error:', error.message);
     res.status(500).json({ message: 'Server error during login' });
+  }
+};
+
+// @desc    Mock Forgot Password
+// @route   POST /forgot-password
+// @access  Public
+const forgotPassword = async (req, res) => {
+  try {
+    const { email } = req.body;
+    if (!email) {
+      return res.status(400).json({ message: 'Email is required' });
+    }
+
+    const user = await User.findOne({ email });
+    if (!user) {
+      return res.status(404).json({ message: 'No account found with this email' });
+    }
+
+    const resetToken = jwt.sign(
+      { id: user._id, purpose: 'password_reset' },
+      process.env.JWT_SECRET || 'supersecretglowtracktokenkey123!',
+      { expiresIn: '30m' }
+    );
+    const clientUrl = process.env.CLIENT_URL || process.env.RENDER_EXTERNAL_URL || 'http://localhost:5173';
+    const resetUrl = `${clientUrl}/reset-password?token=${resetToken}`;
+    const tpl = emailTemplates.passwordReset({
+      name: user.name,
+      resetUrl,
+      expiresInMinutes: 30
+    });
+
+    const emailResult = await sendEmail({
+      to: user.email,
+      subject: tpl.subject,
+      html: tpl.html,
+      text: tpl.text,
+      template: tpl.template,
+      bypassSettings: true,
+      metadata: { userId: user._id.toString() }
+    });
+
+    res.json({
+      message: emailResult.sent
+        ? 'Password reset instructions have been sent to your email.'
+        : 'Simulated: Password reset link has been sent to your email.',
+      emailSent: Boolean(emailResult.sent)
+    });
+  } catch (error) {
+    console.error('Forgot Password Error:', error.message);
+    res.status(500).json({ message: 'Server error during password reset request' });
   }
 };
 
@@ -197,6 +277,12 @@ const updateUserProfile = async (req, res) => {
       if (String(req.body.password).length < 6) {
         return res.status(400).json({ message: 'Password must be at least 6 characters' });
       }
+      if (req.body.currentPassword !== undefined) {
+        const isCurrentMatch = await bcrypt.compare(String(req.body.currentPassword), user.password || '');
+        if (!isCurrentMatch) {
+          return res.status(400).json({ message: 'Current password is incorrect' });
+        }
+      }
       const salt = await bcrypt.genSalt(10);
       user.password = await bcrypt.hash(req.body.password, salt);
       user.mustChangePassword = false;
@@ -227,12 +313,24 @@ const updateUserProfile = async (req, res) => {
   }
 };
 
+// @desc    Legacy Google Auth endpoint - requires verified Google ID token
+// @route   POST /google-auth
+// @access  Public
+const googleAuth = async (req, res) => {
+  if (req.body && req.body.idToken) {
+    return googleLogin(req, res);
+  }
+  return res.status(400).json({
+    message: 'Verified Google ID Token (idToken) is required for Google authentication.'
+  });
+};
+
 // @desc    Get active doctors list for patients
 // @route   GET /profile/doctors
 // @access  Private (Authenticated)
 const getActiveDoctors = async (req, res) => {
   try {
-    const doctors = await User.find({ role: 'doctor', status: 'active' })
+    const doctors = await User.find({ role: 'doctor', status: { $ne: 'suspended' } })
       .select('name email mobileNumber skinConcerns allergies status');
     res.json(doctors);
   } catch (error) {
@@ -245,7 +343,7 @@ const getActiveDoctors = async (req, res) => {
 // @access  Private (Authenticated)
 const getActivePatients = async (req, res) => {
   try {
-    if (!['admin', 'doctor', 'receptionist'].includes(req.user.role)) {
+    if (!['receptionist', 'doctor', 'developer'].includes(req.user.role)) {
       return res.status(403).json({ message: 'Not authorized to view patients' });
     }
     const selectFields =
@@ -259,13 +357,13 @@ const getActivePatients = async (req, res) => {
   }
 };
 
-// @desc    Front-desk walk-in patient registration (Admin or Receptionist)
+// @desc    Front-desk walk-in patient registration (Receptionist or Developer)
 // @route   POST /profile/patients/register
-// @access  Private (Admin, Receptionist)
+// @access  Private (Receptionist, Developer)
 const registerWalkInPatient = async (req, res) => {
   try {
-    if (!['admin', 'receptionist'].includes(req.user.role)) {
-      return res.status(403).json({ message: 'Only admin or receptionist can register walk-in patients' });
+    if (!['receptionist', 'developer'].includes(req.user.role)) {
+      return res.status(403).json({ message: 'Only receptionist or developer can register walk-in patients' });
     }
     const { name, email, password, mobileNumber = '', age, gender } = req.body;
     if (!name || !email || !password) {
@@ -306,102 +404,138 @@ const registerWalkInPatient = async (req, res) => {
 };
 
 
-// Both Google buttons and One Tap submit a Google-signed ID token.
+// @desc    Register or Login with Verified Google ID Token for all 5 roles
+// @route   POST /google-login
+// @access  Public
 const googleLogin = async (req, res) => {
-  const { idToken, role = 'patient' } = req.body;
-  if (typeof idToken !== 'string' || !idToken || idToken.length > 16384 ||
-      !['patient', 'doctor', 'admin', 'pharmacist'].includes(role)) {
-    return res.status(400).json({ message: 'A Google credential and a valid portal are required.' });
-  }
-  if (!getGoogleClientId()) {
-    return res.status(503).json({ message: 'Google sign-in is unavailable.' });
-  }
-
   try {
+    const { idToken, role: rawTargetRole } = req.body;
+
+    if (!idToken) {
+      return res.status(400).json({ message: 'Google ID Token is required' });
+    }
+
+    if (rawTargetRole && String(rawTargetRole).trim().toLowerCase() !== 'patient') {
+      return res.status(403).json({
+        message: 'Google Sign-In is only available for Patient accounts. Please sign in with your email and password.'
+      });
+    }
+
+    // Verify token with Google's API
     const payload = await verifyGoogleToken(idToken);
-    if (payload?.email_verified !== true || typeof payload.email !== 'string' ||
-        typeof payload.sub !== 'string' || !payload.sub) {
-      return res.status(401).json({ message: 'Google could not verify this sign-in. Please try again.' });
+    if (!payload || !payload.email) {
+      return res.status(400).json({ message: 'Invalid ID Token payload' });
     }
 
-    const { sub: googleId, name, picture, hd } = payload;
-    const email = payload.email.trim().toLowerCase();
-    const conflict = () => res.status(409).json({
-      message: 'This Google identity and email do not match the linked account. Contact the clinic for help.'
-    });
-    // Google's subject is stable even when a Google Workspace address changes.
-    let user = await User.findOne({ provider: 'google', googleId });
-    if (user && user.email !== email) return conflict();
-    if (!user) user = await User.findOne({ email });
+    const { sub: googleId, name, picture, email_verified } = payload;
+    const normalizedEmail = String(payload.email).trim().toLowerCase();
 
-    let created = false;
-    if (!user && role === 'patient') {
-      try {
-        user = await User.create({
-          name: name || email.split('@')[0],
-          email,
-          googleId,
-          provider: 'google',
-          role: 'patient',
-          profileImage: picture || '',
-          isVerified: true
+    if (email_verified === false) {
+      return res.status(403).json({ message: 'Google account email must be verified.' });
+    }
+
+    // Search for existing user by verified Google email
+    const user = await User.findOne({ email: normalizedEmail });
+
+    if (user) {
+      if (user.role !== 'patient') {
+        return res.status(403).json({
+          message: 'Google Sign-In is only available for Patient accounts. Please sign in with your email and password.'
         });
-        created = true;
-        sendWelcome(user);
-      } catch (error) {
-        // Concurrent callbacks for the same sign-in must share one account.
-        if (error.code !== 11000) throw error;
-        user = await User.findOne({ email, googleId, provider: 'google' });
-        if (!user) return conflict();
       }
-    }
 
-    if (!user || user.role !== role) {
-      return res.status(403).json({ message: 'Use the sign-in page for your registered role. Only patient accounts can be created with Google.' });
-    }
-    if (user.status !== 'active' || (user.role === 'doctor' && !user.isApproved)) {
-      return res.status(403).json({ message: 'Your account is suspended or awaiting approval. Please contact the clinic.' });
-    }
-
-    if (user.googleId !== googleId || user.provider !== 'google') {
-      const legacy = user.provider === 'local' && user.googleId?.startsWith('google_');
-      if (user.googleId && !legacy && user.googleId !== googleId) return conflict();
-      // Only Gmail and Google-hosted Workspace addresses prove current mailbox ownership.
-      if (!email.endsWith('@gmail.com') && !hd) {
-        return res.status(403).json({ message: 'Sign in with your existing email and password. This address cannot be linked automatically.' });
+      if (user.status === 'suspended') {
+        return res.status(403).json({ message: 'Your account has been suspended. Please contact administration.' });
       }
-      const link = { googleId, provider: 'google', isVerified: true };
-      if (picture && !user.profileImage) link.profileImage = picture;
-      user = await User.findOneAndUpdate({
-        _id: user._id, email, role, status: 'active',
-        googleId: { $in: [user.googleId, googleId, null] }
-      }, { $set: link }, { new: true });
-      if (!user) return conflict();
+
+      // Link Google identity & normalize legacy pending status if any
+      let needsSave = false;
+      if (user.status === 'pending' || user.isApproved === false) {
+        user.status = 'active';
+        user.isApproved = true;
+        needsSave = true;
+      }
+      if (!user.googleId) {
+        user.googleId = googleId;
+        needsSave = true;
+      }
+      if (picture && !user.profileImage) {
+        user.profileImage = picture;
+        needsSave = true;
+      }
+      if (!user.isVerified && email_verified) {
+        user.isVerified = true;
+        needsSave = true;
+      }
+      if (needsSave) {
+        await user.save();
+      }
+
+      return res.json({
+        _id: user.id,
+        name: user.name,
+        email: user.email,
+        mobileNumber: user.mobileNumber || '',
+        role: user.role,
+        status: user.status,
+        mustChangePassword: Boolean(user.mustChangePassword),
+        provider: user.provider,
+        profileImage: user.profileImage || '',
+        isApproved: true,
+        isVerified: user.isVerified,
+        skinType: user.skinType,
+        skinGoals: user.skinGoals,
+        walletBalance: user.walletBalance,
+        token: generateToken(user.id)
+      });
     }
 
-    return res.status(created ? 201 : 200).json({
-      _id: user.id,
-      name: user.name,
-      email: user.email,
-      mobileNumber: user.mobileNumber || '',
-      role: user.role,
-      status: user.status,
-      provider: user.provider,
-      skinType: user.skinType,
-      skinGoals: user.skinGoals,
-      profileImage: user.profileImage,
-      isApproved: user.isApproved,
-      isVerified: user.isVerified,
-      mustChangePassword: Boolean(user.mustChangePassword),
-      walletBalance: user.walletBalance,
-      token: generateToken(user)
+    // Automatically create Patient account only
+    const newPatient = await User.create({
+      name: name || normalizedEmail.split('@')[0],
+      email: normalizedEmail,
+      googleId,
+      provider: 'google',
+      role: 'patient',
+      profileImage: picture || '',
+      isApproved: true,
+      isVerified: Boolean(email_verified),
+      status: 'active'
+    });
+
+    if (newPatient.email) {
+      const tpl = emailTemplates.welcomePatient({ patientName: newPatient.name, email: newPatient.email });
+      sendEmail({
+        to: newPatient.email,
+        subject: tpl.subject,
+        html: tpl.html,
+        text: tpl.text,
+        template: tpl.template,
+        eventKey: `welcome_${newPatient._id}`,
+        metadata: { userId: newPatient._id.toString(), role: newPatient.role }
+      }).catch((err) => console.error('Welcome email error:', err.message));
+    }
+
+    return res.status(201).json({
+      _id: newPatient.id,
+      name: newPatient.name,
+      email: newPatient.email,
+      mobileNumber: '',
+      role: newPatient.role,
+      status: newPatient.status,
+      mustChangePassword: false,
+      provider: newPatient.provider,
+      profileImage: newPatient.profileImage,
+      isApproved: true,
+      isVerified: newPatient.isVerified,
+      skinType: newPatient.skinType,
+      skinGoals: newPatient.skinGoals,
+      walletBalance: newPatient.walletBalance,
+      token: generateToken(newPatient.id)
     });
   } catch (error) {
-    if (error.code === 11000) {
-      return res.status(409).json({ message: 'This Google account is already linked.' });
-    }
-    console.error('Google login error:', error.name);
-    return res.status(500).json({ message: 'Could not complete Google sign-in. Please try again.' });
+    console.error('Google login error:', error.message);
+    return res.status(401).json({ message: error.message || 'Google authentication failed' });
   }
 };
 
@@ -583,8 +717,10 @@ module.exports = {
   registerUser,
   loginUser,
   logoutUser,
+  forgotPassword,
   getUserProfile,
   updateUserProfile,
+  googleAuth,
   googleLogin,
   getActiveDoctors,
   getActivePatients,

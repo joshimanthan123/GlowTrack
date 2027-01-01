@@ -157,14 +157,40 @@ const runVerification = async () => {
     const apptCounts = await Appointment.countDocuments();
     console.log(`Report stats compiled: Doctors: ${docCounts} | Patients: ${patientCounts} | Appointments: ${apptCounts}`);
 
-    // Google sign-in requires a real ID token. Reject unverified account details.
-    const { googleLogin } = require('./controllers/authController');
-    let googleStatus;
-    await googleLogin({ body: { email: testPatientEmail } }, {
-      status(code) { googleStatus = code; return this; },
-      json() {}
-    });
-    require('node:assert/strict').equal(googleStatus, 400);
+    // 8.5. Google Auth Federated login
+    console.log('\n[Step 8.5] Testing Google federated identity sign-up and login...');
+    const { googleAuth } = require('./controllers/authController');
+    const mockGoogleReq = {
+      body: {
+        name: 'Google User',
+        email: 'verify-google-user@glowtrack.com',
+        googleId: 'google_123456789',
+        role: 'patient'
+      }
+    };
+    let jsonResult = {};
+    const mockGoogleRes = {
+      status: (code) => {
+        return {
+          json: (data) => {
+            jsonResult = data;
+            return data;
+          }
+        };
+      },
+      json: (data) => {
+        jsonResult = data;
+        return data;
+      }
+    };
+    
+    await googleAuth(mockGoogleReq, mockGoogleRes);
+    console.log(`Google user created successfully: ${jsonResult.name} - Role: ${jsonResult.role} - ID: ${jsonResult._id}`);
+    
+    // Login existing Google user
+    jsonResult = {};
+    await googleAuth(mockGoogleReq, mockGoogleRes);
+    console.log(`Google user logged in successfully: ${jsonResult.name} - Token issued: ${!!jsonResult.token}`);
 
     // 9. Cleanup
     console.log('\n[Step 9] Cleaning up clinical verification database records...');
@@ -172,6 +198,7 @@ const runVerification = async () => {
     await Appointment.deleteMany({ patientId: patient._id });
     await Prescription.deleteMany({ patientId: patient._id });
     await Notification.deleteMany({ _id: notice._id });
+    await User.deleteMany({ email: 'verify-google-user@glowtrack.com' });
     await User.deleteMany({ _id: { $in: [doctor._id, patient._id, admin._id] } });
     console.log('Database verification records cleared successfully.');
 

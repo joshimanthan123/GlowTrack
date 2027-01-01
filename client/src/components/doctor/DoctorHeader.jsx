@@ -107,7 +107,7 @@ export const DoctorHeader = ({ onOpenMobile, notifications = [], onRefreshNotifi
           </button>
 
           {showNotifs && (
-            <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl bg-white dark:bg-night-card shadow-2xl border border-black/10 dark:border-white/10 overflow-hidden z-50">
+            <div className="fixed sm:absolute left-3 right-3 sm:left-auto sm:right-0 top-16 sm:top-auto sm:mt-2 sm:w-96 rounded-2xl bg-white dark:bg-night-card shadow-2xl border border-black/10 dark:border-white/10 overflow-hidden z-50">
               <div className="px-4 py-3 border-b border-black/5 dark:border-white/5 flex items-center justify-between">
                 <span className="text-sm font-bold font-poppins text-day-text dark:text-night-text">
                   Notifications ({unreadCount} unread)

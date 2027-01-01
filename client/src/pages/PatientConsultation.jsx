@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import CancelAppointmentModal from '../components/CancelAppointmentModal';
 import { 
-  apiUrl,
   appointmentService, 
   messageService, 
   prescriptionService, 
@@ -160,10 +159,10 @@ export default function PatientConsultation() {
           return [];
         }),
         isDoctorRole 
-          ? fetch(apiUrl('/profile/patients'), { headers: { 'Authorization': `Bearer ${localStorage.getItem('glowtrack_token')}` } })
+          ? fetch('/profile/patients', { headers: { 'Authorization': `Bearer ${localStorage.getItem('glowtrack_token')}` } })
               .then(r => r.ok ? r.json() : [])
               .catch(() => [])
-          : fetch(apiUrl('/profile/doctors'), { headers: { 'Authorization': `Bearer ${localStorage.getItem('glowtrack_token')}` } })
+          : fetch('/profile/doctors', { headers: { 'Authorization': `Bearer ${localStorage.getItem('glowtrack_token')}` } })
               .then(r => r.ok ? r.json() : [])
               .catch(() => []),
         productService.getCatalog().catch(err => {

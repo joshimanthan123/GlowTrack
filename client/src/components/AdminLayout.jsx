@@ -56,7 +56,7 @@ export const AdminLayout = ({ children }) => {
   };
 
   const handleLogout = () => {
-    logout('/admin/login');
+    logout('/login');
   };
 
   const isActive = (to) => {

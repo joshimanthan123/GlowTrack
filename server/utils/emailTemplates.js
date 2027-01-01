@@ -1,4 +1,4 @@
-const getClientUrl = () => process.env.CLIENT_URL || 'http://localhost:5173';
+const getClientUrl = () => process.env.CLIENT_URL || process.env.RENDER_EXTERNAL_URL || 'http://localhost:5173';
 const isLocalClientUrl = () => /localhost|127\.0\.0\.1/i.test(getClientUrl());
 
 const escapeHtml = (str = '') =>
@@ -141,19 +141,21 @@ const welcomePatient = ({ patientName, email }) => {
   return { subject, html, text, template: 'welcome_patient' };
 };
 
-// 2. Password reset code
-const passwordReset = ({ code, expiresInMinutes }) => {
-  const subject = 'Your GlowTrack password reset code';
+// 2. Password Reset Email
+const passwordReset = ({ name, resetUrl, expiresInMinutes = 30 }) => {
+  const subject = 'GlowTrack Password Reset Request';
   const html = wrapLayout({
-    preheader: 'Enter the code in GlowTrack to reset your password.',
-    heading: 'Reset your password',
+    preheader: 'Reset your GlowTrack account password.',
+    heading: 'Reset Your GlowTrack Password',
+    badgeHtml: renderBadge('Security Notice', 'blue'),
     bodyHtml: `
-      <p>Enter this code in GlowTrack within ${expiresInMinutes} minutes.</p>
-      <p style="font-size:30px;font-weight:700;letter-spacing:6px;">${code}</p>
-      <p>Do not share this code. If you didn't request a password reset, ignore this email.</p>
+      <p style="margin:0 0 12px;">Hello ${escapeHtml(name || 'there')},</p>
+      <p style="margin:0 0 12px;">We received a request to reset the password for your GlowTrack account. Click the button below to choose a new password:</p>
+      ${renderButton('Reset Password', resetUrl)}
+      <p style="margin:14px 0 10px;font-size:13px;color:#64748b;">This link will expire in <strong>${expiresInMinutes} minutes</strong>. If you did not request a password reset, you can safely ignore this email.</p>
     `
   });
-  const text = `Your GlowTrack password reset code is ${code}. It expires in ${expiresInMinutes} minutes. Do not share it. If you didn't request it, ignore this message.`;
+  const text = `Hello ${name || 'there'},\n\nWe received a request to reset your GlowTrack password. Use the link below within ${expiresInMinutes} minutes:\n${resetUrl}\n\nIf you did not request this, please ignore this email.`;
   return { subject, html, text, template: 'password_reset' };
 };
 

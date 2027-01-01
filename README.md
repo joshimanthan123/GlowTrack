@@ -133,48 +133,33 @@ npm install
 
 ## Environment Variables
 
-Use `server/.env` and `client/.env` for local settings. Both are ignored by Git. For a fresh checkout, copy each directory's `.env.example` to `.env` and generate a private server secret once.
+Before running the application, set up environment variables for both backend and frontend.
 
-```bash
-node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+### Server Environment Variables (`server/.env`)
+Create a `.env` file in the `server` directory using `server/.env.example` as a template:
+
+```env
+PORT=5000
+MONGODB_URI=mongodb://localhost:27017/glowtrack
+JWT_SECRET=your_jwt_secret_key_here
+
+# Optional Cloudinary configuration for Progress Photos
+# If left blank, server falls back to saving uploaded images locally in server/uploads/
+CLOUDINARY_CLOUD_NAME=your_cloudinary_cloud_name
+CLOUDINARY_API_KEY=your_cloudinary_api_key
+CLOUDINARY_API_SECRET=your_cloudinary_api_secret
+
+# Google Authentication Client ID
+GOOGLE_CLIENT_ID=your_google_client_id_here
 ```
 
-Put that value in `JWT_SECRET` in `server/.env`. Changing the secret signs out existing sessions. Start MongoDB at `mongodb://127.0.0.1:27017/glowtrack` or set `MONGODB_URI` to the database containing your accounts. The client proxies API calls to `VITE_API_TARGET`, which defaults to `http://127.0.0.1:5000`. Restart both services after changing the files.
+### Client Environment Variables (`client/.env`)
+Create a `.env` file in the `client` directory using `client/.env.example` as a template:
 
-Email and password sign-in works without external services. Keep private credentials on the server.
-
-### Google registration and One Tap
-
-1. Open [Google Auth Platform](https://console.cloud.google.com/auth/clients), select the GlowTrack project and configure branding and audience if prompted.
-2. Create an OAuth client of type **Web application**. Add `http://localhost` and `http://localhost:5173` to **Authorized JavaScript origins**. Add the HTTPS origin of your deployed site when available. This app receives the sign-in result in a JavaScript callback.
-3. Save the public client ID ending in `.apps.googleusercontent.com` as `GOOGLE_CLIENT_ID` in `server/.env`. Restart the API and refresh the page. The browser gets the public ID from `/api/auth/google-config`. No client secret or Gmail App Password is needed for sign-in.
-4. Open [patient sign-in](http://localhost:5173/login) and choose **Continue with Google**. After consent, a first visit creates a patient profile and opens the dashboard. Returning users keep their profile. Staff use their own portals with existing approved accounts.
-
-Google controls consent and account selection. [Automatic sign-in](https://developers.google.com/identity/gsi/web/guides/automatic-sign-in-sign-out) depends on browser support, an eligible Google session and prior consent. Use HTTPS for [One Tap](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid). The button remains available when a prompt is suppressed. Signing out stops automatic sign-in for the current tab until the next explicit sign-in.
-
-Run `node --test server/tests/googleAuth.e2e.test.js` with local MongoDB to test signup, returning login, account linking and role checks using a temporary database and test signing keys.
-
-### Gmail SMTP and password reset
-
-Use [Google App Passwords](https://myaccount.google.com/apppasswords) with 2-Step Verification enabled. Enter the sender's Gmail address in `EMAIL_USER` and `EMAIL_FROM`, and the 16-character App Password in `EMAIL_PASS` in `server/.env`. The SMTP defaults are `smtp.gmail.com` and port `465` with TLS. Keep the password out of client files, Git and chat. Restart the API after changing the environment.
-
-From the project root, run `node server/scripts/testEmail.js` to verify authentication and send a test to the configured sender. Check the inbox and spam folder for **GlowTrack Notification Check**. The admin clinic settings show SMTP status and delivery logs. SMTP acceptance alone cannot confirm inbox placement.
-
-Patient and pharmacy sign-in pages offer **Forgot Password**. Enter the registered address, then enter the six-digit code and a new password on the same page. Codes expire in 10 minutes, allow five attempts and can be requested once per minute. A new code replaces the previous one. Resetting the password signs out prior sessions. Reset codes are excluded from stored email bodies and manual retries. Account recovery emails work independently of optional notification preferences.
-
-For a local test without Gmail, run `node --test server/tests/emailOtp.e2e.test.js` with MongoDB running on the default local port. The test uses a temporary database and a local SMTP receiver.
-
-### Patient access
-
-Use [patient sign-in](http://localhost:5173/login) or [patient registration](http://localhost:5173/register). Each staff role has a separate sign-in page.
-
-The previous simulated Google registration could create a local account with a randomly generated password. For your own local development database, run the following from the project root to set a password for one such patient. Enter the patient's email and the new password twice. Input is hidden.
-
-```bash
-node server/scripts/recoverPatient.js
+```env
+# Google Authentication Client ID
+VITE_GOOGLE_CLIENT_ID=your_google_client_id_here
 ```
-
-The command only updates active local patients marked by the simulator. It removes that marker and preserves patient data. It cannot reset a regular account or a staff account.
 
 ---
 

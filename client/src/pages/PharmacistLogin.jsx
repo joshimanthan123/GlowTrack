@@ -1,8 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { PasswordResetForm } from '../components/PasswordResetForm';
-import { GoogleSignIn } from '../components/GoogleSignIn';
 import { useAuth } from '../context/AuthContext';
 import { authService } from '../services/api';
 import {
@@ -28,7 +26,7 @@ export default function PharmacistLogin() {
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const { login, googleLogin, setUser } = useAuth();
+  const { login, setUser } = useAuth();
   const navigate = useNavigate();
 
   React.useEffect(() => {
@@ -38,20 +36,6 @@ export default function PharmacistLogin() {
       sessionStorage.removeItem('gt_logout_msg');
     }
   }, []);
-
-  const onGoogleSuccess = async (credentialResponse) => {
-    setLoading(true);
-    setError('');
-    setSuccess('');
-    try {
-      await googleLogin(credentialResponse.credential, 'pharmacist');
-      navigate('/pharmacy/dashboard');
-    } catch (err) {
-      setError(err.message || 'Google Sign-In failed');
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -69,6 +53,22 @@ export default function PharmacistLogin() {
       navigate('/pharmacy/dashboard', { replace: true });
     } catch (err) {
       setError(err.message || 'Invalid credentials');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleForgotPassword = async (e) => {
+    e.preventDefault();
+    if (!email) return setError('Please enter your pharmacy email address');
+    setLoading(true);
+    setError('');
+    setSuccess('');
+    try {
+      const res = await authService.forgotPassword(email);
+      setSuccess(res.message || 'Password reset instructions sent to your email.');
+    } catch (err) {
+      setError(err.message || 'Failed to send reset link');
     } finally {
       setLoading(false);
     }
@@ -109,19 +109,41 @@ export default function PharmacistLogin() {
         )}
 
         {isForgotPassword ? (
-          <PasswordResetForm
-            key="reset"
-            initialEmail={email}
-            pharmacy
-            onBack={() => setIsForgotPassword(false)}
-            onComplete={(address, message) => {
-              setEmail(address);
-              setPassword('');
-              setShowPassword(false);
-              setSuccess(message);
-              setIsForgotPassword(false);
-            }}
-          />
+          <form onSubmit={handleForgotPassword} className="space-y-5">
+            <div>
+              <label className="gt-label">Pharmacy Email</label>
+              <div className="relative">
+                <Mail className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="pharmacist@glowtrack.com"
+                  className="gt-input pl-10"
+                />
+              </div>
+            </div>
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-base shadow flex items-center justify-center gap-2 disabled:opacity-50"
+            >
+              {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+              Send Reset Instructions
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setIsForgotPassword(false);
+                setError('');
+                setSuccess('');
+              }}
+              className="w-full text-sm font-bold text-gray-600 dark:text-slate-300 hover:underline"
+            >
+              Back to Pharmacy Sign In
+            </button>
+          </form>
         ) : (
           <form onSubmit={handleLogin} className="space-y-5">
             <div>
@@ -183,14 +205,18 @@ export default function PharmacistLogin() {
               {loading && <Loader2 className="w-4 h-4 animate-spin" />}
               Pharmacy Sign In
             </button>
-
-            <GoogleSignIn onSuccess={onGoogleSuccess} onError={() => setError('Google sign-in failed. Please try again.')} />
           </form>
         )}
 
         <div className="mt-8 pt-6 border-t border-black/5 dark:border-white/5 space-y-4">
-          <p className="text-center text-xs text-gray-600 dark:text-slate-300 font-medium">
-            Pharmacist accounts are provisioned by Clinic Administration. Contact your clinic admin for access.
+          <p className="text-center text-[15px] text-gray-600 dark:text-slate-300 font-medium">
+            New pharmacist?{' '}
+            <Link
+              to="/register?role=pharmacist"
+              className="font-bold text-emerald-700 dark:text-emerald-400 underline underline-offset-4"
+            >
+              Register as Pharmacist
+            </Link>
           </p>
           <div className="flex flex-wrap justify-center items-center gap-3 text-sm font-bold text-gray-600 dark:text-slate-300">
             <span>Switch Portal:</span>
@@ -202,8 +228,8 @@ export default function PharmacistLogin() {
               <Stethoscope className="w-4 h-4" /> Doctor
             </Link>
             <span className="opacity-50">|</span>
-            <Link to="/admin/login" className="flex items-center gap-1 text-rose-600 dark:text-rose-400 hover:underline">
-              <ShieldAlert className="w-4 h-4" /> Admin
+            <Link to="/receptionist/login" className="flex items-center gap-1 text-rose-600 dark:text-rose-400 hover:underline">
+              <ShieldAlert className="w-4 h-4" /> Receptionist
             </Link>
           </div>
         </div>

@@ -2,10 +2,10 @@
   "name": "glowtrack-server",
   "version": "1.0.0",
   "description": "GlowTrack Backend Server",
-  "main": "server.js",
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=22.0.0"
   },
+  "main": "server.js",
   "scripts": {
     "start": "node server.js",
     "dev": "nodemon server.js"

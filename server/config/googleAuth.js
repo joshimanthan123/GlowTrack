@@ -1,12 +1,8 @@
 const { OAuth2Client } = require('google-auth-library');
 
-const client = new OAuth2Client();
-
-// Only a public web client ID may be returned to the browser.
-const getGoogleClientId = () => {
-  const id = process.env.GOOGLE_CLIENT_ID?.trim() || '';
-  return /^[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/.test(id) ? id : '';
-};
+// We initialize the client. We do not pass Client ID here if it varies, but we will pass it inside verifyIdToken.
+// To be production-grade, we retrieve client ID from environment variables.
+const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
 /**
  * Verifies a Google ID Token received from the client.
@@ -14,15 +10,17 @@ const getGoogleClientId = () => {
  * @returns {Promise<object>} The decoded Google payload containing user details.
  */
 const verifyGoogleToken = async (idToken) => {
-  const audience = getGoogleClientId();
-  if (!audience) return null;
   try {
-    const ticket = await client.verifyIdToken({ idToken, audience });
-    return ticket.getPayload();
-  } catch {
-    // The library's error can include the credential. Never log or echo it.
-    return null;
+    const ticket = await client.verifyIdToken({
+      idToken,
+      audience: process.env.GOOGLE_CLIENT_ID,
+    });
+    const payload = ticket.getPayload();
+    return payload;
+  } catch (error) {
+    console.error('Google ID Token verification failed:', error.message);
+    throw new Error('Google authentication failed: Invalid token');
   }
 };
 
-module.exports = { getGoogleClientId, verifyGoogleToken };
+module.exports = { verifyGoogleToken };
