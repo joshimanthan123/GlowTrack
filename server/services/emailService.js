@@ -337,10 +337,177 @@ const getEmailLogs = async ({ status, limit = 50 } = {}) => {
     .lean();
 };
 
+let isProcessingQueue = false;
+
+/**
+ * Persists an email job to MongoDB (EmailLog status='pending') so it survives Render
+ * restarts/sleeps, then triggers immediate non-blocking background delivery.
+ */
+const queueEmail = async ({
+  to,
+  subject,
+  html = '',
+  text = '',
+  template = 'custom',
+  eventKey = '',
+  metadata = {},
+  bypassSettings = false
+}) => {
+  const recipient = (to || '').trim().toLowerCase();
+  if (!recipient || !subject) {
+    return { queued: false, reason: 'missing_recipient_or_subject' };
+  }
+  if (!isValidEmailAddress(recipient)) {
+    return { queued: false, reason: 'invalid_recipient_email' };
+  }
+
+  if (eventKey) {
+    const existing = await EmailLog.findOne({
+      eventKey,
+      status: { $in: ['sent', 'pending', 'processing'] }
+    })
+      .select('_id status')
+      .lean()
+      .catch(() => null);
+    if (existing) {
+      return { queued: false, duplicatePrevented: true, logId: existing._id };
+    }
+  }
+
+  const logDoc = await EmailLog.create({
+    to: recipient,
+    subject,
+    template,
+    eventKey,
+    status: 'pending',
+    html,
+    text,
+    metadata: { ...metadata, bypassSettings: Boolean(bypassSettings) }
+  });
+
+  setImmediate(() => {
+    processPendingEmails({ limit: 10 }).catch(() => {});
+  });
+
+  return { queued: true, logId: logDoc._id };
+};
+
+/**
+ * Processes pending EmailLog jobs from MongoDB (also recovers stale 'processing' jobs > 2 mins old).
+ */
+const processPendingEmails = async ({ limit = 10 } = {}) => {
+  if (isProcessingQueue) return { processed: 0, skippedConcurrent: true };
+  isProcessingQueue = true;
+  let processed = 0;
+
+  try {
+    // Recover any jobs left in 'processing' if Render restarted mid-send (> 2 minutes ago)
+    const staleCutoff = new Date(Date.now() - 2 * 60 * 1000);
+    await EmailLog.updateMany(
+      { status: 'processing', createdAt: { $lt: staleCutoff } },
+      { $set: { status: 'pending' } }
+    ).catch(() => {});
+
+    for (let i = 0; i < limit; i += 1) {
+      const job = await EmailLog.findOneAndUpdate(
+        { status: 'pending' },
+        { $set: { status: 'processing' } },
+        { sort: { createdAt: 1 }, new: true }
+      );
+      if (!job) break;
+
+      processed += 1;
+      const bypassSettings = Boolean(job.metadata?.bypassSettings);
+
+      if (!bypassSettings) {
+        const settings = await ClinicSettings.getSingleton().catch(() => null);
+        if (settings && settings.emailNotificationsEnabled === false) {
+          job.status = 'skipped';
+          job.error = 'disabled_in_clinic_settings';
+          await job.save().catch(() => {});
+          continue;
+        }
+        const userDoc = await User.findOne({ email: job.to }).select('emailPreferences').lean().catch(() => null);
+        const prefs = userDoc?.emailPreferences;
+        if (prefs && prefs.enabled === false) {
+          job.status = 'skipped';
+          job.error = 'disabled_by_user_preference';
+          await job.save().catch(() => {});
+          continue;
+        }
+      }
+
+      if (!isEmailConfigured()) {
+        job.status = 'skipped';
+        job.error = 'EMAIL_USER or EMAIL_PASS not configured';
+        await job.save().catch(() => {});
+        continue;
+      }
+
+      const { fromAddress } = getEmailCredentials();
+      let transporter = getTransporter();
+      let sent = false;
+      let lastErr = null;
+
+      for (let attempt = 1; attempt <= 2; attempt += 1) {
+        try {
+          const info = await transporter.sendMail({
+            from: { name: 'GlowTrack', address: fromAddress },
+            replyTo: { name: 'GlowTrack', address: fromAddress },
+            to: job.to,
+            subject: job.subject,
+            text: job.text || undefined,
+            html: job.html || undefined
+          });
+          job.status = 'sent';
+          job.messageId = info.messageId || '';
+          job.attempts = (job.attempts || 0) + attempt;
+          job.error = '';
+          job.sentAt = new Date();
+          await job.save().catch(() => {});
+          console.log(`[EmailQueue] Sent "${job.subject}" -> ${job.to} | messageId=${info.messageId}`);
+          sent = true;
+          break;
+        } catch (err) {
+          lastErr = err;
+          const category = classifySmtpError(err);
+          const { host, port, hasExplicitPort } = getEmailCredentials();
+          if (!hasExplicitPort && port === 465 && category === 'CONNECTION_FAILED') {
+            activePortOverride = 587;
+            activeSecureOverride = false;
+            cachedTransporter = null;
+            transporter = getTransporter(587, false);
+            continue;
+          }
+          if (attempt < 2 && isTransientSmtpError(err)) {
+            await sleep(400);
+            continue;
+          }
+          break;
+        }
+      }
+
+      if (!sent) {
+        job.status = 'failed';
+        job.attempts = (job.attempts || 0) + 2;
+        job.error = lastErr?.message || 'Unknown SMTP delivery error';
+        await job.save().catch(() => {});
+        console.error(`[EmailQueue] Failed "${job.subject}" -> ${job.to} | error=${job.error}`);
+      }
+    }
+
+    return { processed };
+  } finally {
+    isProcessingQueue = false;
+  }
+};
+
 module.exports = {
   isEmailConfigured,
   verifySmtpConnection,
   sendEmail,
+  queueEmail,
+  processPendingEmails,
   retryEmailLog,
   getEmailLogs
 };

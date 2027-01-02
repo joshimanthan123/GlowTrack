@@ -22,7 +22,7 @@ const emailLogSchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: ['pending', 'sent', 'failed', 'skipped'],
+    enum: ['pending', 'processing', 'sent', 'failed', 'skipped'],
     default: 'pending',
     index: true
   },

@@ -7,7 +7,7 @@ dotenv.config({ path: path.resolve(__dirname, '.env') });
 const mongoose = require('mongoose');
 const app = require('./app');
 const connectDB = require('./config/db');
-const { verifySmtpConnection } = require('./services/emailService');
+const { verifySmtpConnection, processPendingEmails } = require('./services/emailService');
 const { processDueReminders } = require('./services/medicineReminderService');
 
 const PORT = process.env.PORT || 5000;
@@ -45,7 +45,9 @@ const startServer = async () => {
     console.log(`Server running on port ${PORT} (${process.env.NODE_ENV || 'development'})`);
 
     if (process.env.NODE_ENV !== 'test') {
-      verifySmtpConnection().catch(() => {});
+      verifySmtpConnection()
+        .then(() => processPendingEmails({ limit: 15 }))
+        .catch(() => {});
     }
 
     if (process.env.NODE_ENV !== 'test') {
@@ -54,8 +56,9 @@ const startServer = async () => {
         isProcessingReminders = true;
         try {
           await processDueReminders();
+          await processPendingEmails({ limit: 15 });
         } catch (err) {
-          console.error('Reminder Scheduler Error:', err.message);
+          console.error('Background Scheduler Error:', err.message);
         } finally {
           isProcessingReminders = false;
         }

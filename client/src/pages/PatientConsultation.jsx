@@ -427,11 +427,15 @@ export default function PatientConsultation() {
       setBookingStatus('success');
       setLastBookedAppt(created);
       setBookNotes('');
+      setAppointments((prev) => [created, ...prev]);
+      setBookedSlots((prev) => (prev.includes(bookTime) ? prev : [...prev, bookTime]));
       window.dispatchEvent(new Event('glowtrack_notifications_updated'));
 
-      const apptList = await appointmentService.getAppointments();
-      setAppointments(apptList);
-      await refreshDoctorSlots(selectedPeer._id, bookDate, selectedPeer.name);
+      // Sync appointments & open slots in the background without delaying confirmation UI
+      Promise.all([
+        appointmentService.getAppointments().then((apptList) => setAppointments(apptList)),
+        refreshDoctorSlots(selectedPeer._id, bookDate, selectedPeer.name)
+      ]).catch(() => {});
     } catch (error) {
       console.error('Booking error:', error);
       setBookingError(error.message || 'Error scheduling slot. Please try another slot.');

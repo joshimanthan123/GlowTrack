@@ -14,7 +14,12 @@ const connectDB = async () => {
     const scheme = mongoUri.startsWith('mongodb+srv://') ? 'mongodb+srv' : 'mongodb';
     const hostMatch = mongoUri.match(/@([^/?]+)/) || mongoUri.match(/mongodb:\/\/([^/?]+)/);
     console.log(`[Startup] Connecting to MongoDB (${scheme}://${hostMatch ? hostMatch[1] : 'unknown'})...`);
-    const conn = await mongoose.connect(mongoUri);
+    const conn = await mongoose.connect(mongoUri, {
+      maxPoolSize: 10,
+      minPoolSize: 2,
+      serverSelectionTimeoutMS: 5000,
+      socketTimeoutMS: 45000
+    });
     console.log(`MongoDB Connected: ${conn.connection.host}`);
 
     mongoose.connection.on('error', (err) => {

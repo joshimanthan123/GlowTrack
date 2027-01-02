@@ -6,6 +6,7 @@ const ClinicSettings = require('../models/ClinicSettings');
 const User = require('../models/User');
 const Notification = require('../models/Notification');
 const { sendEmailNotification, sendWhatsAppNotification } = require('../utils/clinicNotifier');
+const { queueEmail } = require('../services/emailService');
 const emailTemplates = require('../utils/emailTemplates');
 
 const ACTIVE_SLOT_STATUSES = ['PENDING', 'APPROVED', 'CONFIRMED'];
@@ -150,7 +151,7 @@ const sendApptNotification = async ({
     await Notification.create({ userId, title, message, type, link });
     if (externalRecipient) {
       if (externalRecipient.email) {
-        emailResult = await sendEmailNotification({
+        emailResult = await queueEmail({
           to: externalRecipient.email,
           subject: emailTemplate?.subject || `GlowTrack: ${title}`,
           html: emailTemplate?.html || '',
@@ -159,11 +160,11 @@ const sendApptNotification = async ({
           eventKey,
           metadata
         }).catch((err) => {
-          console.error(`[AppointmentEmail] Dispatch error (to=${externalRecipient.email}): ${err.message}`);
-          return { sent: false, reason: err.message };
+          console.error(`[AppointmentEmail] Queue error (to=${externalRecipient.email}): ${err.message}`);
+          return { queued: false, reason: err.message };
         });
-        if (emailResult && !emailResult.sent && !emailResult.duplicatePrevented) {
-          console.warn(`[AppointmentEmail] Not delivered (to=${externalRecipient.email}, template=${emailTemplate?.template || 'unknown'}): ${emailResult.reason || 'skipped'}`);
+        if (emailResult && !emailResult.queued && !emailResult.duplicatePrevented) {
+          console.warn(`[AppointmentEmail] Not queued (to=${externalRecipient.email}, template=${emailTemplate?.template || 'unknown'}): ${emailResult.reason || 'skipped'}`);
         }
       } else {
         console.warn(`[AppointmentEmail] Missing recipient email for userId=${userId} (title="${title}")`);
@@ -231,7 +232,7 @@ const sendAppointmentConfirmationEmail = async ({ appointment, amount, receiptNu
       metadata: { appointmentId: appointment._id.toString(), ...(receiptNumber ? { receiptNumber } : {}) }
     });
 
-    if (emailResult?.sent || emailResult?.duplicatePrevented) {
+    if (emailResult?.sent || emailResult?.queued || emailResult?.duplicatePrevented) {
       await Appointment.updateOne(
         { _id: appointment._id, confirmationEmailSentAt: null },
         { $set: { confirmationEmailSentAt: new Date() } }
@@ -394,6 +395,7 @@ const getBookedSlots = async (req, res) => {
 // @route   POST /appointment
 // @access  Private (Patient only)
 const bookAppointment = async (req, res) => {
+  const startMs = Date.now();
   try {
     if (!['patient', 'receptionist'].includes(req.user.role)) {
       return res.status(403).json({ message: 'Only patients or front-desk receptionists can book appointments' });
@@ -415,7 +417,21 @@ const bookAppointment = async (req, res) => {
       return res.status(400).json({ message: futureCheck.message });
     }
 
-    const doctor = await User.findOne({ _id: doctorId, role: 'doctor', status: { $ne: 'suspended' } });
+    const [doctor, patient, conflict] = await Promise.all([
+      User.findOne({ _id: doctorId, role: 'doctor', status: { $ne: 'suspended' } })
+        .select('name email skinType consultationFee availableDays availableSlots isAcceptingBookings')
+        .lean(),
+      User.findById(targetPatientId)
+        .select('name email age gender skinType')
+        .lean(),
+      Appointment.exists({
+        doctorId,
+        date,
+        time,
+        status: { $in: ACTIVE_SLOT_STATUSES }
+      })
+    ]);
+
     if (!doctor) {
       return res.status(404).json({ message: 'Selected doctor not found or not active' });
     }
@@ -434,13 +450,6 @@ const bookAppointment = async (req, res) => {
       return res.status(400).json({ message: `Selected time slot (${time}) is not in Dr. ${doctor.name}'s schedule` });
     }
 
-    // Prevent double booking
-    const conflict = await Appointment.findOne({
-      doctorId,
-      date,
-      time,
-      status: { $in: ACTIVE_SLOT_STATUSES }
-    });
     if (conflict) {
       return res.status(409).json({ message: 'This time slot is already booked. Please choose another slot.' });
     }
@@ -461,52 +470,73 @@ const bookAppointment = async (req, res) => {
       paymentStatus: 'NOT_INITIATED'
     });
 
-    const populated = await Appointment.findById(appointment._id)
-      .populate('patientId', 'name email age gender skinType')
-      .populate('doctorId', 'name email skinType');
+    const patientInfo = patient || { _id: targetPatientId, name: req.user.name, email: req.user.email };
+    const doctorInfo = { _id: doctor._id, name: doctor.name, email: doctor.email, skinType: doctor.skinType };
+    const populated = {
+      ...appointment.toObject(),
+      patientId: patientInfo,
+      doctorId: doctorInfo
+    };
 
     const reqEmailTpl = emailTemplates.appointmentRequestReceived({
-      patientName: populated.patientId?.name || req.user.name,
+      patientName: patientInfo.name || req.user.name,
       doctorName: doctor.name,
       date,
       time,
       consultationType: appointment.consultationType,
       fee
     });
-
-    await sendApptNotification({
-      userId: targetPatientId,
-      title: 'Appointment Request Submitted',
-      message: `Your ${appointment.consultationType} request with Dr. ${doctor.name} on ${date} at ${time} is awaiting doctor approval.`,
-      type: 'Appointment',
-      link: '/consultation?tab=appointments',
-      externalRecipient: populated.patientId,
-      emailTemplate: reqEmailTpl,
-      eventKey: `appt_request_${appointment._id}`,
-      metadata: { appointmentId: appointment._id.toString() }
-    });
-
     const docEmailTpl = emailTemplates.doctorNewAppointmentRequest({
       doctorName: doctor.name,
-      patientName: populated.patientId?.name || req.user.name,
+      patientName: patientInfo.name || req.user.name,
       date,
       time,
       consultationType: appointment.consultationType,
       reason: reasonText
     });
 
-    await sendApptNotification({
-      userId: doctor._id,
-      title: 'New Appointment Request',
-      message: `${req.user.name} requested a ${appointment.consultationType} on ${date} at ${time}.`,
-      type: 'Appointment',
-      link: '/doctor/appointments',
-      externalRecipient: populated.doctorId,
-      emailTemplate: docEmailTpl,
-      eventKey: `appt_doc_request_${appointment._id}`,
-      metadata: { appointmentId: appointment._id.toString() }
-    });
+    await Promise.all([
+      Notification.insertMany([
+        {
+          userId: targetPatientId,
+          title: 'Appointment Request Submitted',
+          message: `Your ${appointment.consultationType} request with Dr. ${doctor.name} on ${date} at ${time} is awaiting doctor approval.`,
+          type: 'Appointment',
+          link: '/consultation?tab=appointments'
+        },
+        {
+          userId: doctor._id,
+          title: 'New Appointment Request',
+          message: `${patientInfo.name || req.user.name} requested a ${appointment.consultationType} on ${date} at ${time}.`,
+          type: 'Appointment',
+          link: '/doctor/appointments'
+        }
+      ]).catch((err) => console.error('Appointment Notification Insert Error:', err.message)),
+      patientInfo.email
+        ? queueEmail({
+            to: patientInfo.email,
+            subject: reqEmailTpl.subject,
+            html: reqEmailTpl.html,
+            text: reqEmailTpl.text,
+            template: reqEmailTpl.template,
+            eventKey: `appt_request_${appointment._id}`,
+            metadata: { appointmentId: appointment._id.toString() }
+          }).catch((err) => console.error('Queue Patient Email Error:', err.message))
+        : Promise.resolve(),
+      doctor.email
+        ? queueEmail({
+            to: doctor.email,
+            subject: docEmailTpl.subject,
+            html: docEmailTpl.html,
+            text: docEmailTpl.text,
+            template: docEmailTpl.template,
+            eventKey: `appt_doc_request_${appointment._id}`,
+            metadata: { appointmentId: appointment._id.toString() }
+          }).catch((err) => console.error('Queue Doctor Email Error:', err.message))
+        : Promise.resolve()
+    ]);
 
+    console.log(`[Perf] bookAppointment completed in ${Date.now() - startMs}ms (appt=${appointment._id})`);
     res.status(201).json(populated);
   } catch (error) {
     if (error?.code === 11000) {
