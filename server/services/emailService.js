@@ -30,9 +30,66 @@ const getEmailCredentials = () => {
   return { user, pass, host, port, secure, hasExplicitPort, fromAddress };
 };
 
+const getHttpsEmailProvider = () => {
+  const brevoKey = (process.env.BREVO_API_KEY || '').trim();
+  if (brevoKey) return { provider: 'brevo', apiKey: brevoKey };
+  const resendKey = (process.env.RESEND_API_KEY || '').trim();
+  if (resendKey) return { provider: 'resend', apiKey: resendKey };
+  return null;
+};
+
 const isEmailConfigured = () => {
   const { user, pass } = getEmailCredentials();
-  return Boolean(user && pass);
+  return Boolean((user && pass) || getHttpsEmailProvider());
+};
+
+const sendViaHttpsProvider = async ({ to, subject, html, text, fromAddress }) => {
+  const httpsCfg = getHttpsEmailProvider();
+  if (!httpsCfg) return null;
+
+  const senderEmail = fromAddress || (process.env.EMAIL_FROM || process.env.EMAIL_USER || 'onboarding@resend.dev').trim();
+  if (httpsCfg.provider === 'brevo') {
+    const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'api-key': httpsCfg.apiKey
+      },
+      body: JSON.stringify({
+        sender: { name: 'GlowTrack', email: senderEmail },
+        to: [{ email: to }],
+        subject,
+        htmlContent: html || undefined,
+        textContent: text || undefined
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw Object.assign(new Error(data.message || `Brevo HTTP ${res.status}`), { code: `HTTP_${res.status}` });
+    }
+    return { messageId: data.messageId || `brevo-${Date.now()}`, accepted: [to], rejected: [], provider: 'brevo' };
+  }
+
+  // Resend
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${httpsCfg.apiKey}`
+    },
+    body: JSON.stringify({
+      from: `GlowTrack <${senderEmail}>`,
+      to: [to],
+      subject,
+      html: html || undefined,
+      text: text || undefined
+    })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw Object.assign(new Error(data.message || `Resend HTTP ${res.status}`), { code: `HTTP_${res.status}` });
+  }
+  return { messageId: data.id || `resend-${Date.now()}`, accepted: [to], rejected: [], provider: 'resend' };
 };
 
 /**
@@ -95,8 +152,11 @@ const getSmtpDiagnosticStatus = () => {
       SMTP_PASS: Boolean((process.env.SMTP_PASS || '').trim()),
       SMTP_HOST: Boolean((process.env.SMTP_HOST || '').trim()),
       SMTP_PORT: Boolean((process.env.SMTP_PORT || '').trim()),
-      SMTP_SECURE: process.env.SMTP_SECURE !== undefined
+      SMTP_SECURE: process.env.SMTP_SECURE !== undefined,
+      BREVO_API_KEY: Boolean((process.env.BREVO_API_KEY || '').trim()),
+      RESEND_API_KEY: Boolean((process.env.RESEND_API_KEY || '').trim())
     },
+    httpsProvider: getHttpsEmailProvider()?.provider || null,
     effectiveHost: host,
     effectivePort: port,
     effectiveSecure: secure,
@@ -109,6 +169,12 @@ const getSmtpDiagnosticStatus = () => {
  * Automatically falls back from port 465 to 587 (STARTTLS) if port 465 is unreachable.
  */
 const verifySmtpConnection = async () => {
+  const httpsCfg = getHttpsEmailProvider();
+  if (httpsCfg) {
+    console.log(`[EmailService] HTTPS email provider active (${httpsCfg.provider}, port 443) — bypassing Render SMTP port restrictions.`);
+    return { ok: true, provider: httpsCfg.provider, transport: 'https-443' };
+  }
+
   const { user, host, port, hasExplicitPort } = getEmailCredentials();
   if (!isEmailConfigured()) {
     console.warn('[EmailService] SMTP not configured (EMAIL_USER/EMAIL_PASS missing). Outgoing emails will be skipped.');
@@ -232,6 +298,31 @@ const sendEmail = async ({
   }
 
   const { fromAddress } = getEmailCredentials();
+  if (getHttpsEmailProvider()) {
+    try {
+      const info = await sendViaHttpsProvider({ to: recipient, subject, html, text, fromAddress });
+      if (logDoc) {
+        logDoc.status = 'sent';
+        logDoc.messageId = info.messageId || '';
+        logDoc.attempts = 1;
+        logDoc.error = '';
+        logDoc.sentAt = new Date();
+        await logDoc.save().catch(() => {});
+      }
+      console.log(`[EmailService] Sent via ${info.provider} "${subject}" -> ${recipient} | messageId=${info.messageId}`);
+      return { sent: true, messageId: info.messageId, accepted: info.accepted, rejected: info.rejected, logId: logDoc?._id, attempts: 1 };
+    } catch (err) {
+      if (logDoc) {
+        logDoc.status = 'failed';
+        logDoc.attempts = 1;
+        logDoc.error = err.message;
+        await logDoc.save().catch(() => {});
+      }
+      console.error(`[EmailService] HTTPS provider failed "${subject}" -> ${recipient} | error=${err.message}`);
+      return { sent: false, reason: err.message, errorCode: err.code || '', category: 'HTTPS_PROVIDER_ERROR', logId: logDoc?._id };
+    }
+  }
+
   let transporter = getTransporter();
 
   const logDoc = await EmailLog.create({
@@ -472,6 +563,32 @@ const processPendingEmails = async ({ limit = 10 } = {}) => {
       }
 
       const { fromAddress } = getEmailCredentials();
+      if (getHttpsEmailProvider()) {
+        try {
+          const info = await sendViaHttpsProvider({
+            to: job.to,
+            subject: job.subject,
+            html: job.html,
+            text: job.text,
+            fromAddress
+          });
+          job.status = 'sent';
+          job.messageId = info.messageId || '';
+          job.attempts = (job.attempts || 0) + 1;
+          job.error = '';
+          job.sentAt = new Date();
+          await job.save().catch(() => {});
+          console.log(`[EmailQueue] Sent via ${info.provider} "${job.subject}" -> ${job.to} | messageId=${info.messageId}`);
+        } catch (err) {
+          job.status = 'failed';
+          job.attempts = (job.attempts || 0) + 1;
+          job.error = err.message;
+          await job.save().catch(() => {});
+          console.error(`[EmailQueue] HTTPS provider failed "${job.subject}" -> ${job.to} | error=${err.message}`);
+        }
+        continue;
+      }
+
       let transporter = getTransporter();
       let sent = false;
       let lastErr = null;
