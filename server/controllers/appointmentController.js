@@ -69,11 +69,12 @@ const sendApptNotification = async ({
   eventKey = '',
   metadata = {}
 }) => {
+  let emailResult = null;
   try {
     await Notification.create({ userId, title, message, type, link });
     if (externalRecipient) {
       if (externalRecipient.email) {
-        sendEmailNotification({
+        emailResult = await sendEmailNotification({
           to: externalRecipient.email,
           subject: emailTemplate?.subject || `GlowTrack: ${title}`,
           html: emailTemplate?.html || '',
@@ -81,7 +82,15 @@ const sendApptNotification = async ({
           template: emailTemplate?.template || 'appointment_notification',
           eventKey,
           metadata
-        }).catch(() => {});
+        }).catch((err) => {
+          console.error(`[AppointmentEmail] Dispatch error (to=${externalRecipient.email}): ${err.message}`);
+          return { sent: false, reason: err.message };
+        });
+        if (emailResult && !emailResult.sent && !emailResult.duplicatePrevented) {
+          console.warn(`[AppointmentEmail] Not delivered (to=${externalRecipient.email}, template=${emailTemplate?.template || 'unknown'}): ${emailResult.reason || 'skipped'}`);
+        }
+      } else {
+        console.warn(`[AppointmentEmail] Missing recipient email for userId=${userId} (title="${title}")`);
       }
       if (externalRecipient.mobileNumber) {
         sendWhatsAppNotification({
@@ -92,6 +101,71 @@ const sendApptNotification = async ({
     }
   } catch (err) {
     console.error('Appointment Notification Error:', err.message);
+  }
+  return emailResult;
+};
+
+/**
+ * Dispatches a deduplicated appointment confirmation email after status becomes CONFIRMED.
+ * Never throws or rolls back the appointment confirmation if email delivery fails.
+ */
+const sendAppointmentConfirmationEmail = async ({ appointment, amount, receiptNumber } = {}) => {
+  try {
+    if (!appointment || appointment.confirmationEmailSentAt) {
+      return { sent: false, skipped: true, duplicatePrevented: Boolean(appointment?.confirmationEmailSentAt) };
+    }
+
+    const patient = appointment.patientId?.email
+      ? appointment.patientId
+      : await User.findById(appointment.patientId).select('name email mobileNumber').lean();
+
+    if (!patient?.email) {
+      console.warn(`[AppointmentEmail] Cannot send confirmation email: patient email missing for appointment=${appointment._id}`);
+      return { sent: false, reason: 'missing_patient_email' };
+    }
+
+    const doctor = appointment.doctorId?.name
+      ? appointment.doctorId
+      : await User.findById(appointment.doctorId).select('name email').lean();
+
+    const clinic = await ClinicSettings.getSingleton().catch(() => null);
+    const confirmedTpl = emailTemplates.appointmentConfirmed({
+      patientName: patient.name || 'Patient',
+      doctorName: doctor?.name || 'Your Dermatologist',
+      clinicName: clinic?.clinicName || 'GlowTrack Clinical Skincare',
+      date: appointment.date,
+      time: appointment.time,
+      consultationType: appointment.consultationType || 'Consultation',
+      amount,
+      receiptNumber,
+      instructions: appointment.notes || appointment.reason || '',
+      clinicEmail: clinic?.email || 'support@glowtrack.clinic',
+      clinicPhone: clinic?.phone || ''
+    });
+
+    const emailResult = await sendApptNotification({
+      userId: patient._id,
+      title: 'Appointment Confirmed',
+      message: `Your appointment with Dr. ${doctor?.name || 'Dermatologist'} on ${appointment.date} at ${appointment.time} is CONFIRMED.`,
+      type: 'Appointment',
+      link: '/consultation?tab=appointments',
+      externalRecipient: patient,
+      emailTemplate: confirmedTpl,
+      eventKey: `appt_confirmed_${appointment._id}`,
+      metadata: { appointmentId: appointment._id.toString(), ...(receiptNumber ? { receiptNumber } : {}) }
+    });
+
+    if (emailResult?.sent || emailResult?.duplicatePrevented) {
+      await Appointment.updateOne(
+        { _id: appointment._id, confirmationEmailSentAt: null },
+        { $set: { confirmationEmailSentAt: new Date() } }
+      ).catch(() => {});
+    }
+
+    return emailResult;
+  } catch (err) {
+    console.error(`[AppointmentEmail] Confirmation email helper error (appt=${appointment?._id}): ${err.message}`);
+    return { sent: false, reason: err.message };
   }
 };
 
@@ -314,12 +388,25 @@ const bookAppointment = async (req, res) => {
       metadata: { appointmentId: appointment._id.toString() }
     });
 
+    const docEmailTpl = emailTemplates.doctorNewAppointmentRequest({
+      doctorName: doctor.name,
+      patientName: populated.patientId?.name || req.user.name,
+      date,
+      time,
+      consultationType: appointment.consultationType,
+      reason: reasonText
+    });
+
     await sendApptNotification({
       userId: doctor._id,
       title: 'New Appointment Request',
       message: `${req.user.name} requested a ${appointment.consultationType} on ${date} at ${time}.`,
       type: 'Appointment',
-      link: '/doctor/appointments'
+      link: '/doctor/appointments',
+      externalRecipient: populated.doctorId,
+      emailTemplate: docEmailTpl,
+      eventKey: `appt_doc_request_${appointment._id}`,
+      metadata: { appointmentId: appointment._id.toString() }
     });
 
     res.status(201).json(populated);
@@ -387,8 +474,8 @@ const reviewAppointment = async (req, res) => {
     }
 
     const act = (action || '').toUpperCase();
-    if (!['APPROVE', 'REJECT'].includes(act)) {
-      return res.status(400).json({ message: 'Action must be APPROVE or REJECT' });
+    if (!['APPROVE', 'CONFIRM', 'REJECT'].includes(act)) {
+      return res.status(400).json({ message: 'Action must be APPROVE, CONFIRM, or REJECT' });
     }
 
     if (act === 'REJECT') {
@@ -431,6 +518,22 @@ const reviewAppointment = async (req, res) => {
       });
 
       return res.json({ message: 'Appointment rejected', appointment });
+    }
+
+    if (act === 'CONFIRM') {
+      appointment.status = 'CONFIRMED';
+      appointment.confirmedAt = new Date();
+      if (!appointment.approvedAt) appointment.approvedAt = appointment.confirmedAt;
+      if (req.body.queueStatus && ['WAITING', 'CHECKED_IN', 'IN_CONSULTATION', 'DONE'].includes(req.body.queueStatus)) {
+        appointment.queueStatus = req.body.queueStatus;
+        if (req.body.queueStatus === 'CHECKED_IN' && !appointment.checkedInAt) {
+          appointment.checkedInAt = new Date();
+          appointment.checkedInBy = req.user.id;
+        }
+      }
+      await appointment.save();
+      await sendAppointmentConfirmationEmail({ appointment });
+      return res.json({ message: 'Appointment confirmed. Confirmation email triggered.', appointment });
     }
 
     // APPROVE
@@ -558,6 +661,7 @@ const updateAppointment = async (req, res) => {
     if (notes !== undefined) appointment.notes = notes;
     if (rejectionReason !== undefined) appointment.rejectionReason = rejectionReason;
     if (nextStatus === 'APPROVED' && !appointment.approvedAt) appointment.approvedAt = new Date();
+    if (nextStatus === 'CONFIRMED' && !appointment.confirmedAt) appointment.confirmedAt = new Date();
     if (nextStatus === 'REJECTED' && !appointment.rejectedAt) appointment.rejectedAt = new Date();
 
     if (req.body.queueStatus && ['WAITING', 'CHECKED_IN', 'IN_CONSULTATION', 'DONE'].includes(req.body.queueStatus)) {
@@ -592,6 +696,49 @@ const updateAppointment = async (req, res) => {
         externalRecipient: populated.patientId,
         emailTemplate: cancelTpl,
         eventKey: `appt_cancelled_${populated._id}`,
+        metadata: { appointmentId: populated._id.toString() }
+      });
+    } else if (nextStatus === 'CONFIRMED' && prevStatus !== 'CONFIRMED' && populated?.patientId) {
+      await sendAppointmentConfirmationEmail({ appointment: populated });
+    } else if (nextStatus === 'APPROVED' && prevStatus !== 'APPROVED' && populated?.patientId) {
+      const approveTpl = emailTemplates.appointmentApproved({
+        patientName: populated.patientId.name,
+        doctorName: populated.doctorId?.name || 'Your Dermatologist',
+        date: populated.date,
+        time: populated.time,
+        consultationType: populated.consultationType,
+        fee: populated.consultationFee
+      });
+      await sendApptNotification({
+        userId: populated.patientId._id,
+        title: 'Doctor Approved Appointment — Payment Selection Required',
+        message: `Dr. ${populated.doctorId?.name || 'Dermatologist'} approved your appointment on ${populated.date} at ${populated.time}.`,
+        type: 'Payment',
+        link: '/consultation?tab=appointments',
+        externalRecipient: populated.patientId,
+        emailTemplate: approveTpl,
+        eventKey: `appt_approved_${populated._id}`,
+        metadata: { appointmentId: populated._id.toString() }
+      });
+    } else if (nextStatus === 'REJECTED' && prevStatus !== 'REJECTED' && populated?.patientId) {
+      const rejectTpl = emailTemplates.appointmentCancelled({
+        patientName: populated.patientId.name,
+        doctorName: populated.doctorId?.name || 'Your Dermatologist',
+        date: populated.date,
+        time: populated.time,
+        reason: populated.rejectionReason || '',
+        refundPending: false,
+        isRejected: true
+      });
+      await sendApptNotification({
+        userId: populated.patientId._id,
+        title: 'Doctor Rejected Appointment',
+        message: `Dr. ${populated.doctorId?.name || 'Dermatologist'} declined your ${populated.date} (${populated.time}) request.`,
+        type: 'Appointment',
+        link: '/consultation?tab=appointments',
+        externalRecipient: populated.patientId,
+        emailTemplate: rejectTpl,
+        eventKey: `appt_rejected_${populated._id}`,
         metadata: { appointmentId: populated._id.toString() }
       });
     } else if (isRescheduled && populated?.patientId) {
@@ -826,26 +973,10 @@ const verifyAppointmentPayment = async (req, res) => {
 
     await appointment.save();
 
-    const confirmedTpl = emailTemplates.appointmentConfirmed({
-      patientName: appointment.patientId.name,
-      doctorName: appointment.doctorId.name,
-      date: appointment.date,
-      time: appointment.time,
-      consultationType: appointment.consultationType,
+    await sendAppointmentConfirmationEmail({
+      appointment,
       amount: tx.amount,
       receiptNumber
-    });
-
-    await sendApptNotification({
-      userId: appointment.patientId._id,
-      title: 'Payment Successful — Appointment Confirmed',
-      message: `Your payment of ₹${tx.amount.toFixed(2)} (Receipt: ${receiptNumber}) was verified. Your appointment with Dr. ${appointment.doctorId.name} on ${appointment.date} at ${appointment.time} is CONFIRMED.`,
-      type: 'Payment',
-      link: '/consultation?tab=appointments',
-      externalRecipient: appointment.patientId,
-      emailTemplate: confirmedTpl,
-      eventKey: `appt_confirmed_online_${appointment._id}`,
-      metadata: { appointmentId: appointment._id.toString(), receiptNumber }
     });
 
     await sendApptNotification({

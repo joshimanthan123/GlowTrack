@@ -108,6 +108,7 @@ const appointmentSchema = new mongoose.Schema({
   approvedAt: { type: Date },
   rejectedAt: { type: Date },
   confirmedAt: { type: Date },
+  confirmationEmailSentAt: { type: Date, default: null },
   cancelledAt: { type: Date },
   checkedInAt: { type: Date },
   checkedInBy: {

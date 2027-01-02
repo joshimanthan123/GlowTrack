@@ -209,29 +209,81 @@ const appointmentApproved = ({ patientName, doctorName, date, time, consultation
   return { subject, html, text, template: 'appointment_approved' };
 };
 
-// 5. Appointment Confirmed (Online payment verified)
-const appointmentConfirmed = ({ patientName, doctorName, date, time, consultationType, amount, receiptNumber }) => {
-  const subject = `Appointment Confirmed — ${formatDoctorName(doctorName)} (${date})`;
+// 5. Appointment Confirmed
+const appointmentConfirmed = ({
+  patientName,
+  doctorName,
+  clinicName = 'GlowTrack Clinical Skincare',
+  date,
+  time,
+  consultationType = 'Consultation',
+  amount,
+  receiptNumber,
+  instructions = '',
+  clinicEmail = 'support@glowtrack.clinic',
+  clinicPhone = ''
+}) => {
+  const subject = 'Your GlowTrack Appointment Has Been Confirmed!';
+  const contactLine = [clinicEmail, clinicPhone].filter(Boolean).join(' • ');
+  const detailsRows = [
+    { label: 'Patient Name', value: patientName },
+    { label: 'Doctor', value: formatDoctorName(doctorName) },
+    { label: 'Clinic Name', value: clinicName },
+    { label: 'Appointment Date', value: date },
+    { label: 'Appointment Time', value: time },
+    { label: 'Appointment Type', value: consultationType },
+    { label: 'Appointment Status', value: 'Confirmed' }
+  ];
+  if (amount !== undefined && amount !== null && Number(amount) > 0) {
+    detailsRows.push({ label: 'Amount Paid', value: formatCurrency(amount) });
+  }
+  if (receiptNumber) {
+    detailsRows.push({ label: 'Receipt Number', value: receiptNumber });
+  }
+  if (instructions) {
+    detailsRows.push({ label: 'Instructions', value: instructions });
+  }
+  if (contactLine) {
+    detailsRows.push({ label: 'Clinic Contact', value: contactLine });
+  }
+
   const html = wrapLayout({
     preheader: `Your consultation with ${formatDoctorName(doctorName)} on ${date} at ${time} is confirmed.`,
     heading: 'Appointment Confirmed',
-    badgeHtml: renderBadge('Confirmed • Paid Online', 'green'),
+    badgeHtml: renderBadge(receiptNumber ? 'Confirmed • Paid Online' : 'Confirmed', 'green'),
     bodyHtml: `
       <p style="margin:0 0 12px;">Hi ${escapeHtml(patientName)},</p>
-      <p style="margin:0 0 12px;">Your online payment has been verified and your consultation with <strong>${escapeHtml(formatDoctorName(doctorName))}</strong> is officially <strong>CONFIRMED</strong>.</p>
+      <p style="margin:0 0 12px;">Your consultation with <strong>${escapeHtml(formatDoctorName(doctorName))}</strong> at <strong>${escapeHtml(clinicName)}</strong> has been officially <strong>Confirmed</strong>.</p>
+      ${renderDetailsTable(detailsRows)}
+      ${renderButton('View Appointment Details', `${getClientUrl()}/consultation?tab=appointments`)}
+    `,
+    footerNote: contactLine ? `Need to reschedule or have questions? Contact us at ${contactLine}.` : ''
+  });
+  const text = `Hi ${patientName},\n\nYour appointment with ${formatDoctorName(doctorName)} at ${clinicName} on ${date} at ${time} (${consultationType}) is Confirmed.${instructions ? ` Instructions: ${instructions}.` : ''}${receiptNumber ? ` Receipt: ${receiptNumber}.` : ''}${contactLine ? ` Contact: ${contactLine}` : ''}`;
+  return { subject, html, text, template: 'appointment_confirmed' };
+};
+
+// 5b. Doctor New Appointment Request Notification
+const doctorNewAppointmentRequest = ({ doctorName, patientName, date, time, consultationType, reason = '' }) => {
+  const subject = `New Appointment Request — ${patientName} (${date})`;
+  const html = wrapLayout({
+    preheader: `${patientName} requested a ${consultationType} on ${date} at ${time}.`,
+    heading: 'New Appointment Request',
+    badgeHtml: renderBadge('Pending Review', 'blue'),
+    bodyHtml: `
+      <p style="margin:0 0 12px;">Hello ${escapeHtml(formatDoctorName(doctorName))},</p>
+      <p style="margin:0 0 12px;"><strong>${escapeHtml(patientName)}</strong> has requested a consultation slot and is awaiting your review.</p>
       ${renderDetailsTable([
-        { label: 'Dermatologist', value: formatDoctorName(doctorName) },
+        { label: 'Patient', value: patientName },
         { label: 'Date & Time', value: `${date} at ${time}` },
         { label: 'Consultation Type', value: consultationType },
-        { label: 'Amount Paid', value: formatCurrency(amount) },
-        { label: 'Payment Status', value: 'Paid (Verified)' },
-        { label: 'Receipt Number', value: receiptNumber }
+        ...(reason ? [{ label: 'Notes / Reason', value: reason }] : [])
       ])}
-      ${renderButton('View Appointment & Receipt', `${getClientUrl()}/consultation?tab=appointments`)}
+      ${renderButton('Review Appointment Request', `${getClientUrl()}/doctor/appointments`)}
     `
   });
-  const text = `Hi ${patientName},\n\nYour appointment with ${formatDoctorName(doctorName)} on ${date} at ${time} (${consultationType}) is CONFIRMED. Amount Paid: ${formatCurrency(amount)}. Receipt: ${receiptNumber}.`;
-  return { subject, html, text, template: 'appointment_confirmed' };
+  const text = `Hello ${formatDoctorName(doctorName)},\n\n${patientName} requested a ${consultationType} on ${date} at ${time}.${reason ? ` Reason: ${reason}.` : ''} Please review it in your Doctor Hub.`;
+  return { subject, html, text, template: 'appointment_doctor_request' };
 };
 
 // 6. Pay-at-Clinic Booking Confirmation (Payment Pending)
@@ -638,6 +690,7 @@ module.exports = {
   welcomePatient,
   passwordReset,
   appointmentRequestReceived,
+  doctorNewAppointmentRequest,
   appointmentApproved,
   appointmentConfirmed,
   payAtClinicConfirmation,

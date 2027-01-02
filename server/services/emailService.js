@@ -13,12 +13,16 @@ let cachedCredentialsKey = '';
 const getEmailCredentials = () => {
   const user = (process.env.EMAIL_USER || process.env.SMTP_USER || '').trim();
   const pass = (process.env.EMAIL_PASS || process.env.SMTP_PASS || '').trim();
+  const host = (process.env.SMTP_HOST || 'smtp.gmail.com').trim();
+  const port = Number(process.env.SMTP_PORT || 465);
+  const secureEnv = process.env.SMTP_SECURE;
+  const secure = secureEnv !== undefined ? String(secureEnv).toLowerCase() === 'true' : port === 465;
   // For Gmail SMTP, keep From/Reply-To aligned with the authenticated EMAIL_USER
   const configuredFrom = (process.env.EMAIL_FROM || '').trim();
   const fromAddress = configuredFrom && configuredFrom.toLowerCase() === user.toLowerCase()
     ? configuredFrom
     : user;
-  return { user, pass, fromAddress };
+  return { user, pass, host, port, secure, fromAddress };
 };
 
 const isEmailConfigured = () => {
@@ -27,29 +31,33 @@ const isEmailConfigured = () => {
 };
 
 /**
- * Lazily creates or returns the cached Nodemailer Gmail SMTP transporter.
+ * Lazily creates or returns the cached Nodemailer SMTP transporter with safe timeouts.
  */
 const getTransporter = () => {
-  const { user, pass } = getEmailCredentials();
+  const { user, pass, host, port, secure } = getEmailCredentials();
   if (!user || !pass) {
     return null;
   }
 
-  const credKey = `${user}:${pass.length}`;
+  const credKey = `${host}:${port}:${secure}:${user}:${pass.length}`;
   if (cachedTransporter && cachedCredentialsKey === credKey) {
     return cachedTransporter;
   }
 
-  cachedTransporter = nodemailer.createTransport({
-    service: 'gmail',
-    host: 'smtp.gmail.com',
-    port: 465,
-    secure: true,
-    auth: {
-      user,
-      pass
-    }
-  });
+  const transportConfig = {
+    host,
+    port,
+    secure,
+    auth: { user, pass },
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 15000
+  };
+  if (host === 'smtp.gmail.com') {
+    transportConfig.service = 'gmail';
+  }
+
+  cachedTransporter = nodemailer.createTransport(transportConfig);
   cachedCredentialsKey = credKey;
   return cachedTransporter;
 };
@@ -127,9 +135,7 @@ const sendEmail = async ({
   if (eventKey) {
     const alreadySent = await EmailLog.findOne({ eventKey, status: 'sent' }).select('_id messageId').lean().catch(() => null);
     if (alreadySent) {
-      if (isDev()) {
-        console.log(`[EmailService] Duplicate email prevented for eventKey="${eventKey}" (to=${recipient})`);
-      }
+      console.log(`[EmailService] Duplicate email prevented for eventKey="${eventKey}" (to=${recipient})`);
       return { sent: false, skipped: true, duplicatePrevented: true, messageId: alreadySent.messageId };
     }
   }
@@ -167,9 +173,7 @@ const sendEmail = async ({
       text,
       metadata
     }).catch(() => {});
-    if (isDev()) {
-      console.log(`[EmailService] Skipped "${subject}" -> ${recipient} (Gmail SMTP credentials not configured)`);
-    }
+    console.log(`[EmailService] Skipped "${subject}" -> ${recipient} (EMAIL_USER or EMAIL_PASS not configured)`);
     return { sent: false, skipped: true, reason: 'email_not_configured' };
   }
 
@@ -210,9 +214,7 @@ const sendEmail = async ({
         await logDoc.save().catch(() => {});
       }
 
-      if (isDev()) {
-        console.log(`[EmailService] Sent "${subject}" -> ${recipient} | messageId=${info.messageId} (attempt ${attempt})`);
-      }
+      console.log(`[EmailService] Sent "${subject}" -> ${recipient} | template=${template} | messageId=${info.messageId} (attempt ${attempt})`);
 
       return {
         sent: true,
