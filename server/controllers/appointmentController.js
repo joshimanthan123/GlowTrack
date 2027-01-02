@@ -11,6 +11,82 @@ const emailTemplates = require('../utils/emailTemplates');
 const ACTIVE_SLOT_STATUSES = ['PENDING', 'APPROVED', 'CONFIRMED'];
 const DEFAULT_SLOTS = ['09:00 AM', '10:30 AM', '11:30 AM', '02:00 PM', '03:30 PM', '05:00 PM'];
 const DEFAULT_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const CLINIC_TIMEZONE = 'Asia/Kolkata';
+
+const parseSlotTo24Hour = (timeStr) => {
+  const raw = String(timeStr || '').trim().toUpperCase();
+  const ampmMatch = raw.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/);
+  if (ampmMatch) {
+    let hour = Number(ampmMatch[1]);
+    const minute = Number(ampmMatch[2]);
+    const meridiem = ampmMatch[3];
+    if (hour < 1 || hour > 12 || minute < 0 || minute > 59) return null;
+    if (meridiem === 'AM' && hour === 12) hour = 0;
+    if (meridiem === 'PM' && hour !== 12) hour += 12;
+    return { hour, minute, minutesSinceMidnight: hour * 60 + minute };
+  }
+  const h24Match = raw.match(/^([01]?\d|2[0-3]):([0-5]\d)$/);
+  if (h24Match) {
+    const hour = Number(h24Match[1]);
+    const minute = Number(h24Match[2]);
+    return { hour, minute, minutesSinceMidnight: hour * 60 + minute };
+  }
+  return null;
+};
+
+const getClinicNowParts = (now = new Date()) => {
+  const formatter = new Intl.DateTimeFormat('en-CA', {
+    timeZone: CLINIC_TIMEZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  });
+  const parts = formatter.formatToParts(now);
+  const map = {};
+  for (const p of parts) {
+    if (p.type !== 'literal') map[p.type] = p.value;
+  }
+  const hour = Number(map.hour) % 24;
+  const minute = Number(map.minute);
+  return {
+    dateStr: `${map.year}-${map.month}-${map.day}`,
+    hour,
+    minute,
+    minutesSinceMidnight: hour * 60 + minute
+  };
+};
+
+const isValidCalendarDate = (dateStr) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateStr || ''))) return false;
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() + 1 === m && dt.getUTCDate() === d;
+};
+
+const validateFutureAppointmentDateTime = (dateStr, timeStr, now = new Date()) => {
+  if (!isValidCalendarDate(dateStr)) {
+    return { valid: false, message: 'Invalid appointment date format. Expected YYYY-MM-DD.' };
+  }
+  const parsedTime = parseSlotTo24Hour(timeStr);
+  if (!parsedTime) {
+    return { valid: false, message: 'Invalid appointment time slot format.' };
+  }
+
+  const clinicNow = getClinicNowParts(now);
+  if (dateStr < clinicNow.dateStr) {
+    return { valid: false, message: 'Cannot book an appointment for a past date. Please select today or a future date.' };
+  }
+  if (dateStr === clinicNow.dateStr && parsedTime.minutesSinceMidnight <= clinicNow.minutesSinceMidnight) {
+    return {
+      valid: false,
+      message: 'Selected time slot has already passed or is too close to the current time. Please choose a future time slot.'
+    };
+  }
+  return { valid: true, clinicNow };
+};
 
 const getWeekdayName = (dateStr) => {
   const [y, m, d] = (dateStr || '').split('-').map(Number);
@@ -281,13 +357,30 @@ const getBookedSlots = async (req, res) => {
     }).select('time');
 
     const bookedSlots = active.map((a) => a.time);
-    const openSlots = isAvailableOnDate ? doctorSlots.filter((s) => !bookedSlots.includes(s)) : [];
+    const clinicNow = getClinicNowParts();
+    const isPastDate = date < clinicNow.dateStr;
+    const pastSlots = isPastDate
+      ? [...doctorSlots]
+      : date === clinicNow.dateStr
+        ? doctorSlots.filter((s) => {
+            const parsed = parseSlotTo24Hour(s);
+            return parsed ? parsed.minutesSinceMidnight <= clinicNow.minutesSinceMidnight : false;
+          })
+        : [];
+
+    const openSlots = (isAvailableOnDate && !isPastDate)
+      ? doctorSlots.filter((s) => !bookedSlots.includes(s) && !pastSlots.includes(s))
+      : [];
 
     res.json({
-      isAvailableOnDate,
+      isAvailableOnDate: isAvailableOnDate && !isPastDate,
+      isPastDate,
+      clinicToday: clinicNow.dateStr,
+      timezone: CLINIC_TIMEZONE,
       weekday,
       availableSlots: doctorSlots,
       bookedSlots,
+      pastSlots,
       openSlots,
       consultationFee: getDoctorConsultationFee(doctor)
     });
@@ -315,6 +408,11 @@ const bookAppointment = async (req, res) => {
 
     if (!doctorId || !date || !time || !reasonText) {
       return res.status(400).json({ message: 'Doctor, date, time slot, and consultation reason are required' });
+    }
+
+    const futureCheck = validateFutureAppointmentDateTime(date, time);
+    if (!futureCheck.valid) {
+      return res.status(400).json({ message: futureCheck.message });
     }
 
     const doctor = await User.findOne({ _id: doctorId, role: 'doctor', status: { $ne: 'suspended' } });
@@ -411,6 +509,11 @@ const bookAppointment = async (req, res) => {
 
     res.status(201).json(populated);
   } catch (error) {
+    if (error?.code === 11000) {
+      return res.status(409).json({
+        message: 'This time slot was just booked by another patient. Please choose another available slot.'
+      });
+    }
     console.error('Book Appointment Error:', error.message);
     res.status(500).json({ message: 'Server error booking appointment' });
   }
@@ -634,10 +737,14 @@ const updateAppointment = async (req, res) => {
       }
     }
 
-    // Double-booking check if rescheduling
+    // Double-booking and past-datetime check if rescheduling
     const targetDate = date || appointment.date;
     const targetTime = time || appointment.time;
     if ((date && date !== appointment.date) || (time && time !== appointment.time)) {
+      const futureCheck = validateFutureAppointmentDateTime(targetDate, targetTime);
+      if (!futureCheck.valid) {
+        return res.status(400).json({ message: futureCheck.message });
+      }
       const conflict = await Appointment.findOne({
         _id: { $ne: appointment._id },
         doctorId: appointment.doctorId,

@@ -201,7 +201,7 @@ export const Navbar = () => {
               </button>
 
               {showNotifs && (
-                <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl bg-white dark:bg-night-card border border-black/10 dark:border-white/10 shadow-2xl z-50 overflow-hidden">
+                <div className="fixed sm:absolute left-3 right-3 sm:left-auto sm:right-0 top-16 sm:top-auto sm:mt-2 sm:w-96 rounded-2xl bg-white dark:bg-night-card border border-black/10 dark:border-white/10 shadow-2xl z-50 overflow-hidden">
                   <div className="px-4 py-3 border-b border-black/5 dark:border-white/10 flex items-center justify-between bg-slate-50 dark:bg-slate-800/60">
                     <span className="text-sm font-bold text-gray-900 dark:text-white">
                       Notifications {unreadCount > 0 ? `(${unreadCount} unread)` : ''}

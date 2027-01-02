@@ -37,6 +37,50 @@ import {
 } from 'lucide-react';
 
 const timeSlots = ["09:00 AM", "10:30 AM", "11:30 AM", "02:00 PM", "03:30 PM", "05:00 PM"];
+const CLINIC_TIMEZONE = 'Asia/Kolkata';
+
+const getClinicNow = () => {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: CLINIC_TIMEZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  }).formatToParts(new Date());
+  const map = {};
+  for (const p of parts) {
+    if (p.type !== 'literal') map[p.type] = p.value;
+  }
+  const hour = Number(map.hour) % 24;
+  const minute = Number(map.minute);
+  return {
+    dateStr: `${map.year}-${map.month}-${map.day}`,
+    minutesSinceMidnight: hour * 60 + minute
+  };
+};
+
+const getClinicTodayDateStr = () => getClinicNow().dateStr;
+
+const parseSlotMinutes = (slot) => {
+  const m = String(slot || '').trim().toUpperCase().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/);
+  if (!m) return null;
+  let h = Number(m[1]);
+  const min = Number(m[2]);
+  if (m[3] === 'AM' && h === 12) h = 0;
+  if (m[3] === 'PM' && h !== 12) h += 12;
+  return h * 60 + min;
+};
+
+const isSlotPastInClinicTz = (dateStr, slot) => {
+  if (!dateStr || !slot) return false;
+  const now = getClinicNow();
+  if (dateStr < now.dateStr) return true;
+  if (dateStr > now.dateStr) return false;
+  const slotMins = parseSlotMinutes(slot);
+  return slotMins !== null ? slotMins <= now.minutesSinceMidnight : false;
+};
 
 export default function PatientConsultation() {
   const currentUser = authService.getCurrentUser();
@@ -75,13 +119,15 @@ export default function PatientConsultation() {
   const [sortBy, setSortBy] = useState('rating'); // rating, fee
 
   // Booking Form State
-  const [bookDate, setBookDate] = useState('');
+  const [bookDate, setBookDate] = useState(() => getClinicTodayDateStr());
   const [bookTime, setBookTime] = useState(timeSlots[0]);
   const [consultationType, setConsultationType] = useState('Video Consultation');
   const [bookNotes, setBookNotes] = useState('');
   const [bookingStatus, setBookingStatus] = useState('');
   const [bookingError, setBookingError] = useState('');
   const [bookedSlots, setBookedSlots] = useState([]);
+  const [pastSlots, setPastSlots] = useState([]);
+  const [lastBookedAppt, setLastBookedAppt] = useState(null);
   const [doctorSlots, setDoctorSlots] = useState(timeSlots);
   const [isDoctorAvailableOnDate, setIsDoctorAvailableOnDate] = useState(true);
   const [unavailableReason, setUnavailableReason] = useState('');
@@ -292,32 +338,59 @@ export default function PatientConsultation() {
     }
   };
 
+  const refreshDoctorSlots = async (doctorId, dateStr, doctorName) => {
+    if (!doctorId || !dateStr) return;
+    try {
+      const res = await appointmentService.getBookedSlots(doctorId, dateStr);
+      const booked = res.bookedSlots || [];
+      const slots = res.availableSlots?.length ? res.availableSlots : timeSlots;
+      const serverPast = Array.isArray(res.pastSlots) ? res.pastSlots : [];
+      const combinedPast = slots.filter((s) => serverPast.includes(s) || isSlotPastInClinicTz(dateStr, s));
+      const openFuture = slots.filter((s) => !booked.includes(s) && !combinedPast.includes(s));
+
+      setBookedSlots(booked);
+      setPastSlots(combinedPast);
+      setDoctorSlots(slots);
+      setIsDoctorAvailableOnDate(res.isAvailableOnDate !== false && openFuture.length > 0);
+
+      if (res.isPastDate) {
+        setUnavailableReason('Cannot book an appointment in the past. Please choose today or a future date.');
+        setBookTime('');
+      } else if (res.isAvailableOnDate === false) {
+        setUnavailableReason(`Dr. ${doctorName} is not available on ${res.weekday || 'this day'}.`);
+        setBookTime('');
+      } else if (openFuture.length === 0) {
+        setUnavailableReason('All slots for this date have passed or are already booked. Please select another date.');
+        setBookTime('');
+      } else {
+        setUnavailableReason('');
+        if (!openFuture.includes(bookTime)) {
+          setBookTime(openFuture[0]);
+        }
+      }
+      if (res.consultationFee !== undefined) setServerFee(res.consultationFee);
+    } catch {
+      const fallbackPast = timeSlots.filter((s) => isSlotPastInClinicTz(dateStr, s));
+      const openFallback = timeSlots.filter((s) => !fallbackPast.includes(s));
+      setBookedSlots([]);
+      setPastSlots(fallbackPast);
+      setDoctorSlots(timeSlots);
+      setIsDoctorAvailableOnDate(openFallback.length > 0);
+      setUnavailableReason(openFallback.length === 0 ? 'All slots for today have passed. Please select a future date.' : '');
+      if (openFallback.length > 0 && !openFallback.includes(bookTime)) {
+        setBookTime(openFallback[0]);
+      } else if (openFallback.length === 0) {
+        setBookTime('');
+      }
+    }
+  };
+
   useEffect(() => {
     if (!isDoctorRole && selectedPeer?._id && bookDate) {
-      appointmentService.getBookedSlots(selectedPeer._id, bookDate)
-        .then((res) => {
-          setBookedSlots(res.bookedSlots || []);
-          const slots = res.availableSlots?.length ? res.availableSlots : timeSlots;
-          setDoctorSlots(slots);
-          setIsDoctorAvailableOnDate(res.isAvailableOnDate !== false);
-          if (res.isAvailableOnDate === false) {
-            setUnavailableReason(`Dr. ${selectedPeer.name} is not available on ${res.weekday || 'this day'}.`);
-          } else {
-            setUnavailableReason('');
-            if (res.openSlots?.length && !res.openSlots.includes(bookTime)) {
-              setBookTime(res.openSlots[0]);
-            }
-          }
-          if (res.consultationFee !== undefined) setServerFee(res.consultationFee);
-        })
-        .catch(() => {
-          setBookedSlots([]);
-          setDoctorSlots(timeSlots);
-          setIsDoctorAvailableOnDate(true);
-          setUnavailableReason('');
-        });
+      refreshDoctorSlots(selectedPeer._id, bookDate, selectedPeer.name);
     } else {
       setBookedSlots([]);
+      setPastSlots([]);
       setDoctorSlots(timeSlots);
       setIsDoctorAvailableOnDate(true);
       setUnavailableReason('');
@@ -326,15 +399,24 @@ export default function PatientConsultation() {
 
   const handleBookAppointment = async (e) => {
     e.preventDefault();
+    if (bookingStatus === 'submitting') return;
+
+    const clinicToday = getClinicTodayDateStr();
     if (!selectedPeer || !bookDate || !bookTime || !bookNotes.trim()) {
-      setBookingError('Please select a date, time slot, and enter your consultation reason.');
+      setBookingError('Please select a date, an available future time slot, and enter your consultation reason.');
+      return setBookingStatus('error');
+    }
+    if (bookDate < clinicToday || isSlotPastInClinicTz(bookDate, bookTime)) {
+      setBookingError('Cannot book an appointment for a past date or time slot. Please choose a future slot.');
+      refreshDoctorSlots(selectedPeer._id, bookDate, selectedPeer.name);
       return setBookingStatus('error');
     }
 
     setBookingStatus('submitting');
     setBookingError('');
+    setLastBookedAppt(null);
     try {
-      await appointmentService.bookAppointment({
+      const created = await appointmentService.bookAppointment({
         doctorId: selectedPeer._id,
         date: bookDate,
         time: bookTime,
@@ -343,20 +425,18 @@ export default function PatientConsultation() {
         notes: bookNotes.trim()
       });
       setBookingStatus('success');
+      setLastBookedAppt(created);
       setBookNotes('');
       window.dispatchEvent(new Event('glowtrack_notifications_updated'));
 
       const apptList = await appointmentService.getAppointments();
       setAppointments(apptList);
-      setTimeout(() => {
-        setBookingStatus('');
-        setActiveTab('appointments');
-      }, 1400);
+      await refreshDoctorSlots(selectedPeer._id, bookDate, selectedPeer.name);
     } catch (error) {
       console.error('Booking error:', error);
       setBookingError(error.message || 'Error scheduling slot. Please try another slot.');
       setBookingStatus('error');
-      setTimeout(() => setBookingStatus(''), 4000);
+      await refreshDoctorSlots(selectedPeer._id, bookDate, selectedPeer.name);
     }
   };
 
@@ -691,7 +771,7 @@ export default function PatientConsultation() {
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
           
           {/* Peer List Sidebar (Left Column) - FR-1 & FR-2 */}
-          <div className="lg:col-span-1 p-5 rounded-3xl bg-white dark:bg-night-card shadow-soft border border-black/5 dark:border-white/5 flex flex-col h-[650px] space-y-4">
+          <div className="lg:col-span-1 p-4 sm:p-5 rounded-3xl bg-white dark:bg-night-card shadow-soft border border-black/5 dark:border-white/5 flex flex-col h-auto lg:min-h-[650px] space-y-4">
             <h3 className="font-bold text-base uppercase tracking-wider text-day-text dark:text-night-text pb-2 border-b border-black/10 dark:border-white/10 flex items-center gap-2">
               <User className="w-4 h-4 text-violet-700 dark:text-night-primary" /> {isDoctorRole ? 'Active Patients' : 'Skincare Doctors'}
             </h3>
@@ -737,7 +817,7 @@ export default function PatientConsultation() {
             )}
 
             {/* Peers List */}
-            <div className="flex-1 overflow-y-auto space-y-2.5 pr-1">
+            <div className="flex-1 space-y-3 pr-1">
               {filteredPeers.length > 0 ? (
                 filteredPeers.map(peer => {
                   const details = getDoctorDetails(peer);
@@ -766,7 +846,7 @@ export default function PatientConsultation() {
                       {!isDoctorRole && (
                         <div className="flex items-center justify-between text-xs text-gray-600 dark:text-slate-300 border-t border-black/10 dark:border-white/10 pt-2">
                           <span className="flex items-center gap-1"><Clock className="w-3.5 h-3.5" /> {details.experience}</span>
-                          <span className="flex items-center gap-0.5 font-semibold text-day-text dark:text-night-text"><DollarSign className="w-3.5 h-3.5" /> {details.consultationFee}</span>
+                          <span className="flex items-center gap-0.5 font-semibold text-day-text dark:text-night-text">{details.consultationFee}</span>
                           <span className="flex items-center gap-0.5 text-amber-600 dark:text-amber-400 font-bold"><Star className="w-3.5 h-3.5 fill-amber-500" /> {details.rating}</span>
                         </div>
                       )}
@@ -782,7 +862,7 @@ export default function PatientConsultation() {
           </div>
 
           {/* Consultation Workspace (Right 3 Columns) */}
-          <div className="lg:col-span-3 p-6 sm:p-8 rounded-3xl bg-white dark:bg-night-card shadow-soft border border-black/5 dark:border-white/5 flex flex-col h-[650px]">
+          <div className="lg:col-span-3 p-4 sm:p-6 lg:p-8 rounded-3xl bg-white dark:bg-night-card shadow-soft border border-black/5 dark:border-white/5 flex flex-col min-h-[420px] lg:min-h-[650px]">
             {selectedPeer ? (
               <>
                 {/* Header & Tabs */}
@@ -834,11 +914,11 @@ export default function PatientConsultation() {
                 </div>
 
                 {/* Tab Workspace Panel */}
-                <div className="flex-1 overflow-hidden py-4 flex flex-col">
+                <div className={`flex-1 py-4 flex flex-col ${activeTab === 'chat' ? 'overflow-hidden' : 'overflow-visible'}`}>
                   
                   {/* Tab 1: Chat Room */}
                   {activeTab === 'chat' && (
-                    <div className="flex-1 flex flex-col overflow-hidden">
+                    <div className="flex-1 flex flex-col h-[380px] sm:h-[460px] lg:h-[500px] overflow-hidden">
                       {/* Message Log */}
                       <div className="flex-1 overflow-y-auto space-y-3 mb-4 pr-1">
                         {messages.length > 0 ? (
@@ -930,10 +1010,27 @@ export default function PatientConsultation() {
 
                   {/* Tab 2: Book slot (Patient only) */}
                   {activeTab === 'book' && !isDoctorRole && (
-                    <form onSubmit={handleBookAppointment} className="space-y-4 max-w-md mx-auto w-full pt-4">
+                    <form onSubmit={handleBookAppointment} className="space-y-4 max-w-xl mx-auto w-full pt-2 pb-4">
                       {bookingStatus === 'success' && (
-                        <div className="p-3.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-sm font-bold">
-                          Appointment request submitted (PENDING doctor approval). No payment is collected now.
+                        <div className="p-4 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-sm space-y-2">
+                          <div className="font-bold flex items-center gap-2">
+                            <CheckCircle2 className="w-4 h-4 shrink-0" />
+                            Appointment request submitted (PENDING doctor approval).
+                          </div>
+                          {lastBookedAppt && (
+                            <div className="text-xs space-y-0.5 text-emerald-900 dark:text-emerald-200">
+                              <p><strong>Doctor:</strong> Dr. {selectedPeer.name}</p>
+                              <p><strong>Date &amp; Time:</strong> {lastBookedAppt.date} at {lastBookedAppt.time} ({lastBookedAppt.consultationType})</p>
+                              <p><strong>Fee:</strong> ₹{Number(lastBookedAppt.consultationFee ?? serverFee ?? 50).toFixed(2)} (Payable after approval)</p>
+                            </div>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab('appointments')}
+                            className="px-3.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700"
+                          >
+                            View My Appointments
+                          </button>
                         </div>
                       )}
                       {bookingStatus === 'error' && (
@@ -953,7 +1050,7 @@ export default function PatientConsultation() {
                       )}
 
                       <div className="space-y-1.5">
-                        <label className="gt-label">Consultation Type</label>
+                        <label className="gt-label">1. Consultation Type</label>
                         <select
                           value={consultationType}
                           onChange={(e) => setConsultationType(e.target.value)}
@@ -968,11 +1065,11 @@ export default function PatientConsultation() {
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         {/* Select Date */}
                         <div className="space-y-1.5">
-                          <label className="gt-label">Choose Date</label>
+                          <label className="gt-label">2. Choose Date</label>
                           <input
                             type="date"
                             required
-                            min={new Date().toISOString().split('T')[0]}
+                            min={getClinicTodayDateStr()}
                             value={bookDate}
                             onChange={(e) => setBookDate(e.target.value)}
                             className="gt-input py-2.5 text-[15px]"
@@ -981,18 +1078,22 @@ export default function PatientConsultation() {
 
                         {/* Select Time slot */}
                         <div className="space-y-1.5">
-                          <label className="gt-label">Select Slot</label>
+                          <label className="gt-label">3. Select Available Slot (IST)</label>
                           <select
                             value={bookTime}
+                            required
                             disabled={!isDoctorAvailableOnDate}
                             onChange={(e) => setBookTime(e.target.value)}
                             className="gt-input py-2.5 text-[15px]"
                           >
+                            {!isDoctorAvailableOnDate && <option value="">No available future slots</option>}
                             {doctorSlots.map(slot => {
                               const isTaken = bookedSlots.includes(slot);
+                              const isPast = pastSlots.includes(slot) || isSlotPastInClinicTz(bookDate, slot);
+                              const isDisabled = isTaken || isPast;
                               return (
-                                <option key={slot} value={slot} disabled={isTaken}>
-                                  {slot}{isTaken ? ' (Booked)' : ''}
+                                <option key={slot} value={slot} disabled={isDisabled}>
+                                  {slot}{isTaken ? ' (Booked)' : isPast ? ' (Passed)' : ''}
                                 </option>
                               );
                             })}
@@ -1002,25 +1103,39 @@ export default function PatientConsultation() {
 
                       {/* Reason Notes */}
                       <div className="space-y-1.5">
-                        <label className="gt-label">Reason for Consultation *</label>
+                        <label className="gt-label">4. Reason for Consultation *</label>
                         <textarea
                           required
                           value={bookNotes}
                           onChange={(e) => setBookNotes(e.target.value)}
                           placeholder="Discuss breakouts, ingredient reactions..."
-                          rows={4}
+                          rows={3}
                           className="gt-input text-[15px]"
                         />
+                      </div>
+
+                      {/* Review Summary */}
+                      <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-night-bg/60 border border-black/10 dark:border-white/10 text-xs text-gray-700 dark:text-slate-300 space-y-1">
+                        <div className="font-bold text-day-text dark:text-night-text">Booking Summary</div>
+                        <div>Doctor: <strong>Dr. {selectedPeer.name}</strong> &bull; {consultationType}</div>
+                        <div>Schedule: <strong>{bookDate || '—'}</strong> at <strong>{bookTime || 'No slot selected'}</strong></div>
                       </div>
 
                       {/* Submit */}
                       <button
                         type="submit"
-                        disabled={bookingStatus === 'submitting' || !isDoctorAvailableOnDate || bookedSlots.includes(bookTime)}
-                        className="w-full py-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-base font-bold shadow flex items-center justify-center gap-2 disabled:opacity-50"
+                        disabled={
+                          bookingStatus === 'submitting' ||
+                          !isDoctorAvailableOnDate ||
+                          !bookTime ||
+                          bookedSlots.includes(bookTime) ||
+                          pastSlots.includes(bookTime) ||
+                          isSlotPastInClinicTz(bookDate, bookTime)
+                        }
+                        className="w-full py-3.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-base font-bold shadow flex items-center justify-center gap-2 disabled:opacity-50"
                       >
                         {bookingStatus === 'submitting' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Calendar className="w-4 h-4" />}
-                        Request Appointment (Pay Later)
+                        {bookingStatus === 'submitting' ? 'Submitting Request...' : 'Submit Appointment'}
                       </button>
                     </form>
                   )}
@@ -1050,7 +1165,7 @@ export default function PatientConsultation() {
                               type="date"
                               required
                               value={rescheduleDate}
-                              min={new Date().toISOString().split('T')[0]}
+                              min={getClinicTodayDateStr()}
                               onChange={(e) => setRescheduleDate(e.target.value)}
                               className="px-3 py-2 bg-white dark:bg-night-card border border-gray-300 dark:border-white/15 rounded-xl text-sm text-day-text dark:text-night-text"
                             />

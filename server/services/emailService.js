@@ -9,20 +9,25 @@ const isDev = () => process.env.NODE_ENV !== 'production';
 
 let cachedTransporter = null;
 let cachedCredentialsKey = '';
+let activePortOverride = null;
+let activeSecureOverride = null;
 
 const getEmailCredentials = () => {
   const user = (process.env.EMAIL_USER || process.env.SMTP_USER || '').trim();
   const pass = (process.env.EMAIL_PASS || process.env.SMTP_PASS || '').trim();
   const host = (process.env.SMTP_HOST || 'smtp.gmail.com').trim();
-  const port = Number(process.env.SMTP_PORT || 465);
+  const hasExplicitPort = Boolean(process.env.SMTP_PORT);
+  const port = activePortOverride ?? Number(process.env.SMTP_PORT || 465);
   const secureEnv = process.env.SMTP_SECURE;
-  const secure = secureEnv !== undefined ? String(secureEnv).toLowerCase() === 'true' : port === 465;
+  const secure = activeSecureOverride !== null
+    ? activeSecureOverride
+    : (secureEnv !== undefined ? String(secureEnv).toLowerCase() === 'true' : port === 465);
   // For Gmail SMTP, keep From/Reply-To aligned with the authenticated EMAIL_USER
   const configuredFrom = (process.env.EMAIL_FROM || '').trim();
   const fromAddress = configuredFrom && configuredFrom.toLowerCase() === user.toLowerCase()
     ? configuredFrom
     : user;
-  return { user, pass, host, port, secure, fromAddress };
+  return { user, pass, host, port, secure, hasExplicitPort, fromAddress };
 };
 
 const isEmailConfigured = () => {
@@ -31,14 +36,16 @@ const isEmailConfigured = () => {
 };
 
 /**
- * Lazily creates or returns the cached Nodemailer SMTP transporter with safe timeouts.
+ * Lazily creates or returns the cached Nodemailer SMTP transporter with IPv4 + safe timeouts.
  */
-const getTransporter = () => {
-  const { user, pass, host, port, secure } = getEmailCredentials();
+const getTransporter = (portOverride = null, secureOverride = null) => {
+  const { user, pass, host, port: defaultPort, secure: defaultSecure } = getEmailCredentials();
   if (!user || !pass) {
     return null;
   }
 
+  const port = portOverride ?? defaultPort;
+  const secure = secureOverride !== null ? secureOverride : defaultSecure;
   const credKey = `${host}:${port}:${secure}:${user}:${pass.length}`;
   if (cachedTransporter && cachedCredentialsKey === credKey) {
     return cachedTransporter;
@@ -48,42 +55,69 @@ const getTransporter = () => {
     host,
     port,
     secure,
+    requireTLS: !secure,
+    family: 4, // Force IPv4 — Render outbound networking does not support IPv6
     auth: { user, pass },
     connectionTimeout: 10000,
     greetingTimeout: 10000,
     socketTimeout: 15000
   };
-  if (host === 'smtp.gmail.com') {
-    transportConfig.service = 'gmail';
-  }
 
   cachedTransporter = nodemailer.createTransport(transportConfig);
   cachedCredentialsKey = credKey;
   return cachedTransporter;
 };
 
+const classifySmtpError = (err) => {
+  if (!err) return 'UNKNOWN_ERROR';
+  const code = err.code || '';
+  const msg = String(err.message || '').toLowerCase();
+  if (code === 'EAUTH' || err.responseCode === 535 || msg.includes('invalid login') || msg.includes('username and password')) {
+    return 'AUTH_FAILED';
+  }
+  if (['ETIMEDOUT', 'ECONNECTION', 'ECONNREFUSED', 'ESOCKET', 'ENETUNREACH', 'EAI_AGAIN'].includes(code)) {
+    return 'CONNECTION_FAILED';
+  }
+  if (Number(err.responseCode) >= 550) {
+    return 'RECIPIENT_OR_POLICY_REJECTED';
+  }
+  return code || 'SMTP_ERROR';
+};
+
 /**
- * Verifies Gmail SMTP connectivity during development.
+ * Verifies SMTP connectivity at startup in both development and production (Render).
+ * Automatically falls back from port 465 to 587 (STARTTLS) if port 465 is unreachable.
  */
 const verifySmtpConnection = async () => {
-  const { user } = getEmailCredentials();
+  const { user, host, port, hasExplicitPort } = getEmailCredentials();
   if (!isEmailConfigured()) {
-    if (isDev()) {
-      console.warn('[EmailService] Gmail SMTP not configured (set EMAIL_USER and EMAIL_PASS in server/.env). Emails will be skipped.');
-    }
+    console.warn('[EmailService] SMTP not configured (EMAIL_USER/EMAIL_PASS missing). Outgoing emails will be skipped.');
     return { ok: false, reason: 'email_not_configured' };
   }
 
   try {
     const transporter = getTransporter();
     await transporter.verify();
-    if (isDev()) {
-      console.log(`[EmailService] Gmail SMTP verified and ready for ${user}`);
-    }
-    return { ok: true, user };
+    console.log(`[EmailService] SMTP verified and ready (${host}:${port}, user=${user})`);
+    return { ok: true, user, host, port };
   } catch (error) {
-    console.error(`[EmailService] Gmail SMTP verification failed: ${error.message}`);
-    return { ok: false, reason: error.message };
+    const category = classifySmtpError(error);
+    console.error(`[EmailService] SMTP verification failed on ${host}:${port} [${category}]: ${error.message}`);
+
+    if (!hasExplicitPort && port === 465 && category === 'CONNECTION_FAILED') {
+      try {
+        console.log(`[EmailService] Retrying SMTP verification via STARTTLS on ${host}:587...`);
+        const fallbackTransporter = getTransporter(587, false);
+        await fallbackTransporter.verify();
+        activePortOverride = 587;
+        activeSecureOverride = false;
+        console.log(`[EmailService] SMTP verified via STARTTLS fallback (${host}:587, user=${user})`);
+        return { ok: true, user, host, port: 587, fallbackUsed: true };
+      } catch (fallbackErr) {
+        console.error(`[EmailService] SMTP fallback ${host}:587 also failed [${classifySmtpError(fallbackErr)}]: ${fallbackErr.message}`);
+      }
+    }
+    return { ok: false, reason: error.message, category };
   }
 };
 
@@ -178,7 +212,7 @@ const sendEmail = async ({
   }
 
   const { fromAddress } = getEmailCredentials();
-  const transporter = getTransporter();
+  let transporter = getTransporter();
 
   const logDoc = await EmailLog.create({
     to: recipient,
@@ -224,6 +258,16 @@ const sendEmail = async ({
       };
     } catch (err) {
       lastError = err;
+      const category = classifySmtpError(err);
+      const { host, port, hasExplicitPort } = getEmailCredentials();
+      if (!hasExplicitPort && port === 465 && category === 'CONNECTION_FAILED') {
+        console.warn(`[EmailService] ${host}:465 failed [${category}]; switching transporter to ${host}:587 (STARTTLS)`);
+        activePortOverride = 587;
+        activeSecureOverride = false;
+        cachedTransporter = null;
+        transporter = getTransporter(587, false);
+        continue;
+      }
       if (attempt < totalAttempts && isTransientSmtpError(err)) {
         await sleep(500 * attempt);
         continue;

@@ -44,7 +44,7 @@ const startServer = async () => {
   server = app.listen(PORT, () => {
     console.log(`Server running on port ${PORT} (${process.env.NODE_ENV || 'development'})`);
 
-    if (process.env.NODE_ENV !== 'production') {
+    if (process.env.NODE_ENV !== 'test') {
       verifySmtpConnection().catch(() => {});
     }
 

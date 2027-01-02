@@ -127,6 +127,14 @@ const appointmentSchema = new mongoose.Schema({
   }
 });
 
+appointmentSchema.index(
+  { doctorId: 1, date: 1, time: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { status: { $in: ['PENDING', 'APPROVED', 'CONFIRMED'] } }
+  }
+);
+
 appointmentSchema.statics.APPOINTMENT_STATUSES = APPOINTMENT_STATUSES;
 appointmentSchema.statics.PAYMENT_STATUSES = PAYMENT_STATUSES;
 appointmentSchema.statics.PAYMENT_METHODS = PAYMENT_METHODS;

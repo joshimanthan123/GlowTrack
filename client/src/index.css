@@ -47,7 +47,7 @@ html.dark {
   }
 
   input, textarea, select {
-    @apply text-day-text dark:text-night-text;
+    @apply text-day-text dark:text-night-text max-w-full min-w-0;
   }
 
   select option,

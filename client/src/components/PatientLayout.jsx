@@ -490,7 +490,7 @@ export const PatientLayout = ({ children }) => {
         </header>
 
         {/* Page Content */}
-        <main className="flex-1 pb-20 md:pb-8">{children}</main>
+        <main className="flex-1 min-w-0 w-full pb-24 md:pb-8">{children}</main>
       </div>
 
       {/* Mobile Bottom Navigation: Home, Skincare, Journal, Shop, More */}
