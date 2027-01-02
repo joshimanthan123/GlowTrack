@@ -12,6 +12,7 @@ const PharmacyDispense = require('../models/PharmacyDispense');
 const { recordAuditLog } = require('../utils/systemInit');
 const {
   isEmailConfigured,
+  getSmtpDiagnosticStatus,
   verifySmtpConnection,
   sendEmail,
   retryEmailLog
@@ -612,24 +613,69 @@ const getApplicationErrors = async (req, res) => {
   }
 };
 
-// @desc    Send test email from Developer console
+// @desc    Send diagnostic test email from Developer console (temporary diagnostic endpoint)
 // @route   POST /developer/email/test
-// @access  Private (Developer only)
+// @access  Private (Developer only; disable via ENABLE_EMAIL_DIAGNOSTICS=false)
 const sendDeveloperTestEmail = async (req, res) => {
   try {
-    const recipient = req.body?.to || req.user.email;
+    if (process.env.ENABLE_EMAIL_DIAGNOSTICS === 'false') {
+      return res.status(403).json({ message: 'Email diagnostics are disabled in this environment.' });
+    }
+
+    const recipient = String(req.body?.to || req.user.email || '').trim();
+    const status = getSmtpDiagnosticStatus();
+    const smtpVerify = await verifySmtpConnection();
+
     const tpl = emailTemplates.testEmail({ recipientEmail: recipient });
-    const result = await sendEmail({
-      to: recipient,
-      subject: tpl.subject,
-      html: tpl.html,
-      text: tpl.text,
-      template: tpl.template,
-      bypassSettings: true
+    const delivery = smtpVerify.ok
+      ? await sendEmail({
+          to: recipient,
+          subject: tpl.subject,
+          html: tpl.html,
+          text: tpl.text,
+          template: tpl.template,
+          bypassSettings: true
+        })
+      : {
+          sent: false,
+          reason: smtpVerify.reason || 'SMTP verification failed',
+          category: smtpVerify.category || 'CONNECTION_FAILED'
+        };
+
+    res.json({
+      message: delivery.sent
+        ? `Test email accepted by SMTP for ${recipient}`
+        : `Email not sent (${delivery.category || delivery.reason || 'SMTP check failed'})`,
+      result: delivery,
+      diagnostics: {
+        envPresent: status.envPresent,
+        transport: {
+          host: status.effectiveHost,
+          port: status.effectivePort,
+          secure: status.effectiveSecure,
+          configured: status.configured
+        },
+        smtpVerify: {
+          ok: Boolean(smtpVerify.ok),
+          port: smtpVerify.port || status.effectivePort,
+          fallbackUsed: Boolean(smtpVerify.fallbackUsed),
+          category: smtpVerify.category || null,
+          reason: smtpVerify.reason || null
+        },
+        delivery: {
+          sent: Boolean(delivery.sent),
+          messageId: delivery.messageId || null,
+          accepted: delivery.accepted || [],
+          rejected: delivery.rejected || [],
+          errorCode: delivery.errorCode || null,
+          category: delivery.category || null,
+          reason: delivery.reason || null
+        }
+      }
     });
-    res.json({ message: result.sent ? `Test email sent to ${recipient}` : 'Email not sent (SMTP not configured)', result });
   } catch (error) {
-    res.status(500).json({ message: 'Failed to send test email' });
+    console.error('[DeveloperEmailDiagnostic] Error:', error.message);
+    res.status(500).json({ message: 'Failed to run email diagnostics' });
   }
 };
 

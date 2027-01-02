@@ -84,6 +84,26 @@ const classifySmtpError = (err) => {
   return code || 'SMTP_ERROR';
 };
 
+const getSmtpDiagnosticStatus = () => {
+  const { host, port, secure } = getEmailCredentials();
+  return {
+    envPresent: {
+      EMAIL_USER: Boolean((process.env.EMAIL_USER || '').trim()),
+      EMAIL_PASS: Boolean((process.env.EMAIL_PASS || '').trim()),
+      EMAIL_FROM: Boolean((process.env.EMAIL_FROM || '').trim()),
+      SMTP_USER: Boolean((process.env.SMTP_USER || '').trim()),
+      SMTP_PASS: Boolean((process.env.SMTP_PASS || '').trim()),
+      SMTP_HOST: Boolean((process.env.SMTP_HOST || '').trim()),
+      SMTP_PORT: Boolean((process.env.SMTP_PORT || '').trim()),
+      SMTP_SECURE: process.env.SMTP_SECURE !== undefined
+    },
+    effectiveHost: host,
+    effectivePort: port,
+    effectiveSecure: secure,
+    configured: isEmailConfigured()
+  };
+};
+
 /**
  * Verifies SMTP connectivity at startup in both development and production (Render).
  * Automatically falls back from port 465 to 587 (STARTTLS) if port 465 is unreachable.
@@ -253,6 +273,8 @@ const sendEmail = async ({
       return {
         sent: true,
         messageId: info.messageId,
+        accepted: info.accepted || [],
+        rejected: info.rejected || [],
         logId: logDoc?._id,
         attempts: attempt
       };
@@ -277,6 +299,8 @@ const sendEmail = async ({
   }
 
   const errorMessage = lastError?.message || 'Unknown SMTP delivery error';
+  const errorCode = lastError?.code || '';
+  const category = classifySmtpError(lastError);
   if (logDoc) {
     logDoc.status = 'failed';
     logDoc.attempts = totalAttempts;
@@ -284,10 +308,13 @@ const sendEmail = async ({
     await logDoc.save().catch(() => {});
   }
 
-  console.error(`[EmailService] Failed "${subject}" -> ${recipient} | error=${errorMessage}`);
+  console.error(`[EmailService] Failed "${subject}" -> ${recipient} [${category}${errorCode ? `/${errorCode}` : ''}] | error=${errorMessage}`);
   return {
     sent: false,
     reason: errorMessage,
+    errorCode,
+    category,
+    responseCode: lastError?.responseCode || null,
     logId: logDoc?._id
   };
 };
@@ -504,6 +531,7 @@ const processPendingEmails = async ({ limit = 10 } = {}) => {
 
 module.exports = {
   isEmailConfigured,
+  getSmtpDiagnosticStatus,
   verifySmtpConnection,
   sendEmail,
   queueEmail,
